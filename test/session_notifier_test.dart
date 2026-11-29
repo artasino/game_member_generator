@@ -269,6 +269,29 @@ void main() {
     });
   }
 
+  test('does not save an FD round when a restriction leaves only three players',
+      () async {
+    playerRepo.players = List.generate(
+      4,
+      (i) => Player(
+        id: '$i',
+        name: 'P$i',
+        yomigana: '',
+        gender: Gender.male,
+        excludedPartnerId: i < 2 ? '${1 - i}' : null,
+      ),
+    );
+    await notifier.onPlayersUpdated();
+    const settings = CourtSettings([MatchType.fixedDoubles]);
+
+    expect(notifier.checkRequirements(settings.matchTypes).canGenerate, isFalse);
+    await expectLater(
+      notifier.generateSessionWithSettings(settings),
+      throwsA(isA<StateError>()),
+    );
+    expect(sessionRepo.sessions, isEmpty);
+  });
+
   group('SessionNotifier - 統計計算', () {
     test('試合履歴に基づいて正しく出場回数と詳細統計が計算されること', () async {
       const p1 =

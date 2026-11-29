@@ -4,6 +4,7 @@ import '../entities/gender.dart';
 import '../entities/match_session_selection.dart';
 import '../entities/match_type.dart';
 import '../entities/player_stats_pool.dart';
+import 'auto_match_type_service.dart';
 
 /// 試合生成の要件判定結果
 class RequirementResult {
@@ -60,6 +61,20 @@ class MatchRequirementService {
         canGenerate: false,
         errorMessage:
             '全体の人数が不足しています (不足: ${counts.total - allAvailable.length}人)',
+      );
+    }
+
+    if (counts.flexible > 0) {
+      final selection = const AutoMatchTypeService().evaluate(pool, types);
+      if (selection == null) {
+        return const RequirementResult(
+          canGenerate: false,
+          errorMessage: '同時出場制限により、FDを含む設定で必要な出場者を確保できません。',
+        );
+      }
+      return RequirementResult(
+        canGenerate: true,
+        predictedRestPlayerNames: selection.restrictedRestPlayerNames,
       );
     }
 

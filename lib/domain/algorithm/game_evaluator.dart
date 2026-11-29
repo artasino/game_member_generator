@@ -124,10 +124,7 @@ class GameEvaluator {
   /// 4人の中で最適なチーム分け（3パターン）を決定
   GameScore getBestGameForFour(MatchType type, List<PlayerWithStats> p) {
     if (p.length < 4) {
-      return GameScore(
-          1000000,
-          Game(type, Team(p[0].player, p[0].player),
-              Team(p[0].player, p[0].player))); // Safety
+      throw StateError('1コートに必要な4人の出場者がそろっていません。');
     }
     final patterns = [
       [p[0], p[1], p[2], p[3]],
@@ -141,10 +138,7 @@ class GameEvaluator {
   GameScore getBestMixedGame(
       MatchType type, List<PlayerWithStats> ms, List<PlayerWithStats> fs) {
     if (ms.length < 2 || fs.length < 2) {
-      return GameScore(
-          1000000,
-          Game(type, Team(ms[0].player, fs[0].player),
-              Team(ms[0].player, fs[0].player))); // Safety
+      throw StateError('混合ダブルスに必要な男女各2人がそろっていません。');
     }
     final patterns = [
       [ms[0], fs[0], ms[1], fs[1]],

@@ -12,6 +12,7 @@ import '../entities/match_type.dart';
 import '../entities/player_stats.dart';
 import '../entities/player_with_stats.dart';
 import '../repository/player_repository/player_repository.dart';
+import 'auto_match_type_service.dart';
 import 'rest_rotation_planner.dart';
 
 class MatchGenerationResult {
@@ -51,11 +52,18 @@ class MatchMakingService {
   }) async {
     final activePlayers = await playerRepository.getActive();
     final activeIds = activePlayers.map((player) => player.id).toSet();
-    final activePool = playerStats.filterByIds(
-      selectedPlayerIds == null
-          ? activeIds
-          : activeIds.intersection(selectedPlayerIds),
-    );
+    var activePool = playerStats.filterByIds(activeIds);
+    var requiredIds = selectedPlayerIds;
+    if (requiredIds == null && matchTypes.contains(MatchType.fixedDoubles)) {
+      requiredIds =
+          const AutoMatchTypeService().evaluate(activePool, matchTypes)?.playerIds;
+      if (requiredIds == null) {
+        throw StateError('現在の出場条件でFDを含む試合を作成できません。');
+      }
+    }
+    if (requiredIds != null) {
+      activePool = activePool.filterByIds(requiredIds);
+    }
 
     final matchDto = _MatchGenerationInputDto.fromDomain(
       matchTypes: matchTypes,
@@ -98,10 +106,13 @@ class MatchMakingService {
         )
         .toSet();
 
-    if (selectedPlayerIds != null &&
-        (games.length != matchTypes.length ||
-            playingPlayerIds.length != selectedPlayerIds.length ||
-            !playingPlayerIds.containsAll(selectedPlayerIds))) {
+    if (games.length != matchTypes.length ||
+        playingPlayerIds.length != games.length * 4) {
+      throw StateError('重複のない出場者で試合を作成できませんでした。');
+    }
+    if (requiredIds != null &&
+        (playingPlayerIds.length != requiredIds.length ||
+            !playingPlayerIds.containsAll(requiredIds))) {
       throw StateError('選出したメンバーで試合を作成できませんでした。');
     }
 
@@ -148,25 +159,13 @@ class MatchMakingService {
         await _planRotation(matchTypes, pool, baselineIds, fixedMaleCount);
 
     Future<MatchGenerationResult> arrange(RotationSelection selection) async {
-      final games = await generateMatches(
+      final result = await generateMatchSession(
         matchTypes: matchTypes,
-        playerStats: pool.filterByIds(selection.playerIds),
+        playerStats: pool,
+        selectedPlayerIds: selection.playerIds,
       );
-      final actualIds = {
-        for (final game in games) ...[
-          game.teamA.player1.id,
-          game.teamA.player2.id,
-          game.teamB.player1.id,
-          game.teamB.player2.id,
-        ],
-      };
-      if (games.length != matchTypes.length ||
-          actualIds.length != selection.playerIds.length ||
-          !actualIds.containsAll(selection.playerIds)) {
-        throw StateError('選出したメンバーで試合を作成できませんでした。');
-      }
       return MatchGenerationResult(
-        games: games,
+        games: result.games,
         restingPlayers: baseline.restingPlayers
             .followedBy(
               pool.all
