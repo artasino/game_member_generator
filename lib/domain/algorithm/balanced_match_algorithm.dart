@@ -105,11 +105,21 @@ class BalancedMatchAlgorithm implements MatchAlgorithm {
     );
 
     // 5. 最適な試合構成を探索
-    return _findOptimalMatches(matchTypes, session, currentReqM, currentReqF);
+    return _findOptimalMatches(
+      matchTypes,
+      session,
+      currentReqM,
+      currentReqF,
+      available.all.length,
+    );
   }
 
-  List<Game> _findOptimalMatches(List<MatchType> types,
-      MatchSessionSelection session, int reqM, int reqF) {
+  List<Game> _findOptimalMatches(
+      List<MatchType> types,
+      MatchSessionSelection session,
+      int reqM,
+      int reqF,
+      int availablePlayerCount) {
     final assignmentResult = courtAssignmentAlgorithm.searchBestAssignment(
       types: types,
       mustMales: session.male.mustPlayers,
@@ -118,6 +128,7 @@ class BalancedMatchAlgorithm implements MatchAlgorithm {
       candidateFemales: session.female.candidatePool.all,
       requiredMale: reqM,
       requiredFemale: reqF,
+      availablePlayerCount: availablePlayerCount,
       previousMaleSelections: session.male.candidatePool.previousMaleSelections,
       previousFemaleSelections:
           session.female.candidatePool.previousFemaleSelections,

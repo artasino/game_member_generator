@@ -21,14 +21,24 @@ class BestForceCourtAssignmentAlgorithm implements CourtAssignmentAlgorithm {
     required List<PlayerWithStats> candidateFemales,
     required int requiredMale,
     required int requiredFemale,
+    int? availablePlayerCount,
     List<Set<String>> previousMaleSelections = const [],
     List<Set<String>> previousFemaleSelections = const [],
   }) {
+    final strongRestThreshold = GameEvaluator.strongRestThreshold(
+      availablePlayerCount ??
+          mustMales.length +
+              mustFemales.length +
+              candidateMales.length +
+              candidateFemales.length,
+      types.length * 4,
+    );
     final neededMale = requiredMale - mustMales.length;
     final neededFemale = requiredFemale - mustFemales.length;
 
-    final maleCombos =
-        neededMale <= 0 ? <List<PlayerWithStats>>[[]] : _getCombinations(candidateMales, neededMale);
+    final maleCombos = neededMale <= 0
+        ? <List<PlayerWithStats>>[[]]
+        : _getCombinations(candidateMales, neededMale);
     final femaleCombos = neededFemale <= 0
         ? <List<PlayerWithStats>>[[]]
         : _getCombinations(candidateFemales, neededFemale);
@@ -37,12 +47,14 @@ class BestForceCourtAssignmentAlgorithm implements CourtAssignmentAlgorithm {
     for (final maleCombo in maleCombos) {
       final selectedMales = [...mustMales, ...maleCombo];
       final selectedMaleIds = selectedMales.map((p) => p.player.id).toSet();
-      final benchMales =
-          candidateMales.where((p) => !selectedMaleIds.contains(p.player.id)).toList();
+      final benchMales = candidateMales
+          .where((p) => !selectedMaleIds.contains(p.player.id))
+          .toList();
 
       for (final femaleCombo in femaleCombos) {
         final selectedFemales = [...mustFemales, ...femaleCombo];
-        final selectedFemaleIds = selectedFemales.map((p) => p.player.id).toSet();
+        final selectedFemaleIds =
+            selectedFemales.map((p) => p.player.id).toSet();
         final benchFemales = candidateFemales
             .where((p) => !selectedFemaleIds.contains(p.player.id))
             .toList();
@@ -56,16 +68,25 @@ class BestForceCourtAssignmentAlgorithm implements CourtAssignmentAlgorithm {
           selectedFemales,
           previousFemaleSelections,
         );
-        selectionPenalty += gameEvaluator.calculateRestTogetherPenalty(benchMales);
-        selectionPenalty += gameEvaluator.calculateRestTogetherPenalty(benchFemales);
-        selectionPenalty += gameEvaluator.calculateConsecutiveRestPenalty(benchMales);
-        selectionPenalty += gameEvaluator.calculateConsecutiveRestPenalty(benchFemales);
-        selectionPenalty += gameEvaluator
-            .calculateSessionsFromLastRestPenalty([...selectedMales, ...selectedFemales]);
+        selectionPenalty +=
+            gameEvaluator.calculateRestTogetherPenalty(benchMales);
+        selectionPenalty +=
+            gameEvaluator.calculateRestTogetherPenalty(benchFemales);
+        selectionPenalty += gameEvaluator.calculateConsecutiveRestPenalty(
+          benchMales,
+          strongRestThreshold: strongRestThreshold,
+        );
+        selectionPenalty += gameEvaluator.calculateConsecutiveRestPenalty(
+          benchFemales,
+          strongRestThreshold: strongRestThreshold,
+        );
+        selectionPenalty += gameEvaluator.calculateSessionsFromLastRestPenalty(
+            [...selectedMales, ...selectedFemales]);
 
         final gameScore =
             _recurseAssignment(types, 0, selectedMales, selectedFemales);
-        final total = SessionScore(gameScore.score + selectionPenalty, gameScore.games);
+        final total =
+            SessionScore(gameScore.score + selectionPenalty, gameScore.games);
 
         if (best == null || total.score < best.score) {
           best = total;

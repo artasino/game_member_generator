@@ -17,10 +17,19 @@ class GameEvaluator {
     required List<PlayerWithStats> benchMales,
     required List<PlayerWithStats> selectedFemales,
     required List<PlayerWithStats> benchFemales,
+    int? strongRestThreshold,
     List<Set<String>> previousMaleSelections = const [],
     List<Set<String>> previousFemaleSelections = const [],
   }) {
     double score = 0;
+    final restThreshold = strongRestThreshold ??
+        GameEvaluator.strongRestThreshold(
+          selectedMales.length +
+              selectedFemales.length +
+              benchMales.length +
+              benchFemales.length,
+          matchTypes.length * 4,
+        );
 
     // 1. 同一メンバー選出ペナルティ
     score += _calculateIdenticalSelectionPenalty(
@@ -31,8 +40,14 @@ class GameEvaluator {
     // 2. 休み関連のペナルティ/ゲイン
     score += calculateRestTogetherPenalty(benchMales);
     score += calculateRestTogetherPenalty(benchFemales);
-    score += calculateConsecutiveRestPenalty(benchMales);
-    score += calculateConsecutiveRestPenalty(benchFemales);
+    score += calculateConsecutiveRestPenalty(
+      benchMales,
+      strongRestThreshold: restThreshold,
+    );
+    score += calculateConsecutiveRestPenalty(
+      benchFemales,
+      strongRestThreshold: restThreshold,
+    );
     score += calculateSessionsFromLastRestPenalty(
         [...selectedMales, ...selectedFemales]);
 
@@ -176,19 +191,29 @@ class GameEvaluator {
     return score;
   }
 
-  double calculateConsecutiveRestPenalty(List<PlayerWithStats> restingPlayers) {
-    double penalty = 0.0;
-    for (var ps in restingPlayers) {
-      if (ps.stats.restedLastTime) {
-        // 2回連続以上でお休みになる場合に重いペナルティを課す
-        penalty += PenaltyWeights.consecutiveRestPenalty;
+  static int strongRestThreshold(int availablePlayers, int slots) {
+    if (slots <= 0) return 2;
+    return max(2, (availablePlayers + slots - 1) ~/ slots);
+  }
 
-        // 3回目以降はさらに累乗で重くする
-        if (ps.stats.consecutiveRests >= 2) {
-          final multiplier = ps.stats.consecutiveRests;
-          penalty +=
-              multiplier * multiplier * PenaltyWeights.consecutiveRestPenalty;
-        }
+  double calculateConsecutiveRestPenalty(
+    List<PlayerWithStats> restingPlayers, {
+    required int strongRestThreshold,
+  }) {
+    double penalty = 0;
+    for (final player in restingPlayers) {
+      final streak = player.stats.consecutiveRests + 1;
+      if (streak < 2) continue;
+      if (streak < strongRestThreshold) {
+        penalty += PenaltyWeights.shortConsecutiveRestPenalty *
+            (streak - 1) / (strongRestThreshold - 2);
+        continue;
+      }
+      final excess = streak - strongRestThreshold;
+      penalty += PenaltyWeights.consecutiveRestPenalty;
+      if (excess > 0) {
+        penalty +=
+            (excess + 1) * (excess + 1) * PenaltyWeights.consecutiveRestPenalty;
       }
     }
     return penalty;

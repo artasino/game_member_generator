@@ -13,6 +13,7 @@ abstract class CourtAssignmentAlgorithm {
     required List<PlayerWithStats> candidateFemales,
     required int requiredMale,
     required int requiredFemale,
+    int? availablePlayerCount,
     List<Set<String>> previousMaleSelections = const [],
     List<Set<String>> previousFemaleSelections = const [],
   });

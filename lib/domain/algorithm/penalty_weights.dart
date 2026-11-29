@@ -3,6 +3,7 @@ class PenaltyWeights {
   static const double identicalSelectionPenalty = 10000000.0;
 
   /// 連続休み関連のペナルティ
+  static const double shortConsecutiveRestPenalty = 100000.0;
   static const double consecutiveRestPenalty = 1000000.0;
   static const double lastTimeRestedGain = 100000.0;
 
