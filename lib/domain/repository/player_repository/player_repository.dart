@@ -13,7 +13,9 @@ abstract class PlayerRepository {
 
   Future<void> updateAll(List<Player> players);
 
+  /// Removes the player and clears other players’ restrictions linked to them.
   Future<void> remove(String id);
 
+  /// Removes the players and clears restrictions linked to any of their IDs.
   Future<void> removeAll(List<String> ids);
 }

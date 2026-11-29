@@ -10,30 +10,35 @@ class SharedPreferencesPlayerRepository implements PlayerRepository {
   static const String _playersKey = 'gmg.players.v1';
   static const List<String> _legacyPlayersKeys = ['players'];
 
+  Future<void> _pendingWrite = Future.value();
+
   Future<SharedPreferences> get _prefs async => SharedPreferences.getInstance();
 
   @override
-  Future<void> add(Player player) async {
-    final players = await getAll();
-    final index = players.indexWhere((p) => p.id == player.id);
-    if (index >= 0) {
-      players[index] = player;
-    } else {
-      players.add(player);
-    }
-    await _saveAll(players);
-  }
+  Future<void> add(Player player) => _write(() async {
+        final players = await getAll();
+        final index = players.indexWhere((p) => p.id == player.id);
+        if (index >= 0) {
+          players[index] = player;
+        } else {
+          players.add(player);
+        }
+        await _saveAll(players);
+      });
 
   @override
   Future<void> addAll(List<Player> players) async {
     if (players.isEmpty) return;
+    final updates = List<Player>.of(players);
 
-    final currentPlayers = await getAll();
-    final playerById = {for (final p in currentPlayers) p.id: p};
-    for (final player in players) {
-      playerById[player.id] = player;
-    }
-    await _saveAll(playerById.values.toList());
+    await _write(() async {
+      final currentPlayers = await getAll();
+      final playerById = {for (final p in currentPlayers) p.id: p};
+      for (final player in updates) {
+        playerById[player.id] = player;
+      }
+      await _saveAll(playerById.values.toList());
+    });
   }
 
   @override
@@ -45,7 +50,8 @@ class SharedPreferencesPlayerRepository implements PlayerRepository {
   @override
   Future<List<Player>> getAll() async {
     final prefs = await _prefs;
-    final jsonString = await SharedPreferencesKeyMigrator.readStringWithMigration(
+    final jsonString =
+        await SharedPreferencesKeyMigrator.readStringWithMigration(
       prefs,
       currentKey: _playersKey,
       legacyKeys: _legacyPlayersKeys,
@@ -59,11 +65,7 @@ class SharedPreferencesPlayerRepository implements PlayerRepository {
   }
 
   @override
-  Future<void> remove(String id) async {
-    final players = await getAll();
-    players.removeWhere((player) => player.id == id);
-    await _saveAll(players);
-  }
+  Future<void> remove(String id) => removeAll([id]);
 
   @override
   Future<void> update(Player player) async {
@@ -80,9 +82,24 @@ class SharedPreferencesPlayerRepository implements PlayerRepository {
     if (ids.isEmpty) return;
 
     final idSet = ids.toSet();
-    final players = await getAll();
-    players.removeWhere((player) => idSet.contains(player.id));
-    await _saveAll(players);
+    await _write(() async {
+      final players = await getAll();
+      await _saveAll([
+        for (final player in players)
+          if (!idSet.contains(player.id))
+            idSet.contains(player.excludedPartnerId)
+                ? player.copyWith(excludedPartnerId: null)
+                : player,
+      ]);
+    });
+  }
+
+  Future<void> _write(Future<void> Function() action) {
+    // Each write replaces the entire stored roster.
+    final write = _pendingWrite.then((_) => action());
+    _pendingWrite =
+        write.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return write;
   }
 
   Future<void> _saveAll(List<Player> players) async {
