@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:game_member_generator/domain/algorithm/balanced_match_algorithm.dart';
+import 'package:game_member_generator/domain/algorithm/court_assignment/stochastic_court_assignment_algorithm.dart';
+import 'package:game_member_generator/domain/algorithm/game_evaluator.dart';
 import 'package:game_member_generator/domain/algorithm/match_algorithm.dart';
 import 'package:game_member_generator/domain/entities/game.dart';
 import 'package:game_member_generator/domain/entities/gender.dart';
@@ -31,6 +34,26 @@ class RecordingAlgorithm implements MatchAlgorithm {
   }
 }
 
+class DuplicatePlayerAlgorithm implements MatchAlgorithm {
+  @override
+  List<Game> generateMatches({
+    required List<MatchType> matchTypes,
+    required PlayerStatsPool playerPool,
+  }) {
+    final players = playerPool.all.map((p) => p.player).toList();
+    if (matchTypes.length == 1) {
+      final duplicate = Team(players.first, players.first);
+      return [Game(matchTypes.single, duplicate, duplicate)];
+    }
+    return [
+      Game(matchTypes[0], Team(players[0], players[1]),
+          Team(players[2], players[3])),
+      Game(matchTypes[1], Team(players[0], players[4]),
+          Team(players[5], players[6])),
+    ];
+  }
+}
+
 class FakePlayerRepository implements PlayerRepository {
   final List<Player> players;
 
@@ -52,7 +75,8 @@ class FakePlayerRepository implements PlayerRepository {
   Future<List<Player>> getAll() async => List<Player>.from(players);
 
   @override
-  Future<void> remove(String id) async => players.removeWhere((p) => p.id == id);
+  Future<void> remove(String id) async =>
+      players.removeWhere((p) => p.id == id);
 
   @override
   Future<void> removeAll(List<String> ids) async {
@@ -91,12 +115,116 @@ PlayerWithStats withStats(Player player) {
 
 void main() {
   group('MatchMakingService', () {
+    test('FD generates four distinct players when all four can play', () async {
+      final players = List.generate(
+        4,
+        (i) => Player(
+          id: '$i',
+          name: 'P$i',
+          yomigana: '',
+          gender: i < 2 ? Gender.male : Gender.female,
+        ),
+      );
+      final evaluator = GameEvaluator();
+      final service = MatchMakingService(
+        BalancedMatchAlgorithm(
+          gameEvaluator: evaluator,
+          courtAssignmentAlgorithm:
+              StochasticCourtAssignmentAlgorithm(gameEvaluator: evaluator),
+        ),
+        FakePlayerRepository(players),
+      );
+
+      final result = await service.generateMatchSession(
+        matchTypes: [MatchType.fixedDoubles],
+        playerStats: PlayerStatsPool(players.map(withStats).toList()),
+      );
+
+      final game = result.games.single;
+      expect(game.type, MatchType.fixedDoubles);
+      expect([
+        game.teamA.player1.id,
+        game.teamA.player2.id,
+        game.teamB.player1.id,
+        game.teamB.player2.id,
+      ], unorderedEquals(['0', '1', '2', '3']));
+      expect(result.restingPlayers, isEmpty);
+    });
+
+    test(
+        'FD changes gender allocation when two male players cannot play together',
+        () async {
+      final players = List.generate(
+        5,
+        (i) => Player(
+          id: '$i',
+          name: 'P$i',
+          yomigana: '',
+          gender: i < 2 ? Gender.male : Gender.female,
+          excludedPartnerId: i < 2 ? '${1 - i}' : null,
+        ),
+      );
+      final evaluator = GameEvaluator();
+      final service = MatchMakingService(
+        BalancedMatchAlgorithm(
+          gameEvaluator: evaluator,
+          courtAssignmentAlgorithm:
+              StochasticCourtAssignmentAlgorithm(gameEvaluator: evaluator),
+        ),
+        FakePlayerRepository(players),
+      );
+
+      final result = await service.generateMatchSession(
+        matchTypes: [MatchType.fixedDoubles],
+        playerStats: PlayerStatsPool(players.map(withStats).toList()),
+      );
+
+      final game = result.games.single;
+      final selected = [
+        game.teamA.player1,
+        game.teamA.player2,
+        game.teamB.player1,
+        game.teamB.player2,
+      ];
+      expect(selected.map((p) => p.id).toSet(), hasLength(4));
+      expect(selected.where((p) => p.gender == Gender.male), hasLength(1));
+      expect(selected.where((p) => p.gender == Gender.female), hasLength(3));
+    });
+
+    for (final courts in [1, 2]) {
+      test('rejects repeated players in a generated $courts-court round',
+          () async {
+        final players = List.generate(
+          courts * 4,
+          (i) =>
+              Player(id: '$i', name: 'P$i', yomigana: '', gender: Gender.male),
+        );
+        final service = MatchMakingService(
+          DuplicatePlayerAlgorithm(),
+          FakePlayerRepository(players),
+        );
+
+        await expectLater(
+          service.planNextSession(
+            matchTypes: List.filled(courts, MatchType.fixedDoubles),
+            playerStats: PlayerStatsPool(players.map(withStats).toList()),
+          ),
+          throwsA(isA<StateError>()),
+        );
+      });
+    }
+
     test('非アクティブを除外したプールで生成し、未出場のアクティブを休憩にする', () async {
-      const p1 = Player(id: '1', name: 'P1', yomigana: 'p1', gender: Gender.male);
-      const p2 = Player(id: '2', name: 'P2', yomigana: 'p2', gender: Gender.male);
-      const p3 = Player(id: '3', name: 'P3', yomigana: 'p3', gender: Gender.male);
-      const p4 = Player(id: '4', name: 'P4', yomigana: 'p4', gender: Gender.male);
-      const p5 = Player(id: '5', name: 'P5', yomigana: 'p5', gender: Gender.male);
+      const p1 =
+          Player(id: '1', name: 'P1', yomigana: 'p1', gender: Gender.male);
+      const p2 =
+          Player(id: '2', name: 'P2', yomigana: 'p2', gender: Gender.male);
+      const p3 =
+          Player(id: '3', name: 'P3', yomigana: 'p3', gender: Gender.male);
+      const p4 =
+          Player(id: '4', name: 'P4', yomigana: 'p4', gender: Gender.male);
+      const p5 =
+          Player(id: '5', name: 'P5', yomigana: 'p5', gender: Gender.male);
       const p6 = Player(
         id: '6',
         name: 'P6',

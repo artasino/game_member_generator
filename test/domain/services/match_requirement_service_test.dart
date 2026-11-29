@@ -71,6 +71,19 @@ void main() {
       expect(result.errorMessage, contains('全体の人数が不足しています'));
     });
 
+    test('FD is unavailable if only three of four players can play together', () {
+      final pool = PlayerStatsPool([
+        ps('m1', Gender.male, excludedPartnerId: 'm2'),
+        ps('m2', Gender.male, excludedPartnerId: 'm1'),
+        ps('f1', Gender.female),
+        ps('f2', Gender.female),
+      ]);
+
+      final result = service.check([MatchType.fixedDoubles], pool);
+      expect(result.canGenerate, isFalse);
+      expect(result.errorMessage, contains('同時出場制限'));
+    });
+
     test('check は inactive / isMustRest / isEarlyDeparture を除外して不足判定する', () {
       final pool = PlayerStatsPool([
         ps('m1', Gender.male),
