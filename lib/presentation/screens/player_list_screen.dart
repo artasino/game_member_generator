@@ -1130,6 +1130,8 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
     bool isMustRest = player?.isMustRest ?? false;
     bool isEarlyDeparture = player?.isEarlyDeparture ?? false;
     String? currentExcludedPartnerId = player?.excludedPartnerId;
+    String? nameError;
+    bool saving = false;
 
     showDialog(
       context: context,
@@ -1147,8 +1149,13 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                     TextField(
                       controller: nameController,
                       autofocus: !isEdit,
+                      onChanged: (_) {
+                        if (nameError != null) setState(() => nameError = null);
+                      },
                       decoration: InputDecoration(
                         labelText: '名前',
+                        errorText: nameError,
+                        errorMaxLines: 3,
                         hintText: '例: 山田 太郎',
                         border: OutlineInputBorder(),
                       ),
@@ -1295,41 +1302,54 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                 AppActionButton(
                   label: isEdit ? '更新' : '登録',
                   onPressed: () async {
+                    if (saving) return;
                     final name = nameController.text.trim();
                     final yomigana = yomiganaController.text.trim();
                     if (name.isEmpty || yomigana.isEmpty) return;
 
-                    String finalPlayerId;
-                    if (isEdit) {
-                      finalPlayerId = player.id;
-                      await _playerNotifier.updatePlayer(player.copyWith(
-                        name: name,
-                        yomigana: yomigana,
-                        gender: selectedGender,
-                        isMustRest: isMustRest,
-                        isEarlyDeparture: isEarlyDeparture,
-                      ));
-                    } else {
-                      finalPlayerId =
-                          DateTime.now().millisecondsSinceEpoch.toString();
-                      await _playerNotifier.addPlayer(Player(
-                        id: finalPlayerId,
-                        name: name,
-                        yomigana: yomigana,
-                        gender: selectedGender,
-                        isMustRest: isMustRest,
-                        isEarlyDeparture: isEarlyDeparture,
-                      ));
-                    }
-
-                    final originalPartnerId = player?.excludedPartnerId;
-                    if (currentExcludedPartnerId != originalPartnerId) {
-                      if (currentExcludedPartnerId == null) {
-                        await _playerNotifier.unlinkPartner(finalPlayerId);
+                    saving = true;
+                    try {
+                      String finalPlayerId;
+                      if (isEdit) {
+                        finalPlayerId = player.id;
+                        await _playerNotifier.updatePlayer(player.copyWith(
+                          name: name,
+                          yomigana: yomigana,
+                          gender: selectedGender,
+                          isMustRest: isMustRest,
+                          isEarlyDeparture: isEarlyDeparture,
+                        ));
                       } else {
-                        await _playerNotifier.linkPartner(
-                            finalPlayerId, currentExcludedPartnerId!);
+                        finalPlayerId =
+                            DateTime.now().millisecondsSinceEpoch.toString();
+                        await _playerNotifier.addPlayer(Player(
+                          id: finalPlayerId,
+                          name: name,
+                          yomigana: yomigana,
+                          gender: selectedGender,
+                          isMustRest: isMustRest,
+                          isEarlyDeparture: isEarlyDeparture,
+                        ));
                       }
+
+                      final originalPartnerId = player?.excludedPartnerId;
+                      if (currentExcludedPartnerId != originalPartnerId) {
+                        if (currentExcludedPartnerId == null) {
+                          await _playerNotifier.unlinkPartner(finalPlayerId);
+                        } else {
+                          await _playerNotifier.linkPartner(
+                              finalPlayerId, currentExcludedPartnerId!);
+                        }
+                      }
+                    } on DuplicatePlayerNameException {
+                      if (context.mounted) {
+                        setState(() {
+                          nameError = DuplicatePlayerNameException.message;
+                        });
+                      }
+                      return;
+                    } finally {
+                      saving = false;
                     }
 
                     if (context.mounted) Navigator.pop(context);
@@ -1520,6 +1540,8 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
   void _showBulkAddDialog(BuildContext context) {
     final rows = List<_BulkAddRowInput>.generate(3, (_) => _BulkAddRowInput());
     bool isMustRest = false;
+    bool saving = false;
+    String? nameError;
 
     showDialog(
       context: context,
@@ -1528,8 +1550,24 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
         return StatefulBuilder(
           builder: (context, setState) {
             return AlertDialog(
-              title: const Text('複数メンバーを登録',
-                  style: TextStyle(fontWeight: FontWeight.w900)),
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('複数メンバーを登録',
+                      style: TextStyle(fontWeight: FontWeight.w900)),
+                  if (nameError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        nameError!,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                      ),
+                    ),
+                ],
+              ),
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -1652,6 +1690,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                 AppActionButton(
                   label: '登録',
                   onPressed: () async {
+                    if (saving) return;
                     final players = <Player>[];
                     for (final row in rows) {
                       final name = row.nameController.text.trim();
@@ -1667,8 +1706,20 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                     }
 
                     if (players.isEmpty) return;
-                    final result =
-                        await _playerNotifier.addPlayersBulk(players);
+                    saving = true;
+                    final (int, int) result;
+                    try {
+                      result = await _playerNotifier.addPlayersBulk(players);
+                    } on DuplicatePlayerNameException {
+                      if (context.mounted) {
+                        setState(() {
+                          nameError = DuplicatePlayerNameException.message;
+                        });
+                      }
+                      return;
+                    } finally {
+                      saving = false;
+                    }
                     if (!context.mounted) return;
                     Navigator.pop(context);
                     ScaffoldMessenger.of(context).showSnackBar(

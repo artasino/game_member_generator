@@ -6,11 +6,21 @@ import '../../domain/repository/player_repository/player_repository.dart';
 import '../services/player_exchange_service.dart';
 import 'session_notifier.dart';
 
+class DuplicatePlayerNameException implements Exception {
+  const DuplicatePlayerNameException();
+
+  static const message = '全く同じ名前があります。区別できる名前をつけてください';
+
+  @override
+  String toString() => message;
+}
+
 class PlayerNotifier extends ChangeNotifier {
   final PlayerRepository repository;
   final PlayerExchangeService _exchangeService = PlayerExchangeService();
   List<Player> _players = [];
   SessionNotifier? _sessionNotifier;
+  Future<void> _pendingNameWrite = Future.value();
 
   PlayerNotifier(this.repository) {
     _refresh();
@@ -37,44 +47,74 @@ class PlayerNotifier extends ChangeNotifier {
     return _players.firstWhereOrNull((p) => p.id == id)?.name;
   }
 
-  Future<bool> addPlayer(Player player) async {
-    final snapshot = await repository.getAll();
-    if (snapshot.contains(player)) return false;
+  Future<bool> addPlayer(Player player) => _writeNames(() async {
+        final snapshot = await repository.getAll();
+        if (snapshot.any((p) => p.name.trim() == player.name.trim())) {
+          throw const DuplicatePlayerNameException();
+        }
 
-    await repository.add(player);
-    await _publishPlayers([...snapshot, player]);
-    return true;
+        await repository.add(player);
+        await _publishPlayers([...snapshot, player]);
+        return true;
+      });
+
+  Future<(int added, int skipped)> addPlayersBulk(List<Player> players) =>
+      _writeNames(() async {
+        final snapshot = await repository.getAll();
+        final existingIds = snapshot.map((p) => p.id).toSet();
+        final playersToAdd = <Player>[];
+        int skipped = 0;
+
+        for (final player in players) {
+          if (!existingIds.add(player.id)) {
+            skipped++;
+            continue;
+          }
+          playersToAdd.add(player);
+        }
+
+        _validateNames(snapshot, playersToAdd);
+        if (playersToAdd.isNotEmpty) {
+          await repository.addAll(playersToAdd);
+        }
+
+        await _publishPlayers([...snapshot, ...playersToAdd]);
+        return (playersToAdd.length, skipped);
+      });
+
+  Future<void> updatePlayer(Player player) => _writeNames(() async {
+        final snapshot = await repository.getAll();
+        _validateNames(snapshot, [player]);
+        await repository.update(player);
+        await _refresh();
+      });
+
+  Future<T> _writeNames<T>(Future<T> Function() action) {
+    final write = _pendingNameWrite.then((_) => action());
+    _pendingNameWrite =
+        write.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return write;
   }
 
-  Future<(int added, int skipped)> addPlayersBulk(List<Player> players) async {
-    final snapshot = await repository.getAll();
-    final existingIds = snapshot.map((p) => p.id).toSet();
-    final playersToAdd = <Player>[];
-    int skipped = 0;
-
-    for (final player in players) {
-      if (
-          existingIds.contains(player.id) ||
-          snapshot.contains(player) ||
-          playersToAdd.contains(player)) {
-        skipped++;
-        continue;
+  void _validateNames(List<Player> snapshot, List<Player> updates) {
+    final previousNames = {
+      for (final player in snapshot) player.id: player.name.trim()
+    };
+    final nextNames = {
+      ...previousNames,
+      for (final player in updates) player.id: player.name.trim(),
+    };
+    final counts = <String, int>{};
+    for (final name in nextNames.values) {
+      counts.update(name, (count) => count + 1, ifAbsent: () => 1);
+    }
+    for (final player in updates) {
+      final current = nextNames[player.id]!;
+      // Existing duplicate names must still allow edits to attendance and links.
+      if (current != previousNames[player.id] && counts[current]! > 1) {
+        throw const DuplicatePlayerNameException();
       }
-      playersToAdd.add(player);
-      existingIds.add(player.id);
     }
-
-    if (playersToAdd.isNotEmpty) {
-      await repository.addAll(playersToAdd);
-    }
-
-    await _publishPlayers([...snapshot, ...playersToAdd]);
-    return (playersToAdd.length, skipped);
-  }
-
-  Future<void> updatePlayer(Player player) async {
-    await repository.update(player);
-    await _refresh();
   }
 
   Future<void> toggleActive(Player player) async {
@@ -175,41 +215,49 @@ class PlayerNotifier extends ChangeNotifier {
     return _applyImportedList(imported);
   }
 
-  Future<String> _applyImportedList(List<Player> list) async {
-    final snapshot = await repository.getAll();
-    final existingIds = snapshot.map((p) => p.id).toSet();
-    final playersToUpsert = <Player>[];
-    int count = 0;
-    int skipCount = 0;
+  Future<String> _applyImportedList(List<Player> list) => _writeNames(() async {
+        final snapshot = await repository.getAll();
+        final existingIds = snapshot.map((p) => p.id).toSet();
+        final playersToUpsert = <Player>[];
+        int count = 0;
+        int skipCount = 0;
 
-    for (final player in list) {
-      if (existingIds.contains(player.id)) {
-        playersToUpsert.add(player);
-        count++;
-        continue;
-      }
-      if (snapshot.contains(player) || playersToUpsert.contains(player)) {
-        skipCount++;
-        continue;
-      }
-      playersToUpsert.add(player);
-      existingIds.add(player.id);
-      count++;
-    }
+        for (final player in list) {
+          if (existingIds.contains(player.id)) {
+            playersToUpsert.add(player);
+            count++;
+            continue;
+          }
+          if (snapshot.contains(player) || playersToUpsert.contains(player)) {
+            skipCount++;
+            continue;
+          }
+          playersToUpsert.add(player);
+          existingIds.add(player.id);
+          count++;
+        }
 
-    if (playersToUpsert.isNotEmpty) {
-      await repository.addAll(playersToUpsert);
-    }
+        try {
+          _validateNames(snapshot, playersToUpsert);
+        } on DuplicatePlayerNameException {
+          return DuplicatePlayerNameException.message;
+        }
 
-    final upsertById = {for (final player in playersToUpsert) player.id: player};
-    final nextPlayers = [
-      for (final player in snapshot) upsertById.remove(player.id) ?? player,
-      ...upsertById.values,
-    ];
-    await _publishPlayers(nextPlayers);
+        if (playersToUpsert.isNotEmpty) {
+          await repository.addAll(playersToUpsert);
+        }
 
-    String msg = '$count名のメンバーをインポートしました';
-    if (skipCount > 0) msg += ' ($skipCount名は重複のためスキップ)';
-    return msg;
-  }
+        final upsertById = {
+          for (final player in playersToUpsert) player.id: player
+        };
+        final nextPlayers = [
+          for (final player in snapshot) upsertById.remove(player.id) ?? player,
+          ...upsertById.values,
+        ];
+        await _publishPlayers(nextPlayers);
+
+        String msg = '$count名のメンバーをインポートしました';
+        if (skipCount > 0) msg += ' ($skipCount名は重複のためスキップ)';
+        return msg;
+      });
 }
