@@ -12,7 +12,6 @@ import '../../domain/entities/player_stats_pool.dart';
 import '../../domain/entities/session.dart';
 import '../../domain/entities/team.dart';
 import '../../domain/services/auto_match_type_service.dart';
-import '../../domain/services/match_requirement_service.dart';
 import '../notifiers/session_notifier.dart';
 import 'common_widgets.dart';
 
@@ -950,8 +949,6 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
   AutoCourtPolicy autoCourtPolicy = AutoCourtPolicy.balance;
   RequirementResult? _requirementResult;
   final _autoMatchTypeService = const AutoMatchTypeService();
-  final MatchRequirementService _requirementService =
-      const MatchRequirementService();
 
   @override
   void initState() {
@@ -1001,20 +998,7 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
         : previous != null && previous.matches(pool, selectedTypes)
             ? previous
             : _autoMatchTypeService.evaluate(pool, selectedTypes);
-    var res = _checkRequirements(selectedTypes, recommendation);
-    if (recommendation == null) {
-      final effective = _requirementService.calculateEffectiveCounts(pool);
-      if (effective.restrictedPlayerNames.isNotEmpty) {
-        res = RequirementResult(
-          canGenerate: res.canGenerate,
-          errorMessage: res.errorMessage,
-          predictedRestPlayerNames: {
-            ...res.predictedRestPlayerNames,
-            ...effective.restrictedPlayerNames,
-          }.toList(),
-        );
-      }
-    }
+    final res = _checkRequirements(selectedTypes, recommendation);
 
     setState(() {
       _recommendation = recommendation;
