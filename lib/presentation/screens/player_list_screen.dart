@@ -1195,6 +1195,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                         onSelectionChanged: (Set<Gender> newSelection) {
                           setState(() {
                             selectedGender = newSelection.first;
+                            nameError = null;
                           });
                         },
                       ),
@@ -1650,6 +1651,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                                       (Set<Gender> newSelection) {
                                     setState(() {
                                       row.selectedGender = newSelection.first;
+                                      nameError = null;
                                     });
                                   },
                                 ),

@@ -62,11 +62,12 @@ void main() {
     const existing =
         Player(id: '1', name: '佐藤', yomigana: 'さとう', gender: Gender.male);
     const sameName =
-        Player(id: '2', name: '佐藤', yomigana: 'さとお', gender: Gender.female);
+        Player(id: '2', name: '佐藤', yomigana: 'さとお', gender: Gender.male);
     const other =
         Player(id: '3', name: '鈴木', yomigana: 'すずき', gender: Gender.male);
 
-    test('rejects an exact name regardless of ID, gender or reading', () async {
+    test('rejects the same name and gender regardless of ID or reading',
+        () async {
       final repo = MockPlayerRepository([existing]);
       final notifier = PlayerNotifier(repo);
       addTearDown(notifier.dispose);
@@ -81,8 +82,8 @@ void main() {
       );
       expect(await repo.getAll(), [existing]);
 
-      expect(
-          await notifier.addPlayer(sameName.copyWith(name: '佐藤（花）')), isTrue);
+      expect(await notifier.addPlayer(sameName.copyWith(gender: Gender.female)),
+          isTrue);
     });
 
     test('rejects a duplicate rename and allows edits with the same ID',
@@ -97,6 +98,21 @@ void main() {
       );
       await notifier.updatePlayer(existing.copyWith(isMustRest: true));
       expect((await repo.getAll()).first.isMustRest, isTrue);
+    });
+
+    test('allows the same name across genders and validates gender changes',
+        () async {
+      final repo = MockPlayerRepository([existing]);
+      final notifier = PlayerNotifier(repo);
+      addTearDown(notifier.dispose);
+
+      final female = sameName.copyWith(gender: Gender.female);
+      expect(await notifier.addPlayersBulk([female]), (1, 0));
+      await expectLater(
+        notifier.updatePlayer(female.copyWith(gender: Gender.male)),
+        throwsA(isA<DuplicatePlayerNameException>()),
+      );
+      expect(await repo.getAll(), [existing, female]);
     });
 
     test('rejects the whole batch if two new names are identical', () async {

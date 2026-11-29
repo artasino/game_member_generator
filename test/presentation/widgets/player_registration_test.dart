@@ -17,7 +17,7 @@ void main() {
       id: 'existing',
       name: '佐藤',
       yomigana: 'さとう',
-      gender: Gender.female,
+      gender: Gender.male,
     ));
 
     await tester.pumpWidget(AppScope(
@@ -44,7 +44,9 @@ void main() {
     expect(find.text('メンバー登録'), findsOneWidget);
     expect(await repositories.playerRepository.getAll(), hasLength(1));
 
-    await tester.enterText(name, '佐藤（太郎）');
+    await tester.tap(find.byTooltip('女性'));
+    await tester.pumpAndSettle();
+    expect(find.text('全く同じ名前があります。区別できる名前をつけてください'), findsNothing);
     await tester.tap(register);
     await tester.pumpAndSettle();
 

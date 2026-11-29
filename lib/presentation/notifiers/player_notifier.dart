@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../domain/entities/gender.dart';
 import '../../domain/entities/player.dart';
 import '../../domain/repository/player_repository/player_repository.dart';
 import '../services/player_exchange_service.dart';
@@ -49,9 +50,7 @@ class PlayerNotifier extends ChangeNotifier {
 
   Future<bool> addPlayer(Player player) => _writeNames(() async {
         final snapshot = await repository.getAll();
-        if (snapshot.any((p) => p.name.trim() == player.name.trim())) {
-          throw const DuplicatePlayerNameException();
-        }
+        _validateNames(snapshot, [player]);
 
         await repository.add(player);
         await _publishPlayers([...snapshot, player]);
@@ -97,21 +96,23 @@ class PlayerNotifier extends ChangeNotifier {
   }
 
   void _validateNames(List<Player> snapshot, List<Player> updates) {
-    final previousNames = {
-      for (final player in snapshot) player.id: player.name.trim()
+    final previousKeys = {
+      for (final player in snapshot)
+        player.id: (player.name.trim(), player.gender)
     };
-    final nextNames = {
-      ...previousNames,
-      for (final player in updates) player.id: player.name.trim(),
+    final nextKeys = {
+      ...previousKeys,
+      for (final player in updates)
+        player.id: (player.name.trim(), player.gender),
     };
-    final counts = <String, int>{};
-    for (final name in nextNames.values) {
-      counts.update(name, (count) => count + 1, ifAbsent: () => 1);
+    final counts = <(String, Gender), int>{};
+    for (final key in nextKeys.values) {
+      counts.update(key, (count) => count + 1, ifAbsent: () => 1);
     }
     for (final player in updates) {
-      final current = nextNames[player.id]!;
-      // Existing duplicate names must still allow edits to attendance and links.
-      if (current != previousNames[player.id] && counts[current]! > 1) {
+      final current = nextKeys[player.id]!;
+      // Allow unrelated edits to legacy duplicates.
+      if (current != previousKeys[player.id] && counts[current]! > 1) {
         throw const DuplicatePlayerNameException();
       }
     }
