@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_member_generator/domain/entities/gender.dart';
 import 'package:game_member_generator/domain/entities/player.dart';
@@ -53,6 +56,114 @@ class MockPlayerRepository implements PlayerRepository {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('PlayerNotifier duplicate names', () {
+    const existing =
+        Player(id: '1', name: '佐藤', yomigana: 'さとう', gender: Gender.male);
+    const sameName =
+        Player(id: '2', name: '佐藤', yomigana: 'さとお', gender: Gender.male);
+    const other =
+        Player(id: '3', name: '鈴木', yomigana: 'すずき', gender: Gender.male);
+
+    test('rejects the same name and gender regardless of ID or reading',
+        () async {
+      final repo = MockPlayerRepository([existing]);
+      final notifier = PlayerNotifier(repo);
+      addTearDown(notifier.dispose);
+
+      await expectLater(
+        notifier.addPlayer(sameName.copyWith(name: '　佐藤 ')),
+        throwsA(isA<DuplicatePlayerNameException>().having(
+          (error) => error.toString(),
+          'message',
+          '全く同じ名前があります。区別できる名前をつけてください',
+        )),
+      );
+      expect(await repo.getAll(), [existing]);
+
+      expect(await notifier.addPlayer(sameName.copyWith(gender: Gender.female)),
+          isTrue);
+    });
+
+    test('rejects a duplicate rename and allows edits with the same ID',
+        () async {
+      final repo = MockPlayerRepository([existing, sameName, other]);
+      final notifier = PlayerNotifier(repo);
+      addTearDown(notifier.dispose);
+
+      await expectLater(
+        notifier.updatePlayer(other.copyWith(name: existing.name)),
+        throwsA(isA<DuplicatePlayerNameException>()),
+      );
+      await notifier.updatePlayer(existing.copyWith(isMustRest: true));
+      expect((await repo.getAll()).first.isMustRest, isTrue);
+    });
+
+    test('allows the same name across genders and validates gender changes',
+        () async {
+      final repo = MockPlayerRepository([existing]);
+      final notifier = PlayerNotifier(repo);
+      addTearDown(notifier.dispose);
+
+      final female = sameName.copyWith(gender: Gender.female);
+      expect(await notifier.addPlayersBulk([female]), (1, 0));
+      await expectLater(
+        notifier.updatePlayer(female.copyWith(gender: Gender.male)),
+        throwsA(isA<DuplicatePlayerNameException>()),
+      );
+      expect(await repo.getAll(), [existing, female]);
+    });
+
+    test('rejects the whole batch if two new names are identical', () async {
+      final repo = MockPlayerRepository([other]);
+      final notifier = PlayerNotifier(repo);
+      addTearDown(notifier.dispose);
+
+      await expectLater(
+        notifier.addPlayersBulk([existing, sameName]),
+        throwsA(isA<DuplicatePlayerNameException>()),
+      );
+      expect(await repo.getAll(), [other]);
+    });
+
+    test('concurrent registrations of the same name save only one', () async {
+      final repo = MockPlayerRepository([]);
+      final notifier = PlayerNotifier(repo);
+      addTearDown(notifier.dispose);
+
+      final first = notifier.addPlayer(existing);
+      final duplicate = expectLater(
+        notifier.addPlayer(sameName),
+        throwsA(isA<DuplicatePlayerNameException>()),
+      );
+      expect(await first, isTrue);
+      await duplicate;
+      expect(await repo.getAll(), [existing]);
+    });
+
+    test('clipboard import reports a duplicate and saves no rows', () async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        expect(call.method, 'Clipboard.getData');
+        return {
+          'text': jsonEncode([sameName.toJson(), other.toJson()])
+        };
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      final repo = MockPlayerRepository([existing]);
+      final notifier = PlayerNotifier(repo);
+      addTearDown(notifier.dispose);
+
+      expect(await notifier.importPlayersFromClipboard(),
+          DuplicatePlayerNameException.message);
+      expect(await repo.getAll(), [existing]);
+    });
+  });
+
   group('Player.copyWith', () {
     test('excludedPartnerId は未指定なら維持し、null 指定ならクリアできること', () {
       const player = Player(
@@ -72,7 +183,8 @@ void main() {
   });
 
   group('PlayerNotifier partner link/unlink', () {
-    test('unlinkPartner で copyWith(excludedPartnerId: null) が保存後に反映されること', () async {
+    test('unlinkPartner で copyWith(excludedPartnerId: null) が保存後に反映されること',
+        () async {
       final repo = MockPlayerRepository([
         const Player(
           id: 'a',
