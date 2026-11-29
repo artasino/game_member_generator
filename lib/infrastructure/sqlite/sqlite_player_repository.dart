@@ -85,14 +85,7 @@ class SqlitePlayerRepository implements PlayerRepository {
   }
 
   @override
-  Future<void> remove(String id) async {
-    final db = await _dbHelper.database;
-    await db.delete(
-      _tableName,
-      where: 'id = ?',
-      whereArgs: [id],
-    );
-  }
+  Future<void> remove(String id) => removeAll([id]);
 
   @override
   Future<void> removeAll(List<String> ids) async {
@@ -101,7 +94,13 @@ class SqlitePlayerRepository implements PlayerRepository {
     final db = await _dbHelper.database;
     await db.transaction((txn) async {
       final batch = txn.batch();
-      for (final id in ids) {
+      for (final id in ids.toSet()) {
+        batch.update(
+          _tableName,
+          {'excludedPartnerId': null},
+          where: 'excludedPartnerId = ?',
+          whereArgs: [id],
+        );
         batch.delete(
           _tableName,
           where: 'id = ?',
