@@ -193,6 +193,76 @@ void main() {
     });
   }
 
+  for (final accept in [false, true]) {
+    test('saves the chosen childcare plan after confirmation (accept=$accept)',
+        () async {
+      final players = List.generate(
+        8,
+        (i) => Player(
+          id: 'p$i',
+          name: '選手$i',
+          yomigana: '',
+          gender: i.isEven ? Gender.male : Gender.female,
+          excludedPartnerId: i < 4 ? 'p${i ^ 1}' : null,
+        ),
+      );
+      playerRepo.players = players;
+      for (var i = 0; i < 4; i++) {
+        final resting = i.isEven ? {0, 2, 4, 5} : {1, 3, 6, 7};
+        final playing = [
+          for (var j = 0; j < players.length; j++)
+            if (!resting.contains(j)) players[j],
+        ];
+        sessionRepo.sessions.add(Session(
+          i + 1,
+          [Game(MatchType.fixedDoubles, Team(playing[0], playing[1]),
+            Team(playing[2], playing[3]))],
+          restingPlayers: [for (final j in resting) players[j]],
+          childcarePlayerIds: i.isEven ? {'p0', 'p2'} : {'p1', 'p3'},
+        ));
+      }
+      final evaluator = GameEvaluator();
+      final childcareNotifier = SessionNotifier(
+        sessionRepository: sessionRepo,
+        courtSettingsRepository: courtRepo,
+        matchMakingService: MatchMakingService(
+          BalancedMatchAlgorithm(
+            gameEvaluator: evaluator,
+            courtAssignmentAlgorithm:
+                StochasticCourtAssignmentAlgorithm(gameEvaluator: evaluator),
+          ),
+          playerRepo,
+        ),
+      );
+      addTearDown(childcareNotifier.dispose);
+      await childcareNotifier.onPlayersUpdated();
+      final recommendation =
+          childcareNotifier.recommendAutoCourts(1, AutoCourtPolicy.balance)!;
+      expect(recommendation.forcedRestIds, {'p0', 'p2'});
+      var confirmations = 0;
+      final result = await childcareNotifier.generateSessionWithSettings(
+        CourtSettings(recommendation.matchTypes,
+          autoCourtCount: 1, isAutoRecommendMode: true),
+        recommendation: recommendation,
+        confirmChildcareException: (name) async {
+          confirmations++;
+          expect(sessionRepo.sessions, hasLength(4));
+          expect(name, anyOf('選手1', '選手3'));
+          return accept;
+        },
+      );
+
+      expect(confirmations, 1);
+      expect(result, 5);
+      final saved = sessionRepo.sessions.last;
+      expect(saved.childcarePlayerIds.intersection({'p1', 'p3'}),
+          hasLength(accept ? 1 : 0));
+      expect(saved.restingPlayers.map((player) => player.id),
+          containsAll(saved.childcarePlayerIds));
+      expect(saved.games, hasLength(1));
+    });
+  }
+
   for (final changePlayers in [false, true]) {
     test('generation uses a current recommendation (stale=$changePlayers)',
         () async {
