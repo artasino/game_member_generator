@@ -576,11 +576,13 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
     List<({String name, int rounds})> additionalRests,
   ) {
     if (!mounted) return Future.value(null);
+    final normalPreview = _sessionNotifier.previewMatchHistory(normal);
+    final alternativePreview = _sessionNotifier.previewMatchHistory(alternative);
     return showDialog<bool>(
       context: context,
       builder: (context) => MatchAlternativesDialog(
-        normal: normal,
-        alternative: alternative,
+        normal: normalPreview,
+        alternative: alternativePreview,
         additionalRests: additionalRests,
       ),
     );

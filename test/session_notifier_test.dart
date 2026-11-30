@@ -172,6 +172,13 @@ void main() {
         settings,
         confirmRotationException: (normal, alternative, rests) async {
           selectedPreview = accept ? alternative : normal;
+          final preview = rotationNotifier.previewMatchHistory(selectedPreview);
+          final firstPlayer = selectedPreview.first.teamA.player1.id;
+          final recorded = rotationNotifier.playerStatsPool.getPlayer(firstPlayer);
+          expect(preview.history.last.games, orderedEquals(selectedPreview));
+          expect(preview.pool.getPlayer(firstPlayer).stats.totalMatches,
+              recorded.stats.totalMatches + 1);
+          expect(recorded.stats.totalMatches, 1);
           expect(sessionRepo.sessions, hasLength(2));
           expect(rests, hasLength(1));
           expect(rests.single.rounds, 2);
