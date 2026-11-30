@@ -18,7 +18,8 @@ class ChildcareRotationPlanner {
   static const _searchBudget = 64;
 
   ({ChildcareOption normal, ChildcareOption? alternative, String? restingId})?
-      plan(PlayerStatsPool pool, int courts, List<Session> history) {
+      plan(PlayerStatsPool pool, int courts, List<Session> history,
+          {AutoCourtPolicy policy = AutoCourtPolicy.balance}) {
     final players = pool.active.filterAvailable().all;
     final byId = {for (final player in players) player.id: player};
     final pairs = <(String, String)>[];
@@ -46,7 +47,7 @@ class ChildcareRotationPlanner {
       final recommendation = const AutoMatchTypeService().recommend(
         pool,
         courts,
-        AutoCourtPolicy.balance,
+        policy,
         forcedRestIds: ids,
       );
       if (recommendation == null) return;

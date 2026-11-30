@@ -596,7 +596,7 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
       builder: (context) => AlertDialog(
         title: const Text('出場メンバーを入れ替えますか？'),
         content: Text(
-          '今の参加者とコート設定で連続休みを優先すると、直近と同じ出場メンバーになります。\n\n'
+          '今の参加者とコート設定で連続休みを優先すると、一部または全体の出場メンバーが直近と同じ顔ぶれになります。\n\n'
           '今回だけ、$restingCount人の連続休み（最長$longestRest試合）を許容すると、'
           '出場メンバーを入れ替えられます。',
         ),

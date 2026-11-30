@@ -22,16 +22,20 @@ class RestRotationPlanner {
     required PlayerStatsPool pool,
     required Set<String> baselineIds,
     int? fixedMaleCount,
+    Set<String> forcedRestIds = const {},
+    bool compareGendersSeparately = false,
   }) {
-    final players = pool.filterAvailable().all.toList()
-      ..sort((a, b) {
-        final restOrder = b.stats.consecutiveRests.compareTo(
-          a.stats.consecutiveRests,
-        );
-        return restOrder != 0
-            ? restOrder
-            : a.stats.totalMatches.compareTo(b.stats.totalMatches);
-      });
+    final available = pool.filterAvailable().all;
+    final players =
+        available.where((p) => !forcedRestIds.contains(p.id)).toList()
+          ..sort((a, b) {
+            final restOrder = b.stats.consecutiveRests.compareTo(
+              a.stats.consecutiveRests,
+            );
+            return restOrder != 0
+                ? restOrder
+                : a.stats.totalMatches.compareTo(b.stats.totalMatches);
+          });
     final slots = matchTypes.length * 4;
     if (slots == 0 || slots >= players.length) {
       return (normal: null, exception: null);
@@ -46,9 +50,8 @@ class RestRotationPlanner {
     final maxMale = fixedMaleCount ?? slots - requiredFemale;
     final maxFemale =
         fixedMaleCount == null ? slots - requiredMale : slots - fixedMaleCount;
-    final compareRest = fixedMaleCount == null
-        ? _compareRest
-        : compareConsecutiveRestStreaks;
+    final compareRest =
+        fixedMaleCount == null ? _compareRest : compareConsecutiveRestStreaks;
 
     // A lower bound for the next round with the same court settings. Players
     // who already rested get the available places in longest-streak order.
@@ -74,14 +77,15 @@ class RestRotationPlanner {
     _Candidate candidate(
       Iterable<PlayerWithStats> selected,
       Iterable<PlayerWithStats> bench,
-    ) => _Candidate(selected, bench, projectedRests(bench));
+    ) =>
+        _Candidate(selected, bench, projectedRests(bench));
 
     final baseline = candidate(
       players.where((p) => baselineIds.contains(p.id)),
       players.where((p) => !baselineIds.contains(p.id)),
     );
     final recent = <Set<String>>[];
-    final availableIds = players.map((p) => p.id).toSet();
+    final availableIds = available.map((p) => p.id).toSet();
     final historyLength = min(
       pool.previousMaleSelections.length,
       pool.previousFemaleSelections.length,
@@ -89,32 +93,105 @@ class RestRotationPlanner {
     final rotationWindow = (players.length / slots).ceil() + 1;
     // Count actual rounds so alternating court counts can still be detected.
     final firstRecentIndex = max(0, historyLength - rotationWindow);
-    for (var i = historyLength - 1; i >= firstRecentIndex; i--) {
-      final ids = {
-        ...pool.previousMaleSelections[i],
-        ...pool.previousFemaleSelections[i],
-      };
-      if (!availableIds.containsAll(ids)) break;
-      if (ids.length == slots) recent.add(ids);
+    if (!compareGendersSeparately) {
+      for (var i = historyLength - 1; i >= firstRecentIndex; i--) {
+        final ids = {
+          ...pool.previousMaleSelections[i],
+          ...pool.previousFemaleSelections[i],
+        };
+        if (!availableIds.containsAll(ids)) break;
+        if (ids.length == slots && !ids.any(forcedRestIds.contains)) {
+          recent.add(ids);
+        }
+      }
     }
 
-    bool repeated(Set<String> ids) =>
-        recent.any((prior) => const SetEquality<String>().equals(prior, ids));
+    final males = {
+      for (final player in available)
+        if (player.player.gender == Gender.male) player.id,
+    };
+    final females = {
+      for (final player in available)
+        if (player.player.gender == Gender.female) player.id,
+    };
 
-    final baselineRepeats = repeated(baselineIds);
-    if (baseline.longestRest < 2 && !baselineRepeats) {
+    List<Set<String>> genderHistory(
+      List<Set<String>> history,
+      Set<String> eligibleIds,
+    ) =>
+        history.reversed
+            .take(rotationWindow)
+            .takeWhile(eligibleIds.containsAll)
+            .where((ids) => ids.isNotEmpty && !ids.any(forcedRestIds.contains))
+            .toList();
+
+    final recentMales = compareGendersSeparately
+        ? genderHistory(pool.previousMaleSelections, males)
+        : const <Set<String>>[];
+    final recentFemales = compareGendersSeparately
+        ? genderHistory(pool.previousFemaleSelections, females)
+        : const <Set<String>>[];
+
+    bool repeats(Set<String> ids, List<Set<String>> history) =>
+        history.any((prior) => const SetEquality<String>().equals(prior, ids));
+
+    int repetition(Set<String> ids) {
+      if (!compareGendersSeparately) return repeats(ids, recent) ? 1 : 0;
+      return (repeats(ids.intersection(males), recentMales) ? 1 : 0) +
+          (repeats(ids.intersection(females), recentFemales) ? 1 : 0);
+    }
+
+    final baselineRepetition = repetition(baselineIds);
+    if (baseline.longestRest < 2 && baselineRepetition == 0) {
       return (normal: null, exception: null);
     }
 
     final selected = <PlayerWithStats>[];
     final bench = <PlayerWithStats>[];
     _Candidate best = baseline;
-    _Candidate? fresh;
+    final bestByRepetition = <int, _Candidate>{};
     var budget = _searchBudget;
+
+    void consider(_Candidate result) {
+      final score = repetition(result.ids);
+      final previous = bestByRepetition[score];
+      if (previous == null ||
+          result.compareTo(previous, repetition, compareRest) < 0) {
+        bestByRepetition[score] = result;
+      }
+      if (result.compareTo(best, repetition, compareRest) < 0) best = result;
+    }
+
+    void trySingleSwaps(Set<String> ids) {
+      final playing = players.where((p) => ids.contains(p.id)).toList();
+      final resting = players.where((p) => !ids.contains(p.id)).toList();
+      for (final outgoing in playing) {
+        for (final incoming in resting) {
+          if (outgoing.player.gender != incoming.player.gender ||
+              playing.any((other) =>
+                  other.id != outgoing.id &&
+                  (other.player.excludedPartnerId == incoming.id ||
+                      incoming.player.excludedPartnerId == other.id))) {
+            continue;
+          }
+          final nextIds = {...ids}
+            ..remove(outgoing.id)
+            ..add(incoming.id);
+          consider(candidate(
+            players.where((p) => nextIds.contains(p.id)),
+            players.where((p) => !nextIds.contains(p.id)),
+          ));
+        }
+      }
+    }
+
+    if (compareGendersSeparately && baselineRepetition > 0) {
+      trySingleSwaps(baselineIds);
+    }
 
     void search(int index, int males, int females) {
       if (budget-- <= 0) return;
-      final currentFresh = fresh;
+      final currentFresh = bestByRepetition[0];
       if (currentFresh != null && bench.isNotEmpty) {
         final partialRests = _restStreaks(bench);
         if (compareRest(partialRests, currentFresh.restStreaks) > 0 &&
@@ -129,12 +206,7 @@ class RestRotationPlanner {
         return;
       }
       if (index == players.length) {
-        final result = candidate(selected, bench);
-        if (result.compareTo(best, repeated, compareRest) < 0) best = result;
-        if (!repeated(result.ids) &&
-            (fresh == null || result.compareTo(fresh!, repeated, compareRest) < 0)) {
-          fresh = result;
-        }
+        consider(candidate(selected, bench));
         return;
       }
 
@@ -158,14 +230,30 @@ class RestRotationPlanner {
     }
 
     search(0, 0, 0);
-    final alternative = fresh;
-    // A partial search can improve the normal result, but cannot establish
-    // how much extra rest is necessary to break the rotation.
-    final needsConsent =
-        budget > 0 &&
-        alternative != null &&
-        repeated(best.ids) &&
-        compareRest(alternative.restStreaks, best.restStreaks) > 0;
+    if (compareGendersSeparately && budget <= 0 && repetition(best.ids) > 0) {
+      trySingleSwaps(best.ids);
+    }
+    final bestRepetition = repetition(best.ids);
+    _Candidate? alternative;
+    for (final entry in bestByRepetition.entries) {
+      if (entry.key < bestRepetition &&
+          (alternative == null ||
+              entry.value.compareTo(alternative, repetition, compareRest) <
+                  0)) {
+        alternative = entry.value;
+      }
+    }
+    // After a truncated search, only offer the smallest possible increase
+    // in the rest profile: adding one two-round rest.
+    final minimumIncrease = [...best.restStreaks, 2];
+    final needsConsent = alternative != null &&
+        compareRest(alternative.restStreaks, best.restStreaks) > 0 &&
+        (budget > 0 ||
+            compareGendersSeparately &&
+                const ListEquality<int>().equals(
+                  alternative.restStreaks,
+                  minimumIncrease,
+                ));
     return (
       normal: const SetEquality<String>().equals(best.ids, baselineIds)
           ? null
@@ -185,28 +273,26 @@ class _Candidate {
     Iterable<PlayerWithStats> selected,
     Iterable<PlayerWithStats> bench,
     this.projectedRests,
-  ) : ids = selected.map((p) => p.id).toSet(),
-      restStreaks = _restStreaks(bench),
-      totalMatches = selected.fold(0, (sum, p) => sum + p.stats.totalMatches);
+  )   : ids = selected.map((p) => p.id).toSet(),
+        restStreaks = _restStreaks(bench),
+        totalMatches = selected.fold(0, (sum, p) => sum + p.stats.totalMatches);
 
   int get longestRest => restStreaks.firstOrNull ?? 1;
 
   RotationSelection get selection => (
-    playerIds: ids,
-    longestRest: longestRest,
-    consecutiveRestCount: restStreaks.length,
-  );
+        playerIds: ids,
+        longestRest: longestRest,
+        consecutiveRestCount: restStreaks.length,
+      );
 
   int compareTo(
     _Candidate other,
-    bool Function(Set<String>) repeated,
+    int Function(Set<String>) repetition,
     int Function(List<int>, List<int>) compareRest,
   ) {
     final rest = compareRest(restStreaks, other.restStreaks);
     if (rest != 0) return rest;
-    final rotation = (repeated(ids) ? 1 : 0).compareTo(
-      repeated(other.ids) ? 1 : 0,
-    );
+    final rotation = repetition(ids).compareTo(repetition(other.ids));
     if (rotation != 0) return rotation;
     final nextRound = _compareRest(projectedRests, other.projectedRests);
     if (nextRound != 0) return nextRound;

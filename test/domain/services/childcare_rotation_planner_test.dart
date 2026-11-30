@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:game_member_generator/domain/entities/court_settings.dart';
 import 'package:game_member_generator/domain/entities/gender.dart';
+import 'package:game_member_generator/domain/entities/match_type.dart';
 import 'package:game_member_generator/domain/entities/player.dart';
 import 'package:game_member_generator/domain/entities/player_stats.dart';
 import 'package:game_member_generator/domain/entities/player_stats_pool.dart';
@@ -32,6 +34,25 @@ void main() {
       {plan.restingId},
     );
   });
+
+  for (final policy in [AutoCourtPolicy.genderSeparated, AutoCourtPolicy.mix]) {
+    test('keeps ${policy.name} when offering a childcare alternative', () {
+      final plan = planner.plan(_pool(24), 3, _history(), policy: policy)!;
+      final allowed = policy == AutoCourtPolicy.mix
+          ? {MatchType.mixedDoubles}
+          : {MatchType.maleDoubles, MatchType.femaleDoubles};
+      for (final option in [plan.normal, plan.alternative!]) {
+        expect(option.recommendation.matchTypes, hasLength(3));
+        expect(option.recommendation.matchTypes, everyElement(isIn(allowed)));
+        expect(
+            option.recommendation.playerIds.intersection(option.childcareIds),
+            isEmpty);
+      }
+      expect(
+          planner.plan(_pool(25), 3, _history(), policy: policy)?.alternative,
+          isNull);
+    });
+  }
 
   test('suppresses the same improvement above twice the used capacity', () {
     final plan = planner.plan(_pool(25), 3, _history())!;
