@@ -5,11 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../domain/entities/game.dart';
 import '../../domain/entities/player.dart';
 import '../../domain/entities/session.dart';
 import '../di/app_scope.dart';
 import '../notifiers/session_notifier.dart';
 import '../theme/app_theme.dart';
+import '../widgets/match_alternatives_dialog.dart';
 import '../widgets/match_history_widgets.dart';
 
 const _kSessionAnimationDuration = Duration(milliseconds: 180);
@@ -555,8 +557,8 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
         final newIndex = await _sessionNotifier.generateSessionWithSettings(
           selection.settings,
           recommendation: selection.recommendation,
-          confirmRotationException: _confirmRotationException,
-          confirmChildcareException: _confirmChildcareException,
+          confirmRotationException: _confirmMatchAlternatives,
+          confirmChildcareException: _confirmMatchAlternatives,
         );
         if (newIndex == null || !mounted) return;
         _updateIndexSafely(targetIndex: _sessionNotifier.sessions.length - 1);
@@ -568,53 +570,18 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
     }
   }
 
-  Future<bool?> _confirmChildcareException(String name) {
-    if (!mounted) return Future.value(null);
-    return showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('${name}さんの二連続休みを許容して、出場メンバーの顔ぶれを変えますか？'),
-        content: const Text('承認する場合は「別案で」を選んでください。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('通常案で'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('別案で'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<bool?> _confirmRotationException(
+  Future<bool?> _confirmMatchAlternatives(
+    List<Game> normal,
+    List<Game> alternative,
     List<({String name, int rounds})> additionalRests,
   ) {
     if (!mounted) return Future.value(null);
     return showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('出場メンバーの顔ぶれを変えますか？'),
-        content: SingleChildScrollView(
-          child: Text([
-            '別案では、次のメンバーが続けて休みます。',
-            '',
-            for (final rest in additionalRests)
-              '${rest.name}さん（${rest.rounds}回連続）',
-          ].join('\n')),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('通常案で'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('別案で'),
-          ),
-        ],
+      builder: (context) => MatchAlternativesDialog(
+        normal: normal,
+        alternative: alternative,
+        additionalRests: additionalRests,
       ),
     );
   }

@@ -167,9 +167,11 @@ void main() {
 
       final settings = CourtSettings([MatchType.maleDoubles]);
       String? restName;
+      late List<Game> selectedPreview;
       final index = await rotationNotifier.generateSessionWithSettings(
         settings,
-        confirmRotationException: (rests) async {
+        confirmRotationException: (normal, alternative, rests) async {
+          selectedPreview = accept ? alternative : normal;
           expect(sessionRepo.sessions, hasLength(2));
           expect(rests, hasLength(1));
           expect(rests.single.rounds, 2);
@@ -180,6 +182,7 @@ void main() {
       );
 
       expect(index, 3);
+      expect(sessionRepo.sessions.last.games, orderedEquals(selectedPreview));
       final restAfter = sessionRepo.sessions.last.restingPlayers.toSet();
       expect(restAfter.intersection(first.toSet()), hasLength(accept ? 1 : 0));
       expect(restAfter.intersection(second.toSet()), hasLength(accept ? 3 : 4));
@@ -191,7 +194,7 @@ void main() {
         for (var i = 0; i < 2; i++) {
           await rotationNotifier.generateSessionWithSettings(
             settings,
-            confirmRotationException: (_) async =>
+            confirmRotationException: (_, __, ___) async =>
                 throw StateError('同じ条件でダイアログを再表示しました。'),
           );
         }
@@ -246,14 +249,17 @@ void main() {
           childcareNotifier.recommendAutoCourts(1, AutoCourtPolicy.balance)!;
       expect(recommendation.forcedRestIds, {'p0', 'p2'});
       var confirmations = 0;
+      late List<Game> selectedPreview;
       final result = await childcareNotifier.generateSessionWithSettings(
         CourtSettings(recommendation.matchTypes,
           autoCourtCount: 1, isAutoRecommendMode: true),
         recommendation: recommendation,
-        confirmChildcareException: (name) async {
+        confirmChildcareException: (normal, alternative, rests) async {
           confirmations++;
+          selectedPreview = accept ? alternative : normal;
           expect(sessionRepo.sessions, hasLength(4));
-          expect(name, anyOf('選手1', '選手3'));
+          expect(rests.single.rounds, 2);
+          expect(rests.single.name, anyOf('選手1', '選手3'));
           return accept;
         },
       );
@@ -265,7 +271,7 @@ void main() {
           hasLength(accept ? 1 : 0));
       expect(saved.restingPlayers.map((player) => player.id),
           containsAll(saved.childcarePlayerIds));
-      expect(saved.games, hasLength(1));
+      expect(saved.games, orderedEquals(selectedPreview));
     });
   }
 
