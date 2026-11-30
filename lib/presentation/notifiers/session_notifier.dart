@@ -20,6 +20,11 @@ import '../../domain/services/player_stats_calculator.dart';
 export '../../domain/services/match_requirement_service.dart'
     show RequirementResult;
 
+typedef MatchPreview = ({
+  List<Session> history,
+  PlayerStatsPool pool,
+});
+
 typedef ConfirmMatchAlternatives = Future<bool?> Function(
   List<Game> normal,
   List<Game> alternative,
@@ -127,6 +132,29 @@ class SessionNotifier extends ChangeNotifier {
     final pool = _buildPoolForSessions(_allPlayersCache, scopedSessions);
     _scopedPoolCache[sessionIndex] = pool;
     return pool;
+  }
+
+  MatchPreview previewMatchHistory(List<Game> games) {
+    final playingIds = {
+      for (final game in games) ...[
+        game.teamA.player1.id, game.teamA.player2.id,
+        game.teamB.player1.id, game.teamB.player2.id,
+      ],
+    };
+    final history = [
+      ..._sessions,
+      Session(
+        _sessions.length + 1,
+        games,
+        restingPlayers: _allPlayersCache
+            .where((p) => p.isActive && !playingIds.contains(p.id))
+            .toList(),
+      ),
+    ];
+    return (
+      history: history,
+      pool: _buildPoolForSessions(_allPlayersCache, history),
+    );
   }
 
   PlayerStatsPool _buildPoolForSessions(

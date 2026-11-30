@@ -2,9 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import '../../domain/entities/game.dart';
-import '../../domain/entities/match_type.dart';
-import '../../domain/entities/team.dart';
+import '../notifiers/session_notifier.dart';
+import 'match_history_widgets.dart';
 
 class MatchAlternativesDialog extends StatelessWidget {
   const MatchAlternativesDialog({
@@ -14,8 +13,8 @@ class MatchAlternativesDialog extends StatelessWidget {
     required this.additionalRests,
   });
 
-  final List<Game> normal;
-  final List<Game> alternative;
+  final MatchPreview normal;
+  final MatchPreview alternative;
   final List<({String name, int rounds})> additionalRests;
 
   @override
@@ -45,6 +44,10 @@ class MatchAlternativesDialog extends StatelessWidget {
                     ].join('\n')),
                   ),
                 ),
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text('この案の試合を含めた回数'),
+              ),
               const TabBar(
                 isScrollable: true,
                 tabAlignment: TabAlignment.start,
@@ -56,8 +59,8 @@ class MatchAlternativesDialog extends StatelessWidget {
               Expanded(
                 child: TabBarView(
                   children: [
-                    _CourtPreview(games: normal),
-                    _CourtPreview(games: alternative),
+                    _CourtPreview(preview: normal),
+                    _CourtPreview(preview: alternative),
                   ],
                 ),
               ),
@@ -80,34 +83,28 @@ class MatchAlternativesDialog extends StatelessWidget {
 }
 
 class _CourtPreview extends StatelessWidget {
-  const _CourtPreview({required this.games});
+  const _CourtPreview({required this.preview});
 
-  final List<Game> games;
+  final MatchPreview preview;
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      itemCount: games.length,
-      separatorBuilder: (_, __) => const Divider(),
-      itemBuilder: (context, index) {
-        final game = games[index];
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'コート ${index + 1} · ${game.type.displayName}',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: 4),
-            Text(_pair(game.teamA)),
-            const Text('対'),
-            Text(_pair(game.teamB)),
-          ],
-        );
-      },
+    return LayoutBuilder(
+      builder: (context, viewport) => SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: IgnorePointer(
+          child: GamesArea(
+            session: preview.history.last,
+            allSessions: preview.history,
+            pool: preview.pool,
+            scale: 1,
+            screenWidth: viewport.maxWidth,
+            onPlayerTap: (_) {},
+            onPlayerLongPress: (_) {},
+            showAppearanceCounts: true,
+          ),
+        ),
+      ),
     );
   }
-
-  String _pair(Team team) => '${team.player1.name}・${team.player2.name}';
 }

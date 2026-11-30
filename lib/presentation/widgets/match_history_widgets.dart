@@ -65,6 +65,7 @@ class GamesArea extends StatelessWidget {
   final Function(Player) onPlayerTap;
   final Function(Player) onPlayerLongPress;
   final bool showPairInfo;
+  final bool showAppearanceCounts;
 
   const GamesArea({
     super.key,
@@ -78,6 +79,7 @@ class GamesArea extends StatelessWidget {
     required this.onPlayerTap,
     required this.onPlayerLongPress,
     this.showPairInfo = true,
+    this.showAppearanceCounts = false,
   });
 
   @override
@@ -117,6 +119,7 @@ class GamesArea extends StatelessWidget {
             onPlayerTap: onPlayerTap,
             onPlayerLongPress: onPlayerLongPress,
             showPairInfo: showPairInfo,
+            showAppearanceCounts: showAppearanceCounts,
             singleColumn: singleColumn,
             nameFontSize: nameFontSize,
           ),
@@ -248,6 +251,7 @@ class GameCard extends StatelessWidget {
   final Function(Player) onPlayerTap;
   final Function(Player) onPlayerLongPress;
   final bool showPairInfo;
+  final bool showAppearanceCounts;
   final bool singleColumn;
   final double? nameFontSize;
 
@@ -263,6 +267,7 @@ class GameCard extends StatelessWidget {
     required this.onPlayerTap,
     required this.onPlayerLongPress,
     this.showPairInfo = true,
+    this.showAppearanceCounts = false,
     this.singleColumn = false,
     this.nameFontSize,
   });
@@ -317,6 +322,9 @@ class GameCard extends StatelessWidget {
                     onPlayerTap: onPlayerTap,
                     onPlayerLongPress: onPlayerLongPress,
                     showPairInfo: showPairInfo && !isPortrait,
+                    appearanceCount: showAppearanceCounts
+                        ? (player) => pool.getPlayer(player.id).stats.totalMatches
+                        : null,
                     nameFontSize: nameFontSize,
                   ),
                 ),
@@ -334,6 +342,9 @@ class GameCard extends StatelessWidget {
                     onPlayerTap: onPlayerTap,
                     onPlayerLongPress: onPlayerLongPress,
                     showPairInfo: showPairInfo && !isPortrait,
+                    appearanceCount: showAppearanceCounts
+                        ? (player) => pool.getPlayer(player.id).stats.totalMatches
+                        : null,
                     nameFontSize: nameFontSize,
                   ),
                 ),
@@ -500,6 +511,7 @@ class TeamColumn extends StatelessWidget {
   final Function(Player) onPlayerLongPress;
   final bool showPairInfo;
   final double? nameFontSize;
+  final int Function(Player)? appearanceCount;
 
   const TeamColumn({
     super.key,
@@ -511,6 +523,7 @@ class TeamColumn extends StatelessWidget {
     required this.onPlayerLongPress,
     required this.showPairInfo,
     this.nameFontSize,
+    this.appearanceCount,
   });
 
   @override
@@ -524,8 +537,12 @@ class TeamColumn extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _buildPlayerTag(team.player1, availableWidth),
+                if (appearanceCount case final count?)
+                  Text('出場 ${count(team.player1)}回', textAlign: TextAlign.center),
                 SizedBox(height: 4 * scale),
                 _buildPlayerTag(team.player2, availableWidth),
+                if (appearanceCount case final count?)
+                  Text('出場 ${count(team.player2)}回', textAlign: TextAlign.center),
               ],
             ),
           ),

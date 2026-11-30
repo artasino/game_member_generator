@@ -5,6 +5,10 @@ import 'package:game_member_generator/domain/entities/gender.dart';
 import 'package:game_member_generator/domain/entities/match_type.dart';
 import 'package:game_member_generator/domain/entities/player.dart';
 import 'package:game_member_generator/domain/entities/team.dart';
+import 'package:game_member_generator/domain/entities/session.dart';
+import 'package:game_member_generator/domain/services/player_stats_calculator.dart';
+import 'package:game_member_generator/presentation/notifiers/session_notifier.dart';
+import 'package:game_member_generator/presentation/widgets/match_history_widgets.dart';
 import 'package:game_member_generator/presentation/widgets/match_alternatives_dialog.dart';
 
 void main() {
@@ -23,14 +27,16 @@ void main() {
                 result = await showDialog<bool>(
                   context: context,
                   builder: (context) => MatchAlternativesDialog(
-                    normal: List.generate(
-                      3,
-                      (i) => _game('通常${i + 1}', MatchType.maleDoubles),
-                    ),
-                    alternative: List.generate(
+                    normal: _preview(
+                        List.generate(
+                          3,
+                          (i) => _game('通常${i + 1}', MatchType.maleDoubles),
+                        ),
+                        withPriorMatch: true),
+                    alternative: _preview(List.generate(
                       3,
                       (i) => _game('別案${i + 1}', MatchType.mixedDoubles),
-                    ),
+                    )),
                     additionalRests: const [(name: '田中', rounds: 2)],
                   ),
                 );
@@ -45,17 +51,47 @@ void main() {
 
       expect(find.text('どちらの出場案を選びますか？'), findsOneWidget);
       expect(find.textContaining('田中さん（2回連続休み）'), findsOneWidget);
-      expect(find.text('コート 1 · MD'), findsOneWidget);
-      expect(find.text('通常1A・通常1B'), findsOneWidget);
+      expect(find.text('通常1A').hitTestable(at: Alignment.center), findsNothing);
+      expect(find.text('通常1A'), findsOneWidget);
+      expect(find.text('MD'), findsWidgets);
+      expect(find.text('出場 2回'), findsNWidgets(4));
+      expect(
+          tester
+              .widgetList<TeamColumn>(find.byType(TeamColumn))
+              .first
+              .pairCount,
+          2);
+      expect(
+          tester
+              .widgetList<GameCard>(find.byType(GameCard))
+              .first
+              .fourPlayerCount,
+          2);
 
       await tester.tap(find.text('顔ぶれを変える案'));
       await tester.pumpAndSettle();
-      expect(find.text('コート 1 · XD'), findsOneWidget);
-      expect(find.text('別案1A・別案1B'), findsOneWidget);
+      expect(find.text('XD'), findsWidgets);
+      expect(find.text('別案1A'), findsOneWidget);
+      expect(find.text('出場 2回'), findsNothing);
+      expect(find.text('出場 1回'), findsNWidgets(12));
+      expect(
+          tester
+              .widgetList<TeamColumn>(find.byType(TeamColumn))
+              .first
+              .pairCount,
+          1);
       expect(find.textContaining('田中さん（2回連続休み）'), findsOneWidget);
-      await tester.drag(find.byType(ListView), const Offset(0, -220));
+      await tester.ensureVisible(find.text('別案3A'));
       await tester.pumpAndSettle();
-      expect(find.text('コート 3 · XD').hitTestable(), findsOneWidget);
+      final viewport = find.ancestor(
+        of: find.text('別案3A'),
+        matching: find.byType(SingleChildScrollView),
+      );
+      expect(
+          tester
+              .getRect(viewport)
+              .contains(tester.getCenter(find.text('別案3A'))),
+          isTrue);
       expect(tester.takeException(), isNull);
 
       await tester.tap(find.text(acceptAlternative ? '顔ぶれを変える' : '連続休みを抑える'));
@@ -77,5 +113,25 @@ Game _game(String prefix, MatchType type) {
     type,
     Team(member('A', Gender.male), member('B', partnerGender)),
     Team(member('C', Gender.male), member('D', partnerGender)),
+  );
+}
+
+MatchPreview _preview(List<Game> games, {bool withPriorMatch = false}) {
+  final history = [
+    if (withPriorMatch) Session(1, [games.first]),
+    Session(2, games),
+  ];
+  final players = [
+    for (final game in games) ...[
+      game.teamA.player1,
+      game.teamA.player2,
+      game.teamB.player1,
+      game.teamB.player2,
+    ],
+  ];
+  return (
+    history: history,
+    pool: PlayerStatsCalculator()
+        .buildPool(allPlayers: players, sessions: history),
   );
 }
