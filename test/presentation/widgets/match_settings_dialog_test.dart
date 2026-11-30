@@ -99,13 +99,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('スタート'));
     await tester.pumpAndSettle();
-    expect(selection!.manualRestIds, {'female0'});
+    expect(selection!.specifiedRestIds, {'female0'});
     expect(selection!.settings.matchTypes, [MatchType.maleDoubles]);
 
     await tester.runAsync(() async {
       await notifier.generateSessionWithSettings(
         selection!.settings,
-        manualRestIds: selection!.manualRestIds,
+        specifiedRestIds: selection!.specifiedRestIds,
       );
     });
     expect(history.sessions.single.restingPlayers.map((p) => p.id),
@@ -117,12 +117,67 @@ void main() {
       await notifier.recalculateSession(
         history.sessions.single.index,
         const CourtSettings([MatchType.femaleDoubles]),
-        manualRestIds: {'male0'},
+        specifiedRestIds: {'male0'},
       );
     });
     expect(history.sessions.single.games.single.type, MatchType.femaleDoubles);
     expect(history.sessions.single.restingPlayers.map((p) => p.id),
         contains('male0'));
+  });
+
+  testWidgets('automatic mode recalculates after pinning and resetting a rest',
+      (tester) async {
+    final players = MockPlayerRepository()
+      ..players = [
+        for (var i = 0; i < 4; i++)
+          Player(
+              id: 'm$i',
+              name: '男性$i',
+              yomigana: '',
+              gender: Gender.male,
+              excludedPartnerId: i == 0 ? 'f0' : null),
+        const Player(
+            id: 'f0',
+            name: '女性0',
+            yomigana: '',
+            gender: Gender.female,
+            excludedPartnerId: 'm0'),
+      ];
+    final notifier = SessionNotifier(
+      sessionRepository: MockSessionHistoryRepository(),
+      courtSettingsRepository: MockCourtSettingsRepository()
+        ..settings = const CourtSettings(
+          [MatchType.maleDoubles],
+          autoCourtCount: 1,
+          autoCourtPolicy: AutoCourtPolicy.genderSeparated,
+          isAutoRecommendMode: true,
+        ),
+      matchMakingService: MatchMakingService(FixedMatchAlgorithm(), players),
+    );
+    addTearDown(notifier.dispose);
+    await tester.pumpWidget(MaterialApp(
+      home: MatchSettingsDialog(notifier: notifier, isRecalc: false),
+    ));
+    await tester.pumpAndSettle();
+
+    final reset = find.widgetWithText(TextButton, '休憩指定をリセット');
+    expect(tester.widget<TextButton>(reset).onPressed, isNull);
+    expect(find.widgetWithText(InputChip, 'MD'), findsOneWidget);
+
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('男性0が休む').last);
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(InputChip, 'MD'), findsNothing);
+    expect(find.widgetWithText(InputChip, 'FD'), findsOneWidget);
+    expect(tester.widget<TextButton>(reset).onPressed, isNotNull);
+    await tester.tap(reset);
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(InputChip, 'MD'), findsOneWidget);
+    expect(find.widgetWithText(InputChip, 'FD'), findsNothing);
+    expect(tester.widget<TextButton>(reset).onPressed, isNull);
   });
 
   testWidgets('manual MD and FD show only the restricted player left out',

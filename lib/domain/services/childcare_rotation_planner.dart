@@ -18,8 +18,13 @@ class ChildcareRotationPlanner {
   static const _searchBudget = 64;
 
   ({ChildcareOption normal, ChildcareOption? alternative, String? restingId})?
-      plan(PlayerStatsPool pool, int courts, List<Session> history,
-          {AutoCourtPolicy policy = AutoCourtPolicy.balance}) {
+  plan(
+    PlayerStatsPool pool,
+    int courts,
+    List<Session> history, {
+    AutoCourtPolicy policy = AutoCourtPolicy.balance,
+    Set<String> specifiedRestIds = const {},
+  }) {
     final players = pool.active.filterAvailable().all;
     final byId = {for (final player in players) player.id: player};
     final pairs = <(String, String)>[];
@@ -64,42 +69,65 @@ class ChildcareRotationPlanner {
       options.add((
         childcareIds: ids,
         recommendation: recommendation,
-        repetition: repetition
+        repetition: repetition,
       ));
     }
 
+    final adjustablePairs = pairs
+        .where(
+          (pair) =>
+              !specifiedRestIds.contains(pair.$1) &&
+              !specifiedRestIds.contains(pair.$2),
+        )
+        .toList();
     final initial = [
-      for (final (first, second) in pairs)
+      for (final (first, second) in adjustablePairs)
         previous.contains(first) ? second : first,
     ];
     final opposite = [
-      for (var i = 0; i < pairs.length; i++)
-        pairs[i].$1 == initial[i] ? pairs[i].$2 : pairs[i].$1,
+      for (var i = 0; i < adjustablePairs.length; i++)
+        adjustablePairs[i].$1 == initial[i]
+            ? adjustablePairs[i].$2
+            : adjustablePairs[i].$1,
     ];
     // Always try rotating all pairs and then keeping one previous duty first.
-    evaluate(initial.toSet());
-    for (var i = 0; i < pairs.length && examined < _searchBudget; i++) {
-      evaluate((initial.toSet()..remove(initial[i]))..add(opposite[i]));
+    evaluate({...specifiedRestIds, ...initial});
+    for (
+      var i = 0;
+      i < adjustablePairs.length && examined < _searchBudget;
+      i++
+    ) {
+      evaluate(
+        {...specifiedRestIds, ...initial}
+          ..remove(initial[i])
+          ..add(opposite[i]),
+      );
     }
     void explore(int start, Set<String> ids, int switches) {
       if (examined >= _searchBudget) return;
       if (switches >= 2) evaluate(ids);
-      for (var i = start; i < pairs.length && examined < _searchBudget; i++) {
+      for (
+        var i = start;
+        i < adjustablePairs.length && examined < _searchBudget;
+        i++
+      ) {
         explore(
-            i + 1,
-            {...ids}
-              ..remove(initial[i])
-              ..add(opposite[i]),
-            switches + 1);
+          i + 1,
+          {...ids}
+            ..remove(initial[i])
+            ..add(opposite[i]),
+          switches + 1,
+        );
       }
     }
 
-    explore(0, initial.toSet(), 0);
+    explore(0, {...specifiedRestIds, ...initial}, 0);
     if (options.isEmpty) return null;
 
     int compare(ChildcareOption a, ChildcareOption b) {
-      final courts = b.recommendation.matchTypes.length
-          .compareTo(a.recommendation.matchTypes.length);
+      final courts = b.recommendation.matchTypes.length.compareTo(
+        a.recommendation.matchTypes.length,
+      );
       if (courts != 0) return courts;
       final rest = compareConsecutiveRestStreaks(
         a.recommendation.consecutiveRestStreaks,
@@ -148,17 +176,19 @@ class ChildcareRotationPlanner {
           byId[id]!.stats.consecutiveRests != 1) {
         continue;
       }
-      final equallyFreshWithoutExtraRest = options.any((other) =>
-          other.recommendation.matchTypes.length ==
-              normal.recommendation.matchTypes.length &&
-          other.repetition <= option.repetition &&
-          other.childcareIds.intersection(previous).length <=
-              normal.childcareIds.intersection(previous).length &&
-          compareConsecutiveRestStreaks(
-                other.recommendation.consecutiveRestStreaks,
-                normal.recommendation.consecutiveRestStreaks,
-              ) <=
-              0);
+      final equallyFreshWithoutExtraRest = options.any(
+        (other) =>
+            other.recommendation.matchTypes.length ==
+                normal.recommendation.matchTypes.length &&
+            other.repetition <= option.repetition &&
+            other.childcareIds.intersection(previous).length <=
+                normal.childcareIds.intersection(previous).length &&
+            compareConsecutiveRestStreaks(
+                  other.recommendation.consecutiveRestStreaks,
+                  normal.recommendation.consecutiveRestStreaks,
+                ) <=
+                0,
+      );
       if (equallyFreshWithoutExtraRest) continue;
       if (alternative == null || option.repetition < alternative.repetition) {
         alternative = option;

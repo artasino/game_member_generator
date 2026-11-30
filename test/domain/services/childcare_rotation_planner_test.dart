@@ -54,6 +54,22 @@ void main() {
     });
   }
 
+  test('pins a specified parent in both the normal and alternative plans', () {
+    final plan = planner.plan(
+      _pool(24),
+      3,
+      _history(),
+      specifiedRestIds: {'p0'},
+    )!;
+
+    expect(plan.normal.childcareIds, {'p0', 'p2'});
+    expect(plan.alternative!.childcareIds, {'p0', 'p3'});
+    expect(plan.restingId, 'p3');
+    for (final option in [plan.normal, plan.alternative!]) {
+      expect(option.recommendation.playerIds, isNot(contains('p0')));
+    }
+  });
+
   test('suppresses the same improvement above twice the used capacity', () {
     final plan = planner.plan(_pool(25), 3, _history())!;
     expect(plan.normal.recommendation.matchTypes, hasLength(3));
