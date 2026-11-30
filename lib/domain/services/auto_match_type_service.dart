@@ -173,8 +173,11 @@ class _Attendance {
       [Set<String> forcedRestIds = const {}]) {
     final participants =
         pool.active.all.where((p) => !p.player.isEarlyDeparture).toList();
-    final men = participants.where((p) => p.player.gender == Gender.male);
-    final women = participants.where((p) => p.player.gender == Gender.female);
+    final averageParticipants =
+        participants.where((p) => !forcedRestIds.contains(p.id));
+    final men = averageParticipants.where((p) => p.player.gender == Gender.male);
+    final women =
+        averageParticipants.where((p) => p.player.gender == Gender.female);
     return _Attendance._(
       (men: men.length, women: women.length),
       (men: _totalMatches(men), women: _totalMatches(women)),

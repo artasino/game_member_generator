@@ -132,6 +132,30 @@ void main() {
         isNot(contains('f2')));
   });
 
+  test('childcare duty affects rest streaks but not projected averages', () {
+    final pool = PlayerStatsPool([
+      ...men,
+      player('f0', Gender.female),
+      player('f1', Gender.female),
+      player('caregiver', Gender.female, played: 6, streak: 1),
+    ]);
+
+    final recommendation = service.recommend(
+      pool,
+      1,
+      AutoCourtPolicy.balance,
+      forcedRestIds: {'caregiver'},
+    )!;
+
+    expect(recommendation.matchTypes, [MatchType.mixedDoubles]);
+    expect(recommendation.playerIds, isNot(contains('caregiver')));
+    expect(recommendation.femaleCount, 2);
+    expect(recommendation.projectedMaleAverage, 0.5);
+    expect(recommendation.projectedFemaleAverage, 1.0);
+    expect(recommendation.projectedAverageGap, 0.5);
+    expect(recommendation.consecutiveRestStreaks, contains(2));
+  });
+
   test('respects a one-way exclusion across courts and fills feasible courts',
       () {
     final pool = PlayerStatsPool([
