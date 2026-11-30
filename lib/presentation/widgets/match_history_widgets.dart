@@ -938,6 +938,7 @@ class MatchHistoryHeader extends StatelessWidget {
 typedef MatchSettingsSelection = ({
   CourtSettings settings,
   AutoMatchRecommendation? recommendation,
+  Set<String> manualRestIds,
 });
 
 class MatchSettingsDialog extends StatefulWidget {
@@ -960,6 +961,28 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
   List<MatchType> types = [];
   List<MatchType> currentRecommendTypes = [];
   AutoMatchRecommendation? _recommendation;
+  final _partnerRestChoices = <String, String>{};
+
+  List<(Player, Player)> get _availablePartnerPairs {
+    final players = {
+      for (final entry in _recommendationPool.active.filterAvailable().all)
+        entry.id: entry.player,
+    };
+    return [
+      for (final player in players.values)
+        if (players[player.excludedPartnerId] case final partner?)
+          if (partner.excludedPartnerId == player.id &&
+              player.id.compareTo(partner.id) < 0)
+            (player, partner),
+    ];
+  }
+
+  Set<String> get _manualRestIds => {
+    for (final (first, second) in _availablePartnerPairs)
+      if (_partnerRestChoices[first.id] case final choice?)
+        if (choice == first.id || choice == second.id) choice,
+  };
+
   bool loading = true;
   bool isAutoRecommendMode = false;
   int autoCourtCount = 3;
@@ -1035,8 +1058,11 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
   bool _checkRequirementWithAddType(MatchType type) {
     final selectedTypes = isAutoRecommendMode ? currentRecommendTypes : types;
     final newTypes = [...selectedTypes, type];
-    return isAutoRecommendMode
-        ? _autoMatchTypeService.evaluate(_recommendationPool, newTypes) != null
+    final forcedRestIds = isAutoRecommendMode ? const <String>{} : _manualRestIds;
+    return isAutoRecommendMode || forcedRestIds.isNotEmpty
+        ? _autoMatchTypeService.evaluate(
+              _recommendationPool, newTypes, forcedRestIds: forcedRestIds,
+            ) != null
         : widget.notifier.checkRequirements(newTypes).canGenerate;
   }
 
@@ -1049,6 +1075,21 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
         canGenerate: true,
         predictedRestPlayerNames: recommendation.restrictedRestPlayerNames,
       );
+    }
+    final manualRestIds = _manualRestIds;
+    if (!isAutoRecommendMode && manualRestIds.isNotEmpty && matchTypes.isNotEmpty) {
+      final evaluated = _autoMatchTypeService.evaluate(
+        _recommendationPool, matchTypes, forcedRestIds: manualRestIds,
+      );
+      return evaluated == null
+          ? const RequirementResult(
+              canGenerate: false,
+              errorMessage: '休むメンバーを切り替えるか、種目を変更してください。',
+            )
+          : RequirementResult(
+              canGenerate: true,
+              predictedRestPlayerNames: evaluated.restrictedRestPlayerNames,
+            );
     }
     final result = widget.notifier.checkRequirements(matchTypes);
     if (!isAutoRecommendMode || matchTypes.isEmpty) return result;
@@ -1111,6 +1152,7 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
                         isAutoRecommendMode: isAutoRecommendMode,
                       ),
                       recommendation: _recommendation,
+                      manualRestIds: isAutoRecommendMode ? const <String>{} : _manualRestIds,
                     ),
                   ),
           isPrimary: true,
@@ -1237,22 +1279,51 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
   }
 
   Widget _buildManualSettingsSection(BuildContext context) {
-    return _MatchTypeSelector(
-      selectedTypes: types,
-      onAdd: (type) {
-        setState(() {
-          types.add(type);
-          _updateRequirement();
-        });
-      },
-      onRemove: (index) {
-        setState(() {
-          types.removeAt(index);
-          _updateRequirement();
-        });
-      },
-      checkRequirement: _checkRequirementWithAddType,
-    );
+    final pairs = _availablePartnerPairs;
+    return Column(children: [
+      if (pairs.isNotEmpty) ...[
+        const Text('今回休むメンバー', style: TextStyle(fontWeight: FontWeight.bold)),
+        for (final (first, second) in pairs)
+          DropdownButton<String>(
+            isExpanded: true,
+            value: _partnerRestChoices[first.id] ?? '',
+            items: [
+              DropdownMenuItem(
+                value: '',
+                child: Text('${first.name}・${second.name}（自動で決める）',
+                  overflow: TextOverflow.ellipsis),
+              ),
+              for (final player in [first, second])
+                DropdownMenuItem(
+                  value: player.id,
+                  child: Text('${player.name}が休む', overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (choice) {
+              if (choice == null) return;
+              _partnerRestChoices[first.id] = choice;
+              _updateRequirement();
+            },
+          ),
+        const SizedBox(height: 16),
+      ],
+      _MatchTypeSelector(
+        selectedTypes: types,
+        onAdd: (type) {
+          setState(() {
+            types.add(type);
+            _updateRequirement();
+          });
+        },
+        onRemove: (index) {
+          setState(() {
+            types.removeAt(index);
+            _updateRequirement();
+          });
+        },
+        checkRequirement: _checkRequirementWithAddType,
+      ),
+    ]);
   }
 
   Widget _buildCourtCountDropdown() {
