@@ -1,10 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:game_member_generator/domain/entities/court_settings.dart';
+import 'package:game_member_generator/domain/entities/game.dart';
 import 'package:game_member_generator/domain/entities/gender.dart';
 import 'package:game_member_generator/domain/entities/match_type.dart';
 import 'package:game_member_generator/domain/entities/player.dart';
 import 'package:game_member_generator/domain/entities/player_stats.dart';
 import 'package:game_member_generator/domain/entities/player_stats_pool.dart';
 import 'package:game_member_generator/domain/entities/player_with_stats.dart';
+import 'package:game_member_generator/domain/entities/session.dart';
+import 'package:game_member_generator/domain/entities/team.dart';
+import 'package:game_member_generator/domain/services/auto_match_type_service.dart';
+import 'package:game_member_generator/domain/services/player_stats_calculator.dart';
 import 'package:game_member_generator/domain/services/rest_rotation_planner.dart';
 
 Set<String> ids(int start, int count) => {
@@ -115,6 +121,97 @@ void main() {
     expect(alternative.playerIds.intersection(repeatedFemales), hasLength(3));
     expect(alternative.consecutiveRestCount, 3);
     expect(alternative.longestRest, 2);
+  });
+
+  test('13 men and 12 women: the alternative breaks the 8/4 cycle',
+      () {
+    final players = [
+      for (var i = 0; i < 25; i++)
+        Player(
+          id: 'p$i',
+          name: '選手$i',
+          yomigana: '',
+          gender: i < 13 ? Gender.male : Gender.female,
+        ),
+    ];
+    final women = players.skip(13).map((player) => player.id).toSet();
+    final history = <Session>[];
+    final normalWomen = <Set<String>>[];
+    Set<String>? changedWomen;
+    final calculator = PlayerStatsCalculator();
+
+    for (var round = 0; round < 4; round++) {
+      final stats =
+          calculator.buildPool(allPlayers: players, sessions: history);
+      final recommendation = const AutoMatchTypeService().recommend(
+        stats,
+        3,
+        AutoCourtPolicy.genderSeparated,
+      )!;
+      final result = planner.plan(
+        matchTypes: recommendation.matchTypes,
+        pool: stats,
+        baselineIds: recommendation.playerIds,
+        fixedMaleCount: recommendation.matchTypes
+                .where((type) => type == MatchType.maleDoubles)
+                .length *
+            4,
+        compareGendersSeparately: true,
+      );
+      final normal = result.normal?.playerIds ?? recommendation.playerIds;
+      final selectedWomen = normal.intersection(women);
+      normalWomen.add(selectedWomen);
+
+      expect(recommendation.matchTypes, hasLength(3));
+      expect(
+          recommendation.matchTypes,
+          everyElement(
+            isIn([MatchType.maleDoubles, MatchType.femaleDoubles]),
+          ));
+      if (round > 0) {
+        expect(normalWomen[round - 1].intersection(selectedWomen), isEmpty,
+            reason: '通常案では女子の連続休みを避ける');
+      }
+      if (round >= 2) {
+        expect(selectedWomen, normalWomen[round - 2]);
+      }
+
+      if (round == 2) {
+        final alternative = result.exception!;
+        changedWomen = alternative.playerIds.intersection(women);
+        expect(changedWomen, hasLength(selectedWomen.length));
+        expect(changedWomen, isNot(equals(selectedWomen)));
+        expect(alternative.playerIds, hasLength(12));
+        expect(alternative.longestRest, 2);
+        expect(women.difference(normalWomen[round - 1].union(changedWomen)),
+            hasLength(1));
+      }
+
+      final chosen = players.where((player) => normal.contains(player.id));
+      final menOnCourt =
+          chosen.where((player) => player.gender == Gender.male).iterator;
+      final womenOnCourt =
+          chosen.where((player) => player.gender == Gender.female).iterator;
+      final games = recommendation.matchTypes.map((type) {
+        final iterator =
+            type == MatchType.maleDoubles ? menOnCourt : womenOnCourt;
+        final four = List.generate(4, (_) {
+          expect(iterator.moveNext(), isTrue);
+          return iterator.current;
+        });
+        return Game(type, Team(four[0], four[1]), Team(four[2], four[3]));
+      }).toList();
+      history.add(Session(
+        round + 1,
+        games,
+        restingPlayers:
+            players.where((player) => !normal.contains(player.id)).toList(),
+      ));
+    }
+
+    final sizes = normalWomen.map((group) => group.length).toList();
+    expect(sizes, anyOf(equals([8, 4, 8, 4]), equals([4, 8, 4, 8])));
+    expect(changedWomen, isNotNull);
   });
 
   test('mixed doubles also detect a repeated group of one gender', () {
