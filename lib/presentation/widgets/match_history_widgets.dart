@@ -1007,11 +1007,11 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
   }
 
   void _refreshAutoRecommendedTypes() {
-    _recommendation = _autoMatchTypeService.recommend(
-      _recommendationPool,
-      autoCourtCount,
-      autoCourtPolicy,
-    );
+    _recommendation = widget.isRecalc
+        ? _autoMatchTypeService.recommend(
+            _recommendationPool, autoCourtCount, autoCourtPolicy,
+          )
+        : widget.notifier.recommendAutoCourts(autoCourtCount, autoCourtPolicy);
     currentRecommendTypes = [...?_recommendation?.matchTypes];
   }
 

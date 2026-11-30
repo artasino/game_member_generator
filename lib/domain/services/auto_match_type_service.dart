@@ -13,6 +13,7 @@ typedef _Counts = ({int men, int women});
 class AutoMatchRecommendation {
   final List<MatchType> matchTypes;
   final Set<String> playerIds;
+  final Set<String> forcedRestIds;
   final List<int> consecutiveRestStreaks;
   final List<String> restrictedRestPlayerNames;
   final int maleCount;
@@ -27,12 +28,14 @@ class AutoMatchRecommendation {
     required _AttendanceOption option,
     required _Attendance attendance,
     required PlayerStatsPool pool,
+    Set<String> forcedRestIds = const {},
   })  : matchTypes = List.unmodifiable(matchTypes),
         playerIds = Set.unmodifiable(option.selection.ids),
+        forcedRestIds = Set.unmodifiable(forcedRestIds),
         consecutiveRestStreaks =
             List.unmodifiable(option.selection.restStreaks),
         restrictedRestPlayerNames = List.unmodifiable(
-          _restrictedRestNames(pool, option.selection.ids.toSet()),
+          _restrictedRestNames(pool, option.selection.ids.toSet(), forcedRestIds),
         ),
         maleCount = attendance.participants.men,
         femaleCount = attendance.participants.women,
@@ -54,6 +57,7 @@ class AutoMatchRecommendation {
   static Iterable<String> _restrictedRestNames(
     PlayerStatsPool pool,
     Set<String> selectedIds,
+    Set<String> forcedRestIds,
   ) {
     final available = pool.active.filterAvailable().all;
     final partnersOfSelected = {
@@ -63,7 +67,7 @@ class AutoMatchRecommendation {
     return available
         .where((p) =>
             !selectedIds.contains(p.id) &&
-            (partnersOfSelected.contains(p.id) ||
+            (forcedRestIds.contains(p.id) || partnersOfSelected.contains(p.id) ||
                 selectedIds.contains(p.player.excludedPartnerId)))
         .map((p) => p.name);
   }
@@ -80,9 +84,10 @@ class AutoMatchTypeService {
   AutoMatchRecommendation? recommend(
     PlayerStatsPool pool,
     int courtCount,
-    AutoCourtPolicy policy,
-  ) {
-    final attendance = _Attendance(pool, courtCount * 4);
+    AutoCourtPolicy policy, {
+    Set<String> forcedRestIds = const {},
+  }) {
+    final attendance = _Attendance(pool, courtCount * 4, forcedRestIds);
     for (var courts = courtCount; courts > 0; courts--) {
       List<MatchType> bestTypes = [];
       _AttendanceOption? best;
@@ -132,6 +137,7 @@ class AutoMatchTypeService {
           option: best,
           attendance: attendance,
           pool: pool,
+          forcedRestIds: forcedRestIds,
         );
       }
     }
@@ -163,7 +169,8 @@ class _Attendance {
   final _Counts totals;
   final Map<_Counts, _Selection> selections;
 
-  factory _Attendance(PlayerStatsPool pool, int slots) {
+  factory _Attendance(PlayerStatsPool pool, int slots,
+      [Set<String> forcedRestIds = const {}]) {
     final participants =
         pool.active.all.where((p) => !p.player.isEarlyDeparture).toList();
     final men = participants.where((p) => p.player.gender == Gender.male);
@@ -171,7 +178,8 @@ class _Attendance {
     return _Attendance._(
       (men: men.length, women: women.length),
       (men: _totalMatches(men), women: _totalMatches(women)),
-      _search(participants.where((p) => !p.player.isMustRest).toList(), slots),
+      _search(participants.where((p) => !p.player.isMustRest).toList(),
+          slots, forcedRestIds),
     );
   }
 
@@ -209,6 +217,7 @@ class _Attendance {
   static Map<_Counts, _Selection> _search(
     List<PlayerWithStats> available,
     int slots,
+    Set<String> forcedRestIds,
   ) {
     final byId = {for (final player in available) player.id: player};
     final conflicts = {for (final id in byId.keys) id: <String>{}};
@@ -267,7 +276,8 @@ class _Attendance {
         final men = entry.key.men;
         final women = entry.key.women;
         add(men, women, blocked, state.selection.rest(player));
-        if (men + women < slots && !state.blocked.contains(i)) {
+        if (men + women < slots && !state.blocked.contains(i) &&
+            !forcedRestIds.contains(player.id)) {
           final male = player.player.gender == Gender.male;
           add(
             men + (male ? 1 : 0),

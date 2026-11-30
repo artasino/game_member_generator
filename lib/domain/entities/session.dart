@@ -6,14 +6,25 @@ class Session {
   final List<Game> games;
   final List<Player> restingPlayers;
 
-  Session(this.index, this.games, {this.restingPlayers = const []});
+  final Set<String> childcarePlayerIds;
+
+  Session(
+    this.index,
+    this.games, {
+    this.restingPlayers = const [],
+    this.childcarePlayerIds = const {},
+  });
 
   Session copyWith(
-      {int? index, List<Game>? games, List<Player>? restingPlayers}) {
+      {int? index,
+      List<Game>? games,
+      List<Player>? restingPlayers,
+      Set<String>? childcarePlayerIds}) {
     return Session(
       index ?? this.index,
       games ?? this.games,
       restingPlayers: restingPlayers ?? this.restingPlayers,
+      childcarePlayerIds: childcarePlayerIds ?? this.childcarePlayerIds,
     );
   }
 
@@ -21,6 +32,8 @@ class Session {
     return {
       'index': index,
       'games': games.map((g) => g.toJson()).toList(),
+      if (childcarePlayerIds.isNotEmpty)
+        'childcarePlayerIds': childcarePlayerIds.toList(),
       'restingPlayers': restingPlayers.map((p) => p.toJson()).toList(),
     };
   }
@@ -31,6 +44,9 @@ class Session {
       (json['games'] as List)
           .map((g) => Game.fromJson(g as Map<String, dynamic>))
           .toList(),
+      childcarePlayerIds:
+          (json['childcarePlayerIds'] as List?)?.cast<String>().toSet() ??
+              const {},
       restingPlayers: (json['restingPlayers'] as List)
           .map((p) => Player.fromJson(p as Map<String, dynamic>))
           .toList(),

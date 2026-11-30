@@ -11,6 +11,7 @@ import '../../domain/entities/team.dart';
 import '../../domain/repository/court_settings_repository.dart';
 import '../../domain/repository/session_repository/session_history_repository.dart';
 import '../../domain/services/auto_match_type_service.dart';
+import '../../domain/services/childcare_rotation_planner.dart';
 import '../../domain/services/match_making_service.dart';
 import '../../domain/services/match_requirement_service.dart';
 import '../../domain/services/player_stats_calculator.dart';
@@ -148,6 +149,19 @@ class SessionNotifier extends ChangeNotifier {
         ),
       );
 
+  AutoMatchRecommendation? recommendAutoCourts(
+    int courts,
+    AutoCourtPolicy policy,
+  ) {
+    if (policy == AutoCourtPolicy.balance) {
+      final plan = const ChildcareRotationPlanner().plan(
+        _cachedPool, courts, _sessions,
+      );
+      if (plan != null) return plan.normal.recommendation;
+    }
+    return const AutoMatchTypeService().recommend(_cachedPool, courts, policy);
+  }
+
   Set<String>? _autoSelectedPlayers(
     CourtSettings settings,
     PlayerStatsPool pool,
@@ -212,6 +226,7 @@ class SessionNotifier extends ChangeNotifier {
     AutoMatchRecommendation? recommendation,
     Future<bool?> Function(int longestRest, int consecutiveRestCount)?
         confirmRotationException,
+    Future<bool?> Function(String name)? confirmChildcareException,
   }) async {
     if (_isGenerating) return null;
     _isGenerating = true;
@@ -221,6 +236,57 @@ class SessionNotifier extends ChangeNotifier {
       await _initialRefresh;
       final pool = _cachedPool;
       final history = _sessions;
+      final childcare = settings.isAutoRecommendMode &&
+              settings.autoCourtPolicy == AutoCourtPolicy.balance &&
+              (recommendation == null || recommendation.forcedRestIds.isNotEmpty)
+          ? const ChildcareRotationPlanner().plan(
+              pool, settings.matchTypes.length, history,
+            )
+          : null;
+      if (childcare != null) {
+        var selected = childcare.normal;
+        Future<MatchGenerationResult> generate(ChildcareOption option) =>
+            matchMakingService.generateMatchSession(
+              matchTypes: option.recommendation.matchTypes,
+              playerStats: pool,
+              selectedPlayerIds: option.recommendation.playerIds,
+            );
+
+        var generated = await generate(selected);
+        if (!identical(pool, _cachedPool) || !identical(history, _sessions)) {
+          return null;
+        }
+
+        final alternative = childcare.alternative;
+        final restingId = childcare.restingId;
+        if (alternative != null &&
+            restingId != null &&
+            confirmChildcareException != null) {
+          final alternativeGames = await generate(alternative);
+          if (!identical(pool, _cachedPool) || !identical(history, _sessions)) {
+            return null;
+          }
+          final accepted = await confirmChildcareException(
+            pool.getPlayer(restingId).name,
+          );
+          if (accepted == null ||
+              !identical(pool, _cachedPool) ||
+              !identical(history, _sessions)) {
+            return null;
+          }
+          if (accepted) {
+            selected = alternative;
+            generated = alternativeGames;
+          }
+        }
+
+        return await _saveGeneratedSession(
+          settings.copyWith(matchTypes: selected.recommendation.matchTypes),
+          generated,
+          childcareIds: selected.childcareIds,
+        );
+      }
+
       final activePlayers = pool.active.filterAvailable().all
           .map((p) => p.player)
           .toList()
@@ -264,23 +330,34 @@ class SessionNotifier extends ChangeNotifier {
         }
       }
 
-      await courtSettingsRepository.update(settings);
-      final nextIndex = _sessions.length + 1;
-      final newSession = Session(
-        nextIndex,
-        generated.games,
-        restingPlayers: generated.restingPlayers,
-      );
-
-      _pushUndoState();
-      await sessionRepository.add(newSession);
-      _declinedRotationConfiguration = declined ? configuration : null;
-      await _refresh();
-      return nextIndex;
+      return await _saveGeneratedSession(settings, generated,
+          declinedConfiguration: declined ? configuration : null);
     } finally {
       _isGenerating = false;
       notifyListeners();
     }
+  }
+
+  Future<int> _saveGeneratedSession(
+    CourtSettings settings,
+    MatchGenerationResult generated, {
+    Set<String> childcareIds = const {},
+    String? declinedConfiguration,
+  }) async {
+    await courtSettingsRepository.update(settings);
+    final nextIndex = _sessions.length + 1;
+    final newSession = Session(
+      nextIndex,
+      generated.games,
+      restingPlayers: generated.restingPlayers,
+      childcarePlayerIds: childcareIds,
+    );
+
+    _pushUndoState();
+    await sessionRepository.add(newSession);
+    _declinedRotationConfiguration = declinedConfiguration;
+    await _refresh();
+    return nextIndex;
   }
 
   int getPairCount(Team team, {int? upToIndex}) {

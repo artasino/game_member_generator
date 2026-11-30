@@ -556,6 +556,7 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
           selection.settings,
           recommendation: selection.recommendation,
           confirmRotationException: _confirmRotationException,
+          confirmChildcareException: _confirmChildcareException,
         );
         if (newIndex == null || !mounted) return;
         _updateIndexSafely(targetIndex: _sessionNotifier.sessions.length - 1);
@@ -565,6 +566,27 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
     } catch (e) {
       _showError(e.toString());
     }
+  }
+
+  Future<bool?> _confirmChildcareException(String name) {
+    if (!mounted) return Future.value(null);
+    return showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${name}さんの二連続休みを許容して、出場メンバーの顔ぶれを変えますか？'),
+        content: const Text('承認する場合は「別案で」を選んでください。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('通常案で'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('別案で'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<bool?> _confirmRotationException(int longestRest, int restingCount) {
