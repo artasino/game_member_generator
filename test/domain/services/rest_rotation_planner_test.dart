@@ -8,8 +8,8 @@ import 'package:game_member_generator/domain/entities/player_with_stats.dart';
 import 'package:game_member_generator/domain/services/rest_rotation_planner.dart';
 
 Set<String> ids(int start, int count) => {
-  for (var index = start; index < start + count; index++) 'p$index',
-};
+      for (var index = start; index < start + count; index++) 'p$index',
+    };
 
 PlayerStatsPool pool(
   int count,
@@ -59,14 +59,112 @@ void main() {
     });
   }
 
+  test('three courts with 14 men and 12 women break the repeated female group',
+      () {
+    final maleIds = ids(0, 14);
+    final femaleIds = ids(14, 12);
+    final maleLastRound = ids(0, 4);
+    final baselineMales = ids(4, 8);
+    final repeatedFemales = ids(14, 4);
+    final femaleLastRound = femaleIds.difference(repeatedFemales);
+    final previousMaleGroups = [ids(6, 8), maleLastRound];
+    final previousFemaleGroups = [repeatedFemales, femaleLastRound];
+    final stats = pool(
+      26,
+      [
+        {...previousMaleGroups.first, ...repeatedFemales},
+        {...maleLastRound, ...femaleLastRound},
+      ],
+      {
+        for (final id in maleIds.difference(maleLastRound)) id: 1,
+        for (final id in repeatedFemales) id: 1,
+      },
+    );
+    final mixedPool = PlayerStatsPool(
+      [
+        for (final player in stats.all)
+          if (femaleIds.contains(player.id))
+            PlayerWithStats(
+              player: player.player.copyWith(gender: Gender.female),
+              stats: player.stats,
+            )
+          else
+            player,
+      ],
+      previousMaleSelections: previousMaleGroups,
+      previousFemaleSelections: previousFemaleGroups,
+    );
+
+    final result = planner.plan(
+      matchTypes: [
+        MatchType.maleDoubles,
+        MatchType.maleDoubles,
+        MatchType.femaleDoubles,
+      ],
+      pool: mixedPool,
+      baselineIds: {...baselineMales, ...repeatedFemales},
+      fixedMaleCount: 8,
+      compareGendersSeparately: true,
+    );
+
+    final normalIds =
+        result.normal?.playerIds ?? {...baselineMales, ...repeatedFemales};
+    expect(normalIds.intersection(femaleIds), repeatedFemales);
+    final alternative = result.exception!;
+    expect(alternative.playerIds.intersection(maleIds), hasLength(8));
+    expect(alternative.playerIds.intersection(repeatedFemales), hasLength(3));
+    expect(alternative.consecutiveRestCount, 3);
+    expect(alternative.longestRest, 2);
+  });
+
+  test('mixed doubles also detect a repeated group of one gender', () {
+    final stats = pool(8, [], {'p0': 1, 'p1': 1, 'p4': 1, 'p5': 1});
+    final mixedPool = PlayerStatsPool(
+      [
+        for (final player in stats.all)
+          PlayerWithStats(
+            player: player.player.copyWith(
+              gender:
+                  ids(4, 4).contains(player.id) ? Gender.female : Gender.male,
+            ),
+            stats: player.stats,
+          ),
+      ],
+      previousMaleSelections: [
+        {'p0', 'p2'},
+        {'p2', 'p3'}
+      ],
+      previousFemaleSelections: [
+        {'p4', 'p5'},
+        {'p6', 'p7'}
+      ],
+    );
+    final result = planner.plan(
+      matchTypes: [MatchType.mixedDoubles],
+      pool: mixedPool,
+      baselineIds: {'p0', 'p1', 'p4', 'p5'},
+      fixedMaleCount: 2,
+      compareGendersSeparately: true,
+    );
+    final alternative = result.exception!;
+    expect(alternative.playerIds.intersection({'p0', 'p1'}), hasLength(2));
+    expect(alternative.playerIds.intersection({'p4', 'p5'}), hasLength(1));
+    expect(alternative.consecutiveRestCount, 1);
+  });
+
   test('regular rotation can offer an alternative with childcare fixed', () {
     final first = ids(0, 4);
     final second = ids(4, 4);
     const caregiver = 'p8';
     final result = planner.plan(
       matchTypes: [MatchType.maleDoubles],
-      pool: pool(9, [first, {...ids(0, 3), caregiver}, second],
-          {for (final id in first) id: 1}),
+      pool: pool(9, [
+        first,
+        {...ids(0, 3), caregiver},
+        second
+      ], {
+        for (final id in first) id: 1
+      }),
       baselineIds: first,
       fixedMaleCount: 4,
       forcedRestIds: {caregiver},

@@ -271,6 +271,7 @@ class SessionNotifier extends ChangeNotifier {
         matchTypes: normalSettings.matchTypes,
         playerStats: pool,
         forcedRestIds: childcareIds,
+        compareGendersSeparately: settings.isAutoRecommendMode,
         offerException: !declined && confirmRotationException != null,
       );
       if (!identical(pool, _cachedPool) || !identical(history, _sessions)) {
