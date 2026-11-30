@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../domain/entities/court_settings.dart';
+import '../../domain/entities/game.dart';
 import '../../domain/entities/match_type.dart';
 import '../../domain/entities/player.dart';
 import '../../domain/entities/player_stats_pool.dart';
@@ -18,6 +19,12 @@ import '../../domain/services/player_stats_calculator.dart';
 
 export '../../domain/services/match_requirement_service.dart'
     show RequirementResult;
+
+typedef ConfirmMatchAlternatives = Future<bool?> Function(
+  List<Game> normal,
+  List<Game> alternative,
+  List<({String name, int rounds})> additionalRests,
+);
 
 /// 試合履歴（セッション）の状態管理と統計計算を行うNotifier
 class SessionNotifier extends ChangeNotifier {
@@ -225,9 +232,8 @@ class SessionNotifier extends ChangeNotifier {
   Future<int?> generateSessionWithSettings(
     CourtSettings settings, {
     AutoMatchRecommendation? recommendation,
-    Future<bool?> Function(int longestRest, int consecutiveRestCount)?
-        confirmRotationException,
-    Future<bool?> Function(String name)? confirmChildcareException,
+    ConfirmMatchAlternatives? confirmRotationException,
+    ConfirmMatchAlternatives? confirmChildcareException,
   }) async {
     if (_isGenerating) return null;
     _isGenerating = true;
@@ -307,7 +313,9 @@ class SessionNotifier extends ChangeNotifier {
             return null;
           }
           final accepted = await confirmChildcareException(
-            pool.getPlayer(childcareRestingId).name,
+            generated.games,
+            alternateGames.games,
+            [(name: pool.getPlayer(childcareRestingId).name, rounds: 2)],
           );
           if (accepted == null ||
               !identical(pool, _cachedPool) ||
@@ -328,9 +336,19 @@ class SessionNotifier extends ChangeNotifier {
       if (exception != null &&
           alternative != null &&
           confirmRotationException != null) {
+        final normalRestingIds =
+            generated.restingPlayers.map((player) => player.id).toSet();
+        final additionalRests = [
+          for (final player in pool.active.filterAvailable().all)
+            if (!normalRestingIds.contains(player.id) &&
+                !exception.playerIds.contains(player.id) &&
+                player.stats.consecutiveRests > 0)
+              (name: player.name, rounds: player.stats.consecutiveRests + 1),
+        ];
         final accepted = await confirmRotationException(
-          exception.longestRest,
-          exception.consecutiveRestCount,
+          generated.games,
+          alternative.games,
+          additionalRests,
         );
         if (accepted == null ||
             !identical(pool, _cachedPool) ||
