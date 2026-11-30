@@ -22,8 +22,10 @@ class RestRotationPlanner {
     required PlayerStatsPool pool,
     required Set<String> baselineIds,
     int? fixedMaleCount,
+    Set<String> forcedRestIds = const {},
   }) {
-    final players = pool.filterAvailable().all.toList()
+    final available = pool.filterAvailable().all;
+    final players = available.where((p) => !forcedRestIds.contains(p.id)).toList()
       ..sort((a, b) {
         final restOrder = b.stats.consecutiveRests.compareTo(
           a.stats.consecutiveRests,
@@ -81,7 +83,7 @@ class RestRotationPlanner {
       players.where((p) => !baselineIds.contains(p.id)),
     );
     final recent = <Set<String>>[];
-    final availableIds = players.map((p) => p.id).toSet();
+    final availableIds = available.map((p) => p.id).toSet();
     final historyLength = min(
       pool.previousMaleSelections.length,
       pool.previousFemaleSelections.length,
@@ -95,7 +97,9 @@ class RestRotationPlanner {
         ...pool.previousFemaleSelections[i],
       };
       if (!availableIds.containsAll(ids)) break;
-      if (ids.length == slots) recent.add(ids);
+      if (ids.length == slots && !ids.any(forcedRestIds.contains)) {
+        recent.add(ids);
+      }
     }
 
     bool repeated(Set<String> ids) =>

@@ -59,6 +59,25 @@ void main() {
     });
   }
 
+  test('regular rotation can offer an alternative with childcare fixed', () {
+    final first = ids(0, 4);
+    final second = ids(4, 4);
+    const caregiver = 'p8';
+    final result = planner.plan(
+      matchTypes: [MatchType.maleDoubles],
+      pool: pool(9, [first, {...ids(0, 3), caregiver}, second],
+          {for (final id in first) id: 1}),
+      baselineIds: first,
+      fixedMaleCount: 4,
+      forcedRestIds: {caregiver},
+    );
+
+    expect(result.normal, isNull);
+    expect(result.exception!.playerIds, isNot(contains(caregiver)));
+    expect(result.exception!.playerIds.intersection(first), hasLength(3));
+    expect(result.exception!.longestRest, 2);
+  });
+
   test('a three-group rotation can require a third consecutive rest', () {
     final first = ids(0, 4);
     final second = ids(4, 4);

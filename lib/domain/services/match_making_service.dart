@@ -136,6 +136,7 @@ class MatchMakingService {
     required PlayerStatsPool playerStats,
     bool offerException = true,
     Set<String>? preferredPlayerIds,
+    Set<String> forcedRestIds = const {},
   }) async {
     final baseline = await generateMatchSession(
       matchTypes: matchTypes,
@@ -156,7 +157,9 @@ class MatchMakingService {
         ? null
         : pool.males.all.where((p) => baselineIds.contains(p.id)).length;
     final plan =
-        await _planRotation(matchTypes, pool, baselineIds, fixedMaleCount);
+        await _planRotation(
+          matchTypes, pool, baselineIds, fixedMaleCount, forcedRestIds,
+        );
 
     Future<MatchGenerationResult> arrange(RotationSelection selection) async {
       final result = await generateMatchSession(
@@ -192,6 +195,7 @@ class MatchMakingService {
     PlayerStatsPool pool,
     Set<String> baselineIds,
     int? fixedMaleCount,
+    Set<String> forcedRestIds,
   ) async {
     ({RotationSelection? normal, RotationSelection? exception}) run() {
       return RestRotationPlanner().plan(
@@ -199,6 +203,7 @@ class MatchMakingService {
         pool: pool,
         baselineIds: baselineIds,
         fixedMaleCount: fixedMaleCount,
+        forcedRestIds: forcedRestIds,
       );
     }
 
