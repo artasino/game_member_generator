@@ -198,18 +198,20 @@ class SessionNotifier extends ChangeNotifier {
     return const AutoMatchTypeService().recommend(_cachedPool, courts, policy);
   }
 
-  Set<String>? _autoSelectedPlayers(
+  Set<String>? _selectedPlayers(
     CourtSettings settings,
     PlayerStatsPool pool,
-    AutoMatchRecommendation? recommendation,
-  ) {
-    if (!settings.isAutoRecommendMode) return null;
-    if (recommendation != null &&
+    AutoMatchRecommendation? recommendation, {
+    Set<String> forcedRestIds = const {},
+  }) {
+    if (!settings.isAutoRecommendMode && forcedRestIds.isEmpty) return null;
+    if (settings.isAutoRecommendMode &&
+        recommendation != null &&
         recommendation.matches(pool, settings.matchTypes)) {
       return recommendation.playerIds;
     }
     final ids = const AutoMatchTypeService()
-        .evaluate(pool, settings.matchTypes)
+        .evaluate(pool, settings.matchTypes, forcedRestIds: forcedRestIds)
         ?.playerIds;
     if (ids == null) {
       throw StateError('現在の出場条件で試合を作成できません。');
@@ -221,6 +223,7 @@ class SessionNotifier extends ChangeNotifier {
     int sessionIndex,
     CourtSettings settings, {
     AutoMatchRecommendation? recommendation,
+    Set<String> manualRestIds = const {},
   }) async {
     _isGenerating = true;
     notifyListeners();
@@ -231,10 +234,11 @@ class SessionNotifier extends ChangeNotifier {
       final generated = await matchMakingService.generateMatchSession(
         matchTypes: settings.matchTypes,
         playerStats: poolForGeneration,
-        selectedPlayerIds: _autoSelectedPlayers(
+        selectedPlayerIds: _selectedPlayers(
           settings,
           poolForGeneration,
           recommendation,
+          forcedRestIds: settings.isAutoRecommendMode ? const {} : manualRestIds,
         ),
       );
       final updatedSession = Session(
@@ -260,6 +264,7 @@ class SessionNotifier extends ChangeNotifier {
   Future<int?> generateSessionWithSettings(
     CourtSettings settings, {
     AutoMatchRecommendation? recommendation,
+    Set<String> manualRestIds = const {},
     ConfirmMatchAlternatives? confirmRotationException,
     ConfirmMatchAlternatives? confirmChildcareException,
   }) async {
@@ -285,6 +290,9 @@ class SessionNotifier extends ChangeNotifier {
           ? settings
           : settings.copyWith(matchTypes: normal.recommendation.matchTypes);
       final childcareIds = normal?.childcareIds ?? const <String>{};
+      final forcedRestIds = settings.isAutoRecommendMode
+          ? childcareIds
+          : manualRestIds;
       final childcareAlternative = childcare?.alternative;
       final childcareRestingId = childcare?.restingId;
 
@@ -295,16 +303,21 @@ class SessionNotifier extends ChangeNotifier {
       final configuration = jsonEncode([
         for (final player in activePlayers)
           [player.id, player.gender.index, player.excludedPartnerId],
-        if (childcareIds.isNotEmpty) childcareIds.toList()..sort(),
+        if (forcedRestIds.isNotEmpty) forcedRestIds.toList()..sort(),
         normalSettings.matchTypes.map((type) => type.index).toList()..sort(),
       ]);
       var declined = _declinedRotationConfiguration == configuration;
       final plan = await matchMakingService.planNextSession(
         preferredPlayerIds: normal?.recommendation.playerIds ??
-            _autoSelectedPlayers(normalSettings, pool, recommendation),
+            _selectedPlayers(
+              normalSettings,
+              pool,
+              recommendation,
+              forcedRestIds: forcedRestIds,
+            ),
         matchTypes: normalSettings.matchTypes,
         playerStats: pool,
-        forcedRestIds: childcareIds,
+        forcedRestIds: forcedRestIds,
         compareGendersSeparately: settings.isAutoRecommendMode,
         offerException: !declined && confirmRotationException != null,
       );

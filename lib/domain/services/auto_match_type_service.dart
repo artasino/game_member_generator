@@ -145,10 +145,13 @@ class AutoMatchTypeService {
   }
 
   AutoMatchRecommendation? evaluate(
-      PlayerStatsPool pool, List<MatchType> types) {
+    PlayerStatsPool pool,
+    List<MatchType> types, {
+    Set<String> forcedRestIds = const {},
+  }) {
     if (types.isEmpty) return null;
     final slots = types.length * 4;
-    final attendance = _Attendance(pool, slots);
+    final attendance = _Attendance(pool, slots, forcedRestIds);
     final option = attendance.bestFor(
       slots,
       types.requiredPlayerCount(isMale: true),
@@ -160,6 +163,7 @@ class AutoMatchTypeService {
       option: option,
       attendance: attendance,
       pool: pool,
+      forcedRestIds: forcedRestIds,
     );
   }
 }

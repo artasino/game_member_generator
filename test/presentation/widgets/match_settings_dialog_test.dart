@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:game_member_generator/domain/algorithm/balanced_match_algorithm.dart';
+import 'package:game_member_generator/domain/algorithm/court_assignment/stochastic_court_assignment_algorithm.dart';
+import 'package:game_member_generator/domain/algorithm/game_evaluator.dart';
 import 'package:game_member_generator/domain/entities/court_settings.dart';
 import 'package:game_member_generator/domain/entities/game.dart';
 import 'package:game_member_generator/domain/entities/gender.dart';
@@ -19,6 +22,109 @@ import '../../session_notifier_test.dart'
         MockSessionHistoryRepository;
 
 void main() {
+  testWidgets('switching the resting partner changes the available match type',
+      (tester) async {
+    final players = MockPlayerRepository()
+      ..players = [
+        for (final gender in Gender.values)
+          for (var i = 0; i < 4; i++)
+            Player(
+              id: '${gender.name}$i',
+              name: '${gender == Gender.male ? '男性' : '女性'}$i',
+              yomigana: '',
+              gender: gender,
+              excludedPartnerId: i != 0
+                  ? null
+                  : gender == Gender.male
+                      ? 'female0'
+                      : 'male0',
+            ),
+      ];
+    final history = MockSessionHistoryRepository();
+    final evaluator = GameEvaluator();
+    final notifier = SessionNotifier(
+      sessionRepository: history,
+      courtSettingsRepository: MockCourtSettingsRepository()
+        ..settings = const CourtSettings([]),
+      matchMakingService: MatchMakingService(
+        BalancedMatchAlgorithm(
+          gameEvaluator: evaluator,
+          courtAssignmentAlgorithm:
+              StochasticCourtAssignmentAlgorithm(gameEvaluator: evaluator),
+        ),
+        players,
+      ),
+    );
+    addTearDown(notifier.dispose);
+    MatchSettingsSelection? selection;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              selection = await showDialog<MatchSettingsSelection>(
+                context: context,
+                builder: (_) => MatchSettingsDialog(
+                  notifier: notifier,
+                  isRecalc: false,
+                ),
+              );
+            },
+            child: const Text('種目設定'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('種目設定'));
+    await tester.pumpAndSettle();
+
+    Future<void> choose(String label) async {
+      await tester.tap(find.byType(DropdownButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    ActionChip chip(String label) => tester.widget(
+          find.widgetWithText(ActionChip, label),
+        );
+    await choose('男性0が休む');
+    expect(chip('MD').onPressed, isNull);
+    expect(chip('WD').onPressed, isNotNull);
+
+    await choose('女性0が休む');
+    expect(chip('MD').onPressed, isNotNull);
+    expect(chip('WD').onPressed, isNull);
+    await tester.tap(find.widgetWithText(ActionChip, 'MD'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('スタート'));
+    await tester.pumpAndSettle();
+    expect(selection!.manualRestIds, {'female0'});
+    expect(selection!.settings.matchTypes, [MatchType.maleDoubles]);
+
+    await tester.runAsync(() async {
+      await notifier.generateSessionWithSettings(
+        selection!.settings,
+        manualRestIds: selection!.manualRestIds,
+      );
+    });
+    expect(history.sessions.single.restingPlayers.map((p) => p.id),
+        contains('female0'));
+    expect(
+        history.sessions.single.games.single.teamA.player1.gender, Gender.male);
+
+    await tester.runAsync(() async {
+      await notifier.recalculateSession(
+        history.sessions.single.index,
+        const CourtSettings([MatchType.femaleDoubles]),
+        manualRestIds: {'male0'},
+      );
+    });
+    expect(history.sessions.single.games.single.type, MatchType.femaleDoubles);
+    expect(history.sessions.single.restingPlayers.map((p) => p.id),
+        contains('male0'));
+  });
+
   testWidgets('manual MD and FD show only the restricted player left out',
       (tester) async {
     final men = List.generate(
