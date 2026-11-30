@@ -589,25 +589,30 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
     );
   }
 
-  Future<bool?> _confirmRotationException(int longestRest, int restingCount) {
+  Future<bool?> _confirmRotationException(
+    List<({String name, int rounds})> additionalRests,
+  ) {
     if (!mounted) return Future.value(null);
     return showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('出場メンバーを入れ替えますか？'),
-        content: Text(
-          '今の参加者とコート設定で連続休みを優先すると、一部または全体の出場メンバーが直近と同じ顔ぶれになります。\n\n'
-          '今回だけ、$restingCount人の連続休み（最長$longestRest試合）を許容すると、'
-          '出場メンバーを入れ替えられます。',
+        title: const Text('出場メンバーの顔ぶれを変えますか？'),
+        content: SingleChildScrollView(
+          child: Text([
+            '別案では、次のメンバーが続けて休みます。',
+            '',
+            for (final rest in additionalRests)
+              '${rest.name}さん（${rest.rounds}回連続）',
+          ].join('\n')),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('今のルールを続ける'),
+            child: const Text('通常案で'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('入れ替える'),
+            child: const Text('別案で'),
           ),
         ],
       ),

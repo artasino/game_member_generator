@@ -166,12 +166,15 @@ void main() {
       await rotationNotifier.onPlayersUpdated();
 
       final settings = CourtSettings([MatchType.maleDoubles]);
+      String? restName;
       final index = await rotationNotifier.generateSessionWithSettings(
         settings,
-        confirmRotationException: (longestRest, count) async {
+        confirmRotationException: (rests) async {
           expect(sessionRepo.sessions, hasLength(2));
-          expect(longestRest, 2);
-          expect(count, 1);
+          expect(rests, hasLength(1));
+          expect(rests.single.rounds, 2);
+          restName = rests.single.name;
+          expect(first.map((player) => player.name), contains(restName));
           return accept;
         },
       );
@@ -180,12 +183,15 @@ void main() {
       final restAfter = sessionRepo.sessions.last.restingPlayers.toSet();
       expect(restAfter.intersection(first.toSet()), hasLength(accept ? 1 : 0));
       expect(restAfter.intersection(second.toSet()), hasLength(accept ? 3 : 4));
+      if (accept) {
+        expect(restAfter.intersection(first.toSet()).single.name, restName);
+      }
 
       if (!accept) {
         for (var i = 0; i < 2; i++) {
           await rotationNotifier.generateSessionWithSettings(
             settings,
-            confirmRotationException: (_, __) async =>
+            confirmRotationException: (_) async =>
                 throw StateError('同じ条件でダイアログを再表示しました。'),
           );
         }

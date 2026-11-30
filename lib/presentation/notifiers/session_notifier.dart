@@ -225,7 +225,7 @@ class SessionNotifier extends ChangeNotifier {
   Future<int?> generateSessionWithSettings(
     CourtSettings settings, {
     AutoMatchRecommendation? recommendation,
-    Future<bool?> Function(int longestRest, int consecutiveRestCount)?
+    Future<bool?> Function(List<({String name, int rounds})> additionalRests)?
         confirmRotationException,
     Future<bool?> Function(String name)? confirmChildcareException,
   }) async {
@@ -328,10 +328,16 @@ class SessionNotifier extends ChangeNotifier {
       if (exception != null &&
           alternative != null &&
           confirmRotationException != null) {
-        final accepted = await confirmRotationException(
-          exception.longestRest,
-          exception.consecutiveRestCount,
-        );
+        final normalRestingIds =
+            generated.restingPlayers.map((player) => player.id).toSet();
+        final additionalRests = [
+          for (final player in pool.active.filterAvailable().all)
+            if (!normalRestingIds.contains(player.id) &&
+                !exception.playerIds.contains(player.id) &&
+                player.stats.consecutiveRests > 0)
+              (name: player.name, rounds: player.stats.consecutiveRests + 1),
+        ];
+        final accepted = await confirmRotationException(additionalRests);
         if (accepted == null ||
             !identical(pool, _cachedPool) ||
             !identical(history, _sessions)) {
