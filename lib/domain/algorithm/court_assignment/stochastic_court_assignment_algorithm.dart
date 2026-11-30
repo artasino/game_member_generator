@@ -22,10 +22,19 @@ class StochasticCourtAssignmentAlgorithm implements CourtAssignmentAlgorithm {
     required List<PlayerWithStats> candidateFemales,
     required int requiredMale,
     required int requiredFemale,
+    int? availablePlayerCount,
     List<Set<String>> previousMaleSelections = const [],
     List<Set<String>> previousFemaleSelections = const [],
   }) {
     final loopCount = AppConfig.loopCount;
+    final strongRestThreshold = GameEvaluator.strongRestThreshold(
+      availablePlayerCount ??
+          mustMales.length +
+              mustFemales.length +
+              candidateMales.length +
+              candidateFemales.length,
+      types.length * 4,
+    );
 
     var state = AlgorithmsState.initial(
       mustMales: mustMales,
@@ -36,13 +45,13 @@ class StochasticCourtAssignmentAlgorithm implements CourtAssignmentAlgorithm {
       requiredFemale: requiredFemale,
     );
 
-    SessionScore bestSession = _evaluate(
-        state, types, previousMaleSelections, previousFemaleSelections);
+    SessionScore bestSession = _evaluate(state, types, previousMaleSelections,
+        previousFemaleSelections, strongRestThreshold);
 
     for (int i = 0; i < loopCount; i++) {
       final newState = state.copyWithSwap();
-      final nextScore = _evaluate(
-          newState, types, previousMaleSelections, previousFemaleSelections);
+      final nextScore = _evaluate(newState, types, previousMaleSelections,
+          previousFemaleSelections, strongRestThreshold);
 
       if (nextScore.score < bestSession.score) {
         bestSession = nextScore;
@@ -59,6 +68,7 @@ class StochasticCourtAssignmentAlgorithm implements CourtAssignmentAlgorithm {
     List<MatchType> types,
     List<Set<String>> prevMales,
     List<Set<String>> prevFemales,
+    int strongRestThreshold,
   ) {
     return gameEvaluator.evaluateSession(
       matchTypes: types,
@@ -66,6 +76,7 @@ class StochasticCourtAssignmentAlgorithm implements CourtAssignmentAlgorithm {
       benchMales: state.benchMales,
       selectedFemales: state.selectedFemales,
       benchFemales: state.benchFemales,
+      strongRestThreshold: strongRestThreshold,
       previousMaleSelections: prevMales,
       previousFemaleSelections: prevFemales,
     );
