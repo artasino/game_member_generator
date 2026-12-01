@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_member_generator/domain/algorithm/balanced_match_algorithm.dart';
-import 'package:game_member_generator/domain/algorithm/court_assignment/best_force_court_assignment.dart';
+import 'package:game_member_generator/domain/algorithm/court_assignment/stochastic_court_assignment_algorithm.dart';
 import 'package:game_member_generator/domain/algorithm/game_evaluator.dart';
 import 'package:game_member_generator/domain/entities/gender.dart';
 import 'package:game_member_generator/domain/entities/match_type.dart';
@@ -18,7 +18,7 @@ void main() {
     algorithm = BalancedMatchAlgorithm(
       gameEvaluator: evaluator,
       courtAssignmentAlgorithm:
-          BestForceCourtAssignmentAlgorithm(gameEvaluator: evaluator),
+          StochasticCourtAssignmentAlgorithm(gameEvaluator: evaluator),
     );
   });
 
@@ -294,7 +294,7 @@ void main() {
       expect(selectedMaleIds, isNot(contains('m1')));
     });
 
-    test('人数が足りない場合に例外が発生するか(CourtAssignmentAlgorithm依存)', () {
+    test('人数が足りない場合に生成できないこと', () {
       // 男子4人必要なのに3人しかいない場合
       final males = [
         p('m1', Gender.male),
@@ -313,7 +313,7 @@ void main() {
           matchTypes: [MatchType.maleDoubles],
           playerPool: toPool([...males, ...females]),
         ),
-        throwsA(anyOf(isA<RangeError>(), isA<Exception>())),
+        throwsStateError,
       );
     });
     test('同じ優先度の補充候補が複数いる場合、ランダムに選ばれ人数がピッタリになること', () {
