@@ -1128,14 +1128,14 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
               const SizedBox(height: 20),
               const Divider(),
               _buildModeToggle(),
+              if (_availablePartnerPairs.isNotEmpty)
+                _buildPartnerRestButton(res),
               const SizedBox(height: 20),
               if (isAutoRecommendMode)
                 _buildAutoSettingsSection()
               else
                 _buildManualSettingsSection(),
               _buildRequirementMessage(res, selectedTypes, theme),
-              if (_availablePartnerPairs.isNotEmpty)
-                _buildPartnerRestButton(res),
             ],
           ),
         ),
