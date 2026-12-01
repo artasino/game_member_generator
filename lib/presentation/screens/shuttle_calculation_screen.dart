@@ -221,15 +221,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
 
   Future<void> _addExpenseType(ExpenseType type) async {
     if (type != ExpenseType.shuttle) {
-      setState(() {
-        _entries.add(ExpenseEntry(
-          name: type.label,
-          type: type,
-          unitPrice: 0,
-          isPerDozen: true,
-          shuttleCount: 0,
-        ));
-      });
+      await _showNewExpenseEditor(ExpenseEntry(name: type.label, type: type));
       return;
     }
 
@@ -243,17 +235,19 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('シャトル/ボール追加',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      )),
+              Text(
+                'シャトル/ボール追加',
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 12),
               ListTile(
                 leading: const Icon(Icons.inventory_2_outlined),
                 title: const Text('在庫から選択'),
                 subtitle: const Text('名称・単価・支払人を自動入力'),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 onTap: () => Navigator.pop(context, true),
               ),
               const SizedBox(height: 8),
@@ -262,7 +256,8 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                 title: const Text('新規で入力'),
                 subtitle: const Text('名称・単価を手動で入力'),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 onTap: () => Navigator.pop(context, false),
               ),
             ],
@@ -271,33 +266,27 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
       ),
     );
 
-    if (useStock == null) return;
+    if (!mounted || useStock == null) return;
+    final selected = useStock ? await _pickStock() : null;
+    if (!mounted || (useStock && selected == null)) return;
+    await _showNewExpenseEditor(
+      ExpenseEntry(
+        name: selected?.name ?? type.label,
+        type: type,
+        unitPrice: selected?.unitPrice ?? 0,
+        isPerDozen: selected?.isPerDozen ?? true,
+        payerId: selected?.payerId,
+      ),
+    );
+  }
 
-    if (useStock) {
-      final selected = await _pickStock();
-      if (selected == null) return;
-      setState(() {
-        _entries.add(ExpenseEntry(
-          name: selected.name,
-          type: ExpenseType.shuttle,
-          unitPrice: selected.unitPrice,
-          isPerDozen: selected.isPerDozen,
-          shuttleCount: 0,
-          payerId: selected.payerId,
-        ));
-      });
-      return;
-    }
-
-    setState(() {
-      _entries.add(ExpenseEntry(
-        name: ExpenseType.shuttle.label,
-        type: ExpenseType.shuttle,
-        unitPrice: 0,
-        isPerDozen: true,
-        shuttleCount: 0,
-      ));
-    });
+  Future<void> _showNewExpenseEditor(ExpenseEntry draft) async {
+    final activePlayers = _playerNotifier.players
+        .where((player) => player.isActive)
+        .toList();
+    final saved = await _showExpenseDetailEditor(draft, activePlayers);
+    if (!mounted || saved != true) return;
+    setState(() => _entries.add(draft));
   }
 
   @override
@@ -528,7 +517,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: () => _showExpenseDetailEditor(index, activePlayers),
+          onTap: () => _showExpenseDetailEditor(entry, activePlayers, index: index),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
@@ -695,213 +684,245 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
     );
   }
 
-  void _showExpenseDetailEditor(int index, List<Player> activePlayers) {
-    final entry = _entries[index];
-    showModalBottomSheet(
+  Future<bool?> _showExpenseDetailEditor(
+    ExpenseEntry entry,
+    List<Player> activePlayers, {
+    int? index,
+  }) {
+    final isAdding = index == null;
+    var stockRevision = 0;
+    return showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
+      useSafeArea: true,
       builder: (context) => StatefulBuilder(
-        builder: (context, setModalState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-              20, 0, 20, MediaQuery.of(context).viewInsets.bottom + 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('出費の編集',
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleLarge
-                          ?.copyWith(fontWeight: FontWeight.bold)),
-                  IconButton(
-                    onPressed: () {
-                      setState(() => _entries.removeAt(index));
-                      Navigator.pop(context);
-                    },
-                    icon: const Icon(Icons.delete_outline, color: Colors.red),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                initialValue: entry.name,
-                decoration: const InputDecoration(
-                  labelText: '項目名',
-                  border: OutlineInputBorder(),
-                ),
-                onChanged: (v) => setState(() => entry.name = v),
-              ),
-              const SizedBox(height: 16),
-              const Text('支払った人',
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.grey)),
-              const SizedBox(height: 8),
-              SizedBox(
-                height: 50,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: activePlayers.length + 1,
-                  itemBuilder: (context, i) {
-                    if (i == 0) {
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: const Text('未設定'),
-                          selected: entry.payerId == null,
-                          onSelected: (v) => setModalState(
-                              () => setState(() => entry.payerId = null)),
-                        ),
-                      );
-                    }
-                    final p = activePlayers[i - 1];
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        avatar: CircleAvatar(
-                          backgroundColor: p.gender == Gender.male
-                              ? Colors.blue
-                              : Colors.pink,
-                          child: Text(p.name.substring(0, 1),
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .labelSmall
-                                  ?.copyWith(color: Colors.white)),
-                        ),
-                        label: Text(p.name),
-                        selected: entry.payerId == p.id,
-                        onSelected: (v) => setModalState(
-                            () => setState(() => entry.payerId = p.id)),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 16),
-              if (entry.type == ExpenseType.shuttle) ...[
+        builder: (context, setModalState) {
+          void update(VoidCallback change) {
+            setModalState(change);
+            if (!isAdding) setState(() {});
+          }
+
+          return SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              0,
+              20,
+              MediaQuery.of(context).viewInsets.bottom + 24,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Expanded(
-                      flex: 3,
-                      child: _modalTextField(
-                        label: '単価',
-                        suffix: '円',
-                        initialValue: entry.unitPrice > 0
-                            ? entry.unitPrice.toStringAsFixed(0)
-                            : '',
-                        onChanged: (v) => setModalState(() => setState(() => entry.unitPrice = double.tryParse(v) ?? 0)),
-                      ),
+                    Text(
+                      isAdding ? '${entry.type.label}を追加' : '出費の編集',
+                      style: Theme.of(context).textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.bold),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      flex: 2,
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: SegmentedButton<bool>(
-                          segments: const [
-                            ButtonSegment(
-                                value: true,
-                                label: Text('ダース')),
-                            ButtonSegment(
-                                value: false,
-                                label: Text('個')),
-                          ],
-                          selected: {entry.isPerDozen},
-                          onSelectionChanged: (v) => setModalState(
-                              () => setState(() => entry.isPerDozen = v.first)),
+                    if (index != null)
+                      IconButton(
+                        onPressed: () {
+                          setState(() => _entries.removeAt(index));
+                          Navigator.pop(context);
+                        },
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          color: Colors.red,
                         ),
                       ),
-                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
-                _modalTextField(
-                  label: '使用数',
-                  suffix: '個',
-                  initialValue: entry.shuttleCount > 0
-                      ? entry.shuttleCount.toString()
-                      : '',
-                  onChanged: (v) => setModalState(() => setState(
-                      () => entry.shuttleCount = int.tryParse(v) ?? 0)),
+                TextFormField(
+                  key: ValueKey(('name', stockRevision)),
+                  initialValue: entry.name,
+                  decoration: const InputDecoration(
+                    labelText: '項目名',
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (v) => update(() => entry.name = v),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  '支払った人',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.grey,
+                  ),
                 ),
                 const SizedBox(height: 8),
-                Center(
-                  child: TextButton.icon(
-                    icon: const Icon(Icons.inventory_2_outlined, size: 16),
-                    label: const Text('在庫から単価を読み込む'),
-                    onPressed: () async {
-                      final s = await _pickStock();
-                      if (s != null) {
-                        setModalState(() {
-                          setState(() {
-                            entry.name = s.name;
-                            entry.unitPrice = s.unitPrice;
-                            entry.isPerDozen = s.isPerDozen;
-                            entry.payerId = s.payerId;
-                          });
-                        });
+                SizedBox(
+                  height: 50,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: activePlayers.length + 1,
+                    itemBuilder: (context, i) {
+                      if (i == 0) {
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: const Text('未設定'),
+                            selected: entry.payerId == null,
+                            onSelected: (_) =>
+                                update(() => entry.payerId = null),
+                          ),
+                        );
                       }
+                      final p = activePlayers[i - 1];
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          avatar: CircleAvatar(
+                            backgroundColor: p.gender == Gender.male
+                                ? Colors.blue
+                                : Colors.pink,
+                            child: Text(
+                              p.name.substring(0, 1),
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(color: Colors.white),
+                            ),
+                          ),
+                          label: Text(p.name),
+                          selected: entry.payerId == p.id,
+                          onSelected: (_) => update(() => entry.payerId = p.id),
+                        ),
+                      );
                     },
                   ),
                 ),
-              ] else ...[
-                _modalTextField(
-                  label: '金額',
-                  suffix: '円',
-                  initialValue:
-                      entry.amount > 0 ? entry.amount.toStringAsFixed(0) : '',
-                  onChanged: (v) => setModalState(() =>
-                      setState(() => entry.amount = double.tryParse(v) ?? 0)),
-                ),
-              ],
-              if (_useGenderSplit) ...[
-                const SizedBox(height: 20),
-                const Text('負担する対象',
+                const SizedBox(height: 16),
+                if (entry.type == ExpenseType.shuttle) ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: _modalTextField(
+                          key: ValueKey(('unitPrice', stockRevision)),
+                          label: '単価',
+                          suffix: '円',
+                          initialValue: entry.unitPrice > 0
+                              ? entry.unitPrice.toStringAsFixed(0)
+                              : '',
+                          onChanged: (v) => update(
+                            () => entry.unitPrice = double.tryParse(v) ?? 0,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        flex: 2,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: SegmentedButton<bool>(
+                            segments: const [
+                              ButtonSegment(value: true, label: Text('ダース')),
+                              ButtonSegment(value: false, label: Text('個')),
+                            ],
+                            selected: {entry.isPerDozen},
+                            onSelectionChanged: (v) =>
+                                update(() => entry.isPerDozen = v.first),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _modalTextField(
+                    label: '使用数',
+                    suffix: '個',
+                    initialValue: entry.shuttleCount > 0
+                        ? entry.shuttleCount.toString()
+                        : '',
+                    onChanged: (v) =>
+                        update(() => entry.shuttleCount = int.tryParse(v) ?? 0),
+                  ),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: TextButton.icon(
+                      icon: const Icon(Icons.inventory_2_outlined, size: 16),
+                      label: const Text('在庫から単価を読み込む'),
+                      onPressed: () async {
+                        final s = await _pickStock();
+                        if (s == null || !context.mounted || !mounted) return;
+                        update(() {
+                          stockRevision++;
+                          entry.name = s.name;
+                          entry.unitPrice = s.unitPrice;
+                          entry.isPerDozen = s.isPerDozen;
+                          entry.payerId = s.payerId;
+                        });
+                      },
+                    ),
+                  ),
+                ] else ...[
+                  _modalTextField(
+                    label: '金額',
+                    suffix: '円',
+                    initialValue: entry.amount > 0
+                        ? entry.amount.toStringAsFixed(0)
+                        : '',
+                    onChanged: (v) =>
+                        update(() => entry.amount = double.tryParse(v) ?? 0),
+                  ),
+                ],
+                if (_useGenderSplit) ...[
+                  const SizedBox(height: 20),
+                  const Text(
+                    '負担する対象',
                     style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey)),
-                const SizedBox(height: 8),
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<SplitTarget>(
+                      segments: SplitTarget.values
+                          .map(
+                            (t) =>
+                                ButtonSegment(value: t, label: Text(t.label)),
+                          )
+                          .toList(),
+                      selected: {entry.target},
+                      onSelectionChanged: (v) =>
+                          update(() => entry.target = v.first),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 24),
                 SizedBox(
                   width: double.infinity,
-                  child: SegmentedButton<SplitTarget>(
-                    segments: SplitTarget.values
-                        .map((t) =>
-                            ButtonSegment(value: t, label: Text(t.label)))
-                        .toList(),
-                    selected: {entry.target},
-                    onSelectionChanged: (v) => setModalState(
-                        () => setState(() => entry.target = v.first)),
+                  child: FilledButton(
+                    onPressed: isAdding && (!entry.total.isFinite || entry.total <= 0)
+                        ? null
+                        : () => Navigator.pop(context, true),
+                    child: Text(isAdding ? '追加' : '完了'),
                   ),
                 ),
               ],
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('完了'),
-                ),
-              ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
 
-  Widget _modalTextField(
-      {required String label,
-      required String suffix,
-      required String initialValue,
-      required Function(String) onChanged}) {
+  Widget _modalTextField({
+    Key? key,
+    required String label,
+    required String suffix,
+    required String initialValue,
+    required Function(String) onChanged,
+  }) {
     return TextFormField(
+      key: key,
       initialValue: initialValue,
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
