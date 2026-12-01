@@ -1129,12 +1129,13 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
               const Divider(),
               _buildModeToggle(),
               const SizedBox(height: 20),
-              _buildPartnerRestChoices(),
               if (isAutoRecommendMode)
                 _buildAutoSettingsSection()
               else
                 _buildManualSettingsSection(),
               _buildRequirementMessage(res, selectedTypes, theme),
+              if (_availablePartnerPairs.isNotEmpty)
+                _buildPartnerRestButton(res),
             ],
           ),
         ),
@@ -1242,7 +1243,7 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
       );
     }
 
-    if (res.predictedRestPlayerNames.isNotEmpty) {
+    if (res.predictedRestPlayerNames.isNotEmpty && _availablePartnerPairs.isEmpty) {
       return Padding(
         padding: const EdgeInsets.only(top: 20),
         child: Text(
@@ -1284,63 +1285,105 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
     ]);
   }
 
-  void _updatePartnerRestChoices() {
-    if (isAutoRecommendMode) _refreshAutoRecommendedTypes();
-    _updateRequirement();
+  Widget _buildPartnerRestButton(RequirementResult result) {
+    final names = result.predictedRestPlayerNames.isNotEmpty
+        ? result.predictedRestPlayerNames
+        : [
+            for (final (first, second) in _availablePartnerPairs)
+              for (final player in [first, second])
+                if (_specifiedRestIds.contains(player.id)) player.name,
+          ];
+    return TextButton.icon(
+      onPressed: _showPartnerRestChoices,
+      icon: const Icon(Icons.edit_outlined, size: 16),
+      label: Text(
+        names.isEmpty
+            ? '休む側を選ぶ'
+            : '同時出場制限による選外候補:\n${names.join(', ')}',
+        textAlign: TextAlign.center,
+      ),
+    );
   }
 
-  Widget _buildPartnerRestChoices() {
+  Future<void> _showPartnerRestChoices() async {
     final pairs = _availablePartnerPairs;
-    if (pairs.isEmpty) return const SizedBox.shrink();
-    final specifiedRestIds = _specifiedRestIds;
-
-    return Column(children: [
-      Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
-        children: [
-          const Text('今回休むメンバー',
-              style: TextStyle(fontWeight: FontWeight.bold)),
-          TextButton(
-            onPressed: specifiedRestIds.isEmpty
-                ? null
-                : () {
-                    _partnerRestChoices.clear();
-                    _updatePartnerRestChoices();
-                  },
-            child: const Text('休憩指定をリセット'),
-          ),
-        ],
-      ),
+    final specified = _specifiedRestIds;
+    final choices = {
       for (final (first, second) in pairs)
-        DropdownButton<String>(
-          isExpanded: true,
-          value: specifiedRestIds.contains(first.id)
-              ? first.id
-              : specifiedRestIds.contains(second.id)
-                  ? second.id
-                  : '',
-          items: [
-            DropdownMenuItem(
-              value: '',
-              child: Text('${first.name}・${second.name}（自動で決める）',
-                  overflow: TextOverflow.ellipsis),
+        if (specified.contains(first.id))
+          first.id: first.id
+        else if (specified.contains(second.id))
+          first.id: second.id,
+    };
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('今回休むメンバー'),
+          scrollable: true,
+          content: SizedBox(
+            width: 400,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final (first, second) in pairs) ...[
+                  Text('${first.name}・${second.name}'),
+                  DropdownButton<String>(
+                    isExpanded: true,
+                    value: choices[first.id] ?? '',
+                    items: [
+                      const DropdownMenuItem(
+                        value: '',
+                        child: Text('自動で決める'),
+                      ),
+                      for (final player in [first, second])
+                        DropdownMenuItem(
+                          value: player.id,
+                          child: Text('${player.name}が休む',
+                              overflow: TextOverflow.ellipsis),
+                        ),
+                    ],
+                    onChanged: (choice) {
+                      if (choice == null) return;
+                      setDialogState(() {
+                        if (choice.isEmpty) {
+                          choices.remove(first.id);
+                        } else {
+                          choices[first.id] = choice;
+                        }
+                      });
+                    },
+                  ),
+                ],
+                TextButton(
+                  onPressed: choices.isEmpty
+                      ? null
+                      : () => setDialogState(choices.clear),
+                  child: const Text('休憩指定をリセット'),
+                ),
+              ],
             ),
-            for (final player in [first, second])
-              DropdownMenuItem(
-                value: player.id,
-                child: Text('${player.name}が休む',
-                    overflow: TextOverflow.ellipsis),
-              ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('キャンセル'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('適用'),
+            ),
           ],
-          onChanged: (choice) {
-            if (choice == null) return;
-            _partnerRestChoices[first.id] = choice;
-            _updatePartnerRestChoices();
-          },
         ),
-      const SizedBox(height: 16),
-    ]);
+      ),
+    );
+    if (accepted != true || !mounted) return;
+    _partnerRestChoices
+      ..clear()
+      ..addAll(choices);
+    if (isAutoRecommendMode) _refreshAutoRecommendedTypes();
+    _updateRequirement();
   }
 
   Widget _buildManualSettingsSection() {
