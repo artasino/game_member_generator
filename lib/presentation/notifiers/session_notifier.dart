@@ -186,16 +186,20 @@ class SessionNotifier extends ChangeNotifier {
 
   AutoMatchRecommendation? recommendAutoCourts(
     int courts,
-    AutoCourtPolicy policy,
-  ) {
+    AutoCourtPolicy policy, {
+    Set<String> specifiedRestIds = const {},
+  }) {
     final plan = const ChildcareRotationPlanner().plan(
       _cachedPool,
       courts,
       _sessions,
       policy: policy,
+      specifiedRestIds: specifiedRestIds,
     );
     if (plan != null) return plan.normal.recommendation;
-    return const AutoMatchTypeService().recommend(_cachedPool, courts, policy);
+    return const AutoMatchTypeService().recommend(
+      _cachedPool, courts, policy, forcedRestIds: specifiedRestIds,
+    );
   }
 
   Set<String>? _selectedPlayers(
@@ -207,6 +211,7 @@ class SessionNotifier extends ChangeNotifier {
     if (!settings.isAutoRecommendMode && forcedRestIds.isEmpty) return null;
     if (settings.isAutoRecommendMode &&
         recommendation != null &&
+        recommendation.forcedRestIds.containsAll(forcedRestIds) &&
         recommendation.matches(pool, settings.matchTypes)) {
       return recommendation.playerIds;
     }
@@ -223,7 +228,7 @@ class SessionNotifier extends ChangeNotifier {
     int sessionIndex,
     CourtSettings settings, {
     AutoMatchRecommendation? recommendation,
-    Set<String> manualRestIds = const {},
+    Set<String> specifiedRestIds = const {},
   }) async {
     _isGenerating = true;
     notifyListeners();
@@ -238,7 +243,7 @@ class SessionNotifier extends ChangeNotifier {
           settings,
           poolForGeneration,
           recommendation,
-          forcedRestIds: settings.isAutoRecommendMode ? const {} : manualRestIds,
+          forcedRestIds: specifiedRestIds,
         ),
       );
       final updatedSession = Session(
@@ -264,7 +269,7 @@ class SessionNotifier extends ChangeNotifier {
   Future<int?> generateSessionWithSettings(
     CourtSettings settings, {
     AutoMatchRecommendation? recommendation,
-    Set<String> manualRestIds = const {},
+    Set<String> specifiedRestIds = const {},
     ConfirmMatchAlternatives? confirmRotationException,
     ConfirmMatchAlternatives? confirmChildcareException,
   }) async {
@@ -277,22 +282,23 @@ class SessionNotifier extends ChangeNotifier {
       final pool = _cachedPool;
       final history = _sessions;
       final childcare = settings.isAutoRecommendMode &&
-              (recommendation == null || recommendation.forcedRestIds.isNotEmpty)
+              (recommendation == null ||
+                  recommendation.forcedRestIds.difference(specifiedRestIds).isNotEmpty)
           ? const ChildcareRotationPlanner().plan(
               pool,
               settings.matchTypes.length,
               history,
               policy: settings.autoCourtPolicy,
+              specifiedRestIds: specifiedRestIds,
             )
           : null;
       final normal = childcare?.normal;
       final normalSettings = normal == null
           ? settings
           : settings.copyWith(matchTypes: normal.recommendation.matchTypes);
-      final childcareIds = normal?.childcareIds ?? const <String>{};
-      final forcedRestIds = settings.isAutoRecommendMode
-          ? childcareIds
-          : manualRestIds;
+      final forcedRestIds = normal?.childcareIds ?? specifiedRestIds;
+      final childcareIds =
+          settings.isAutoRecommendMode ? forcedRestIds : const <String>{};
       final childcareAlternative = childcare?.alternative;
       final childcareRestingId = childcare?.restingId;
 

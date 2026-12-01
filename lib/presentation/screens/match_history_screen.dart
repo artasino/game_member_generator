@@ -551,14 +551,14 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
           sessionIndex,
           selection.settings,
           recommendation: selection.recommendation,
-          manualRestIds: selection.manualRestIds,
+          specifiedRestIds: selection.specifiedRestIds,
         );
         _updateIndexSafely(targetIndex: targetIndexBefore);
       } else {
         final newIndex = await _sessionNotifier.generateSessionWithSettings(
           selection.settings,
           recommendation: selection.recommendation,
-          manualRestIds: selection.manualRestIds,
+          specifiedRestIds: selection.specifiedRestIds,
           confirmRotationException: _confirmMatchAlternatives,
           confirmChildcareException: _confirmMatchAlternatives,
         );
