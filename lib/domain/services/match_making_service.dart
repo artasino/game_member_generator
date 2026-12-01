@@ -32,18 +32,6 @@ class MatchMakingService {
 
   MatchMakingService(this.algorithm, this.playerRepository);
 
-  /// 指定されたマッチタイプと統計プールに基づいて試合を生成する
-  Future<List<Game>> generateMatches({
-    required List<MatchType> matchTypes,
-    required PlayerStatsPool playerStats,
-  }) async {
-    final result = await generateMatchSession(
-      matchTypes: matchTypes,
-      playerStats: playerStats,
-    );
-    return result.games;
-  }
-
   /// 試合生成と休憩プレイヤーの算出をまとめて実行する
   Future<MatchGenerationResult> generateMatchSession({
     required List<MatchType> matchTypes,

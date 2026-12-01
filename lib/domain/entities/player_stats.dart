@@ -44,8 +44,4 @@ class PlayerStats {
     this.consecutiveRests = 0,
     this.lastMatchType,
   });
-
-  /// 指定した相手と同じコートにいた（味方または敵）合計回数を返す
-  int getInteractionCount(String otherId) =>
-      (partnerCounts[otherId] ?? 0) + (opponentCounts[otherId] ?? 0);
 }
