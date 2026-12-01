@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 
 import '../../domain/entities/court_settings.dart';
@@ -12,7 +10,7 @@ import '../../domain/entities/team.dart';
 import '../../domain/repository/court_settings_repository.dart';
 import '../../domain/repository/session_repository/session_history_repository.dart';
 import '../../domain/services/auto_match_type_service.dart';
-import '../../domain/services/childcare_rotation_planner.dart';
+import '../../domain/services/match_generation_planner.dart';
 import '../../domain/services/match_making_service.dart';
 import '../../domain/services/match_requirement_service.dart';
 import '../../domain/services/player_stats_calculator.dart';
@@ -38,6 +36,7 @@ class SessionNotifier extends ChangeNotifier {
   final MatchMakingService matchMakingService;
   final PlayerStatsCalculator playerStatsCalculator;
   final MatchRequirementService _requirementService;
+  final MatchGenerationPlanner _generationPlanner;
 
   List<Session> _sessions = [];
   final List<List<Session>> _undoStack = [];
@@ -73,7 +72,8 @@ class SessionNotifier extends ChangeNotifier {
   })  : playerStatsCalculator =
             playerStatsCalculator ?? PlayerStatsCalculator(),
         _requirementService =
-            requirementService ?? const MatchRequirementService() {
+            requirementService ?? const MatchRequirementService(),
+        _generationPlanner = MatchGenerationPlanner(matchMakingService) {
     _initialRefresh = _refresh();
   }
 
@@ -188,41 +188,14 @@ class SessionNotifier extends ChangeNotifier {
     int courts,
     AutoCourtPolicy policy, {
     Set<String> specifiedRestIds = const {},
-  }) {
-    final plan = const ChildcareRotationPlanner().plan(
-      _cachedPool,
-      courts,
-      _sessions,
-      policy: policy,
-      specifiedRestIds: specifiedRestIds,
-    );
-    if (plan != null) return plan.normal.recommendation;
-    return const AutoMatchTypeService().recommend(
-      _cachedPool, courts, policy, forcedRestIds: specifiedRestIds,
-    );
-  }
-
-  Set<String>? _selectedPlayers(
-    CourtSettings settings,
-    PlayerStatsPool pool,
-    AutoMatchRecommendation? recommendation, {
-    Set<String> forcedRestIds = const {},
-  }) {
-    if (!settings.isAutoRecommendMode && forcedRestIds.isEmpty) return null;
-    if (settings.isAutoRecommendMode &&
-        recommendation != null &&
-        recommendation.forcedRestIds.containsAll(forcedRestIds) &&
-        recommendation.matches(pool, settings.matchTypes)) {
-      return recommendation.playerIds;
-    }
-    final ids = const AutoMatchTypeService()
-        .evaluate(pool, settings.matchTypes, forcedRestIds: forcedRestIds)
-        ?.playerIds;
-    if (ids == null) {
-      throw StateError('現在の出場条件で試合を作成できません。');
-    }
-    return ids;
-  }
+  }) =>
+      _generationPlanner.recommendAutoCourts(
+        _cachedPool,
+        _sessions,
+        courts,
+        policy,
+        specifiedRestIds: specifiedRestIds,
+      );
 
   Future<void> recalculateSession(
     int sessionIndex,
@@ -236,15 +209,11 @@ class SessionNotifier extends ChangeNotifier {
     try {
       await _initialRefresh;
       final poolForGeneration = getPlayerStatsPoolForRecalculation(sessionIndex);
-      final generated = await matchMakingService.generateMatchSession(
-        matchTypes: settings.matchTypes,
-        playerStats: poolForGeneration,
-        selectedPlayerIds: _selectedPlayers(
-          settings,
-          poolForGeneration,
-          recommendation,
-          forcedRestIds: specifiedRestIds,
-        ),
+      final generated = await _generationPlanner.recalculate(
+        settings,
+        poolForGeneration,
+        recommendation: recommendation,
+        specifiedRestIds: specifiedRestIds,
       );
       final updatedSession = Session(
         sessionIndex,
@@ -281,137 +250,48 @@ class SessionNotifier extends ChangeNotifier {
       await _initialRefresh;
       final pool = _cachedPool;
       final history = _sessions;
-      final childcare = settings.isAutoRecommendMode &&
-              (recommendation == null ||
-                  recommendation.forcedRestIds.difference(specifiedRestIds).isNotEmpty)
-          ? const ChildcareRotationPlanner().plan(
-              pool,
-              settings.matchTypes.length,
-              history,
-              policy: settings.autoCourtPolicy,
-              specifiedRestIds: specifiedRestIds,
-            )
-          : null;
-      final normal = childcare?.normal;
-      final normalSettings = normal == null
-          ? settings
-          : settings.copyWith(matchTypes: normal.recommendation.matchTypes);
-      final forcedRestIds = normal?.childcareIds ?? specifiedRestIds;
-      final childcareIds =
-          settings.isAutoRecommendMode ? forcedRestIds : const <String>{};
-      final childcareAlternative = childcare?.alternative;
-      final childcareRestingId = childcare?.restingId;
+      bool isCurrent() =>
+          identical(pool, _cachedPool) && identical(history, _sessions);
 
-      final activePlayers = pool.active.filterAvailable().all
-          .map((p) => p.player)
-          .toList()
-        ..sort((a, b) => a.id.compareTo(b.id));
-      final configuration = jsonEncode([
-        for (final player in activePlayers)
-          [player.id, player.gender.index, player.excludedPartnerId],
-        if (forcedRestIds.isNotEmpty) forcedRestIds.toList()..sort(),
-        normalSettings.matchTypes.map((type) => type.index).toList()..sort(),
-      ]);
-      var declined = _declinedRotationConfiguration == configuration;
-      final plan = await matchMakingService.planNextSession(
-        preferredPlayerIds: normal?.recommendation.playerIds ??
-            _selectedPlayers(
-              normalSettings,
-              pool,
-              recommendation,
-              forcedRestIds: forcedRestIds,
-            ),
-        matchTypes: normalSettings.matchTypes,
-        playerStats: pool,
-        forcedRestIds: forcedRestIds,
-        compareGendersSeparately: settings.isAutoRecommendMode,
-        offerException: !declined && confirmRotationException != null,
+      final plan = await _generationPlanner.plan(
+        settings: settings,
+        pool: pool,
+        history: history,
+        isCurrent: isCurrent,
+        recommendation: recommendation,
+        specifiedRestIds: specifiedRestIds,
+        declinedRotationConfiguration: _declinedRotationConfiguration,
+        offerRotationAlternative: confirmRotationException != null,
+        offerChildcareAlternative: confirmChildcareException != null,
       );
-      if (!identical(pool, _cachedPool) || !identical(history, _sessions)) {
-        return null;
-      }
+      if (plan == null || !isCurrent()) return null;
 
-      var generated = plan.normal;
-      if (normal != null &&
-          childcareAlternative != null &&
-          childcareRestingId != null &&
-          confirmChildcareException != null) {
-        final normalRestingIds =
-            generated.restingPlayers.map((player) => player.id).toSet();
-        final alternativeIds = childcareAlternative.recommendation.playerIds;
-        final addedConsecutiveRests = {
-          for (final player in pool.active.filterAvailable().all)
-            if (player.stats.consecutiveRests > 0 &&
-                !normalRestingIds.contains(player.id) &&
-                !alternativeIds.contains(player.id))
-              player.id,
-        };
-        if (addedConsecutiveRests.length == 1 &&
-            addedConsecutiveRests.contains(childcareRestingId)) {
-          final alternateSettings = settings.copyWith(
-            matchTypes: childcareAlternative.recommendation.matchTypes,
-          );
-          final alternateGames = await matchMakingService.generateMatchSession(
-            matchTypes: alternateSettings.matchTypes,
-            playerStats: pool,
-            selectedPlayerIds: alternativeIds,
-          );
-          if (!identical(pool, _cachedPool) || !identical(history, _sessions)) {
-            return null;
-          }
-          final accepted = await confirmChildcareException(
-            generated.games,
-            alternateGames.games,
-            [(name: pool.getPlayer(childcareRestingId).name, rounds: 2)],
-          );
-          if (accepted == null ||
-              !identical(pool, _cachedPool) ||
-              !identical(history, _sessions)) {
-            return null;
-          }
-          return await _saveGeneratedSession(
-            accepted ? alternateSettings : normalSettings,
-            accepted ? alternateGames : generated,
-            childcareIds:
-                accepted ? childcareAlternative.childcareIds : childcareIds,
-          );
-        }
-      }
-
-      final exception = plan.exception;
+      var selected = plan.normal;
+      var declinedConfiguration = plan.declinedRotationConfiguration;
       final alternative = plan.alternative;
-      if (exception != null &&
-          alternative != null &&
-          confirmRotationException != null) {
-        final normalRestingIds =
-            generated.restingPlayers.map((player) => player.id).toSet();
-        final additionalRests = [
-          for (final player in pool.active.filterAvailable().all)
-            if (!normalRestingIds.contains(player.id) &&
-                !exception.playerIds.contains(player.id) &&
-                player.stats.consecutiveRests > 0)
-              (name: player.name, rounds: player.stats.consecutiveRests + 1),
-        ];
-        final accepted = await confirmRotationException(
-          generated.games,
-          alternative.games,
-          additionalRests,
+      if (alternative != null) {
+        final confirm = switch (alternative.kind) {
+          MatchAlternativeKind.childcare => confirmChildcareException!,
+          MatchAlternativeKind.rotation => confirmRotationException!,
+        };
+        final accepted = await confirm(
+          plan.normal.result.games,
+          alternative.option.result.games,
+          alternative.additionalRests,
         );
-        if (accepted == null ||
-            !identical(pool, _cachedPool) ||
-            !identical(history, _sessions)) {
-          return null;
-        }
+        if (accepted == null || !isCurrent()) return null;
         if (accepted) {
-          generated = alternative;
-        } else {
-          declined = true;
+          selected = alternative.option;
+          declinedConfiguration = null;
         }
       }
 
-      return await _saveGeneratedSession(normalSettings, generated,
-          childcareIds: childcareIds,
-          declinedConfiguration: declined ? configuration : null);
+      return await _saveGeneratedSession(
+        selected.settings,
+        selected.result,
+        childcareIds: selected.childcareIds,
+        declinedConfiguration: declinedConfiguration,
+      );
     } finally {
       _isGenerating = false;
       notifyListeners();

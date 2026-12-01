@@ -134,8 +134,13 @@ void main() {
     );
   });
 
-  for (final accept in [true, false]) {
-    test('rotation confirmation saves the selected option (accept=$accept)',
+  for (final (accept, changePlayers) in [
+    (true, false),
+    (false, false),
+    (null, false),
+    (true, true),
+  ]) {
+    test('rotation confirmation (accept=$accept, stale=$changePlayers)',
         () async {
       final players = List.generate(
         8,
@@ -171,7 +176,7 @@ void main() {
       final index = await rotationNotifier.generateSessionWithSettings(
         settings,
         confirmRotationException: (normal, alternative, rests) async {
-          selectedPreview = accept ? alternative : normal;
+          selectedPreview = accept == true ? alternative : normal;
           final preview = rotationNotifier.previewMatchHistory(selectedPreview);
           final firstPlayer = selectedPreview.first.teamA.player1.id;
           final recorded = rotationNotifier.playerStatsPool.getPlayer(firstPlayer);
@@ -184,10 +189,20 @@ void main() {
           expect(rests.single.rounds, 2);
           restName = rests.single.name;
           expect(first.map((player) => player.name), contains(restName));
+          if (changePlayers) {
+            playerRepo.players = players.skip(1).toList();
+            await rotationNotifier.onPlayersUpdated();
+          }
           return accept;
         },
       );
 
+      if (accept == null || changePlayers) {
+        expect(index, isNull);
+        expect(sessionRepo.sessions, hasLength(2));
+        expect(rotationNotifier.isGenerating, isFalse);
+        return;
+      }
       expect(index, 3);
       expect(sessionRepo.sessions.last.games, orderedEquals(selectedPreview));
       final restAfter = sessionRepo.sessions.last.restingPlayers.toSet();
