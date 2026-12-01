@@ -36,6 +36,6 @@ flutter run -d chrome
 
 公開するには、GitHubの **Releases** でバージョンタグ（例 `v2.4.0`）を選び、**Publish release** を押します。公開イベントを受けて、Web版をFirebase Hostingへデプロイし、Windows版のZIPを公開済みのリリースに添付します。
 
-Web版のバージョンは公開タグから取得します。公開タグと一致する変更概要が `assets/changelog.json` にあれば優先し、なければ前回のタグ以降のコミットから概要を作ります。Web版では **その他 → バージョン** で確認できます。
+Web版のバージョンは公開タグから取得します。Web版のビルド時に、対象バージョンまでの公開済みGitHubリリースノートから変更概要を取り込みます。リリースノートは「変更概要」見出しの下に、利用者向けの変更を日本語の箇条書きで記載します。Web版では **その他 → バージョン** で確認できます。
 
 Firebase Hostingへの公開には、プロジェクト `game-member-generator` にデプロイできるサービスアカウントのJSONを、GitHub Actionsのシークレット `FIREBASE_SERVICE_ACCOUNT_GAME_MEMBER_GENERATOR` に設定します。

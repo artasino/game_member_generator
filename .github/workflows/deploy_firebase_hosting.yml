@@ -80,15 +80,22 @@ jobs:
       - name: Install Flutter dependencies
         run: flutter pub get
 
+      - name: Bundle GitHub release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          release_list="$RUNNER_TEMP/game-member-releases.jsonl"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            --jq '.[] | {tag_name, body, published_at, draft, prerelease}' > "$release_list"
+          python3 .github/scripts/prepare_web_changelog.py "$APP_VERSION" "$release_list"
+
       - name: Build Flutter Web (release)
         env:
           APP_VERSION: ${{ needs.version.outputs.version }}
           APP_BUILD_NUMBER: ${{ needs.version.outputs.build_number }}
         run: |
           BUILD_DATE=$(TZ=Asia/Tokyo date +'%Y/%m/%d')
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            python3 .github/scripts/prepare_web_changelog.py "$APP_VERSION" "$BUILD_DATE"
-          fi
           flutter build web --release --pwa-strategy=none \
             --build-name="$APP_VERSION" \
             --build-number="$APP_BUILD_NUMBER" \
