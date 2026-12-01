@@ -6,6 +6,7 @@ import '../entities/session.dart';
 import 'auto_match_type_service.dart';
 import 'childcare_rotation_planner.dart';
 import 'match_making_service.dart';
+import 'match_rotation_service.dart';
 
 typedef MatchGenerationOption = ({
   CourtSettings settings,
@@ -29,9 +30,11 @@ typedef MatchGenerationPlan = ({
 
 /// Builds playable options without prompting the operator or saving a session.
 class MatchGenerationPlanner {
-  MatchGenerationPlanner(this._matchMakingService);
+  MatchGenerationPlanner(this._generateMatchSession)
+      : _rotation = MatchRotationService(_generateMatchSession);
 
-  final MatchMakingService _matchMakingService;
+  final GenerateMatchSession _generateMatchSession;
+  final MatchRotationService _rotation;
   final _matchTypes = const AutoMatchTypeService();
   final _childcare = const ChildcareRotationPlanner();
 
@@ -86,7 +89,7 @@ class MatchGenerationPlanner {
     AutoMatchRecommendation? recommendation,
     Set<String> specifiedRestIds = const {},
   }) =>
-      _matchMakingService.generateMatchSession(
+      _generateMatchSession(
         matchTypes: settings.matchTypes,
         playerStats: pool,
         selectedPlayerIds: _selectedPlayers(
@@ -133,7 +136,7 @@ class MatchGenerationPlanner {
         _rotationConfiguration(pool, normalSettings, forcedRestIds);
     final declined = declinedRotationConfiguration == configuration;
 
-    final rotation = await _matchMakingService.planNextSession(
+    final rotation = await _rotation.plan(
       preferredPlayerIds: suggested?.recommendation.playerIds ??
           _selectedPlayers(
             normalSettings,
@@ -177,7 +180,7 @@ class MatchGenerationPlanner {
         final alternateSettings = settings.copyWith(
           matchTypes: childcareAlternative.recommendation.matchTypes,
         );
-        final generated = await _matchMakingService.generateMatchSession(
+        final generated = await _generateMatchSession(
           matchTypes: alternateSettings.matchTypes,
           playerStats: pool,
           selectedPlayerIds: alternativeIds,

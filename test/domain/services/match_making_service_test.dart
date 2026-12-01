@@ -205,7 +205,7 @@ void main() {
         );
 
         await expectLater(
-          service.planNextSession(
+          service.generateMatchSession(
             matchTypes: List.filled(courts, MatchType.fixedDoubles),
             playerStats: PlayerStatsPool(players.map(withStats).toList()),
           ),

@@ -73,7 +73,8 @@ class SessionNotifier extends ChangeNotifier {
             playerStatsCalculator ?? PlayerStatsCalculator(),
         _requirementService =
             requirementService ?? const MatchRequirementService(),
-        _generationPlanner = MatchGenerationPlanner(matchMakingService) {
+        _generationPlanner =
+            MatchGenerationPlanner(matchMakingService.generateMatchSession) {
     _initialRefresh = _refresh();
   }
 
