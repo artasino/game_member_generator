@@ -79,9 +79,13 @@ void main() {
     await tester.pumpAndSettle();
 
     Future<void> choose(String label) async {
+      await tester.tap(find.textContaining(RegExp('休む側を選ぶ|同時出場制限による選外候補')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(DropdownButton<String>));
       await tester.pumpAndSettle();
       await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('適用'));
       await tester.pumpAndSettle();
     }
 
@@ -161,23 +165,35 @@ void main() {
     await tester.pumpAndSettle();
 
     final reset = find.widgetWithText(TextButton, '休憩指定をリセット');
-    expect(tester.widget<TextButton>(reset).onPressed, isNull);
+    final summary = find.textContaining('同時出場制限による選外候補');
+    expect(reset, findsNothing);
+    expect(find.byType(DropdownButton<String>), findsNothing);
     expect(find.widgetWithText(InputChip, 'MD'), findsOneWidget);
 
+    await tester.tap(summary);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextButton>(reset).onPressed, isNull);
     await tester.tap(find.byType(DropdownButton<String>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('男性0が休む').last);
     await tester.pumpAndSettle();
+    await tester.tap(find.text('適用'));
+    await tester.pumpAndSettle();
 
     expect(find.widgetWithText(InputChip, 'MD'), findsNothing);
     expect(find.widgetWithText(InputChip, 'FD'), findsOneWidget);
+    expect(tester.widget<Text>(summary).data, endsWith('男性0'));
+    await tester.tap(summary);
+    await tester.pumpAndSettle();
     expect(tester.widget<TextButton>(reset).onPressed, isNotNull);
     await tester.tap(reset);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('適用'));
     await tester.pumpAndSettle();
 
     expect(find.widgetWithText(InputChip, 'MD'), findsOneWidget);
     expect(find.widgetWithText(InputChip, 'FD'), findsNothing);
-    expect(tester.widget<TextButton>(reset).onPressed, isNull);
+    expect(reset, findsNothing);
   });
 
   testWidgets('manual MD and FD show only the restricted player left out',
