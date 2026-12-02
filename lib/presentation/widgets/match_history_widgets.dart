@@ -862,7 +862,6 @@ class PairInfoLabel extends StatelessWidget {
 }
 
 class MatchHistoryHeader extends StatelessWidget {
-  final bool isSwapping;
   final Session? session;
   final int total;
   final int? currentIndex;
@@ -872,7 +871,6 @@ class MatchHistoryHeader extends StatelessWidget {
 
   const MatchHistoryHeader({
     super.key,
-    required this.isSwapping,
     this.session,
     required this.total,
     this.currentIndex,
@@ -884,13 +882,16 @@ class MatchHistoryHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textScaler = MediaQuery.textScalerOf(context);
-    if (isSwapping) {
+    final source = selectedPlayer;
+    if (source != null) {
       return Row(children: [
         const Icon(Icons.swap_horiz, color: Colors.white, size: 28),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
-            '入れ替え対象: ${selectedPlayer?.name}',
+            '${source.name}さんの交代相手をタップ',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
                 color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
           ),

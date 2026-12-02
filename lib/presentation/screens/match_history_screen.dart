@@ -158,7 +158,6 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                     tooltip: 'やり直し',
                   ),
             title: MatchHistoryHeader(
-              isSwapping: isSwapping,
               session: session,
               total: sessions.length,
               currentIndex: _currentIndex,
@@ -337,11 +336,8 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
 
           return Column(
             children: [
-              _buildInstructionBanner(
-                theme,
-                _selectedPlayer != null,
-                session: session,
-              ),
+              if (_selectedPlayer == null)
+                _buildSwapStartBanner(theme, session),
               Expanded(
                 child: LayoutBuilder(builder: (context, viewport) {
                   const padding = EdgeInsets.fromLTRB(
@@ -385,51 +381,32 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
         },
       );
 
-  Widget _buildInstructionBanner(
-    ThemeData theme,
-    bool isSwapping, {
-    required Session session,
-  }) {
+  Widget _buildSwapStartBanner(ThemeData theme, Session session) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: isSwapping
-          ? theme.colorScheme.tertiaryContainer
-          : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
       child: Row(
         children: [
           Icon(
-            isSwapping ? Icons.swap_horiz : Icons.lightbulb_outline,
+            Icons.lightbulb_outline,
             size: 16,
-            color: isSwapping
-                ? theme.colorScheme.onTertiaryContainer
-                : theme.colorScheme.primary,
+            color: theme.colorScheme.primary,
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              isSwapping
-                  ? '入れ替える相手をタップしてください'
-                  : '「選手を入れ替える」または長押しで開始できます',
+              '「選手を入れ替える」または長押しで開始できます',
               style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: isSwapping ? FontWeight.bold : FontWeight.normal,
-                color: isSwapping
-                    ? theme.colorScheme.onTertiaryContainer
-                    : theme.colorScheme.onSurfaceVariant,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ),
-          if (!isSwapping)
-            TextButton.icon(
-              onPressed: () => _showSwapSourceSelector(session),
-              icon: const Icon(Icons.swap_horiz, size: 16),
-              label: const Text('選手を入れ替える'),
-            )
-          else
-            TextButton(
-              onPressed: () => setState(() => _selectedPlayer = null),
-              child: const Text('終了'),
-            ),
+          TextButton.icon(
+            onPressed: () => _showSwapSourceSelector(session),
+            icon: const Icon(Icons.swap_horiz, size: 16),
+            label: const Text('選手を入れ替える'),
+          ),
         ],
       ),
     );
