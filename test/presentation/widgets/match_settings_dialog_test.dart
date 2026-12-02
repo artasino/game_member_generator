@@ -43,12 +43,12 @@ void main() {
     final history = MockSessionHistoryRepository();
     final evaluator = GameEvaluator();
     final notifier = SessionNotifier(
+      playerRepository: players,
       sessionRepository: history,
       courtSettingsRepository: MockCourtSettingsRepository()
         ..settings = const CourtSettings([]),
       matchMakingService: MatchMakingService(
         BalancedMatchAlgorithm(
-          gameEvaluator: evaluator,
           courtAssignmentAlgorithm:
               StochasticCourtAssignmentAlgorithm(gameEvaluator: evaluator),
         ),
@@ -148,6 +148,7 @@ void main() {
             excludedPartnerId: 'm0'),
       ];
     final notifier = SessionNotifier(
+      playerRepository: players,
       sessionRepository: MockSessionHistoryRepository(),
       courtSettingsRepository: MockCourtSettingsRepository()
         ..settings = const CourtSettings(
@@ -234,6 +235,7 @@ void main() {
         restingPlayers: women,
       ));
     final notifier = SessionNotifier(
+      playerRepository: players,
       sessionRepository: history,
       courtSettingsRepository: settings,
       matchMakingService: MatchMakingService(FixedMatchAlgorithm(), players),

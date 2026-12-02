@@ -128,6 +128,7 @@ void main() {
     final service = MatchMakingService(FixedMatchAlgorithm(), playerRepo);
 
     notifier = SessionNotifier(
+      playerRepository: playerRepo,
       sessionRepository: sessionRepo,
       courtSettingsRepository: courtRepo,
       matchMakingService: service,
@@ -163,6 +164,7 @@ void main() {
         Session(2, games(second), restingPlayers: first),
       ]);
       final rotationNotifier = SessionNotifier(
+        playerRepository: playerRepo,
         sessionRepository: sessionRepo,
         courtSettingsRepository: courtRepo,
         matchMakingService: MatchMakingService(FixedMatchAlgorithm(), playerRepo),
@@ -254,11 +256,11 @@ void main() {
       }
       final evaluator = GameEvaluator();
       final childcareNotifier = SessionNotifier(
+        playerRepository: playerRepo,
         sessionRepository: sessionRepo,
         courtSettingsRepository: courtRepo,
         matchMakingService: MatchMakingService(
           BalancedMatchAlgorithm(
-            gameEvaluator: evaluator,
             courtAssignmentAlgorithm:
                 StochasticCourtAssignmentAlgorithm(gameEvaluator: evaluator),
           ),
@@ -321,11 +323,11 @@ void main() {
 
       final evaluator = GameEvaluator();
       final autoNotifier = SessionNotifier(
+        playerRepository: playerRepo,
         sessionRepository: sessionRepo,
         courtSettingsRepository: courtRepo,
         matchMakingService: MatchMakingService(
           BalancedMatchAlgorithm(
-            gameEvaluator: evaluator,
             courtAssignmentAlgorithm: StochasticCourtAssignmentAlgorithm(
               gameEvaluator: evaluator,
             ),
@@ -452,6 +454,7 @@ void main() {
 
       final service = MatchMakingService(FixedMatchAlgorithm(), playerRepo);
       final scopedNotifier = SessionNotifier(
+        playerRepository: playerRepo,
         sessionRepository: sessionRepo,
         courtSettingsRepository: courtRepo,
         matchMakingService: service,

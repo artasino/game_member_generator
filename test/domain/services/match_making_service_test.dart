@@ -128,7 +128,6 @@ void main() {
       final evaluator = GameEvaluator();
       final service = MatchMakingService(
         BalancedMatchAlgorithm(
-          gameEvaluator: evaluator,
           courtAssignmentAlgorithm:
               StochasticCourtAssignmentAlgorithm(gameEvaluator: evaluator),
         ),
@@ -167,7 +166,6 @@ void main() {
       final evaluator = GameEvaluator();
       final service = MatchMakingService(
         BalancedMatchAlgorithm(
-          gameEvaluator: evaluator,
           courtAssignmentAlgorithm:
               StochasticCourtAssignmentAlgorithm(gameEvaluator: evaluator),
         ),

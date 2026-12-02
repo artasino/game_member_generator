@@ -91,7 +91,6 @@ class AppScopeContainer {
       gameEvaluator: gameEvaluator,
     );
     final matchAlgorithm = BalancedMatchAlgorithm(
-      gameEvaluator: gameEvaluator,
       courtAssignmentAlgorithm: courtAssignmentAlgorithm,
     );
     final matchMakingService = MatchMakingService(
@@ -99,6 +98,7 @@ class AppScopeContainer {
       repositories.playerRepository,
     );
     final sessionNotifier = SessionNotifier(
+      playerRepository: repositories.playerRepository,
       sessionRepository: repositories.sessionRepository,
       courtSettingsRepository: repositories.courtSettingsRepository,
       matchMakingService: matchMakingService,
