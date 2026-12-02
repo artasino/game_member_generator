@@ -134,6 +134,96 @@ abstract class AppLocalizations {
   /// **'使い方ガイド'**
   String get manualGuideTitle;
 
+  /// No description provided for @manualQuickTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'当日の早見表'**
+  String get manualQuickTitle;
+
+  /// No description provided for @manualQuickBefore.
+  ///
+  /// In ja, this message translates to:
+  /// **'開始前：「メンバー」で今日の参加者をオンにし、「試合履歴」から最初の試合を作ります。'**
+  String get manualQuickBefore;
+
+  /// No description provided for @manualQuickBetween.
+  ///
+  /// In ja, this message translates to:
+  /// **'試合間：参加・休憩の変更を反映し、「試合履歴」の＋から次の試合を作ります。「スタート」の後、コートと休憩欄を確認します。'**
+  String get manualQuickBetween;
+
+  /// No description provided for @manualQuickAfter.
+  ///
+  /// In ja, this message translates to:
+  /// **'終了後：「費用計算」の「出費を追加」で明細を入力し、「支払調整」で集金額を確認します。'**
+  String get manualQuickAfter;
+
+  /// No description provided for @manualSituationsTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'状況別の操作例'**
+  String get manualSituationsTitle;
+
+  /// No description provided for @manualLateTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'遅刻した人が到着した'**
+  String get manualLateTitle;
+
+  /// No description provided for @manualLateBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'到着したら「メンバー」で対象者のメニューを開き、「本日の参加に追加」を選びます。次に作る試合から出場候補に入ります。'**
+  String get manualLateBody;
+
+  /// No description provided for @manualBreakTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'次の試合だけ休む'**
+  String get manualBreakTitle;
+
+  /// No description provided for @manualBreakBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'「メンバー」で対象者の「一時休み」をオンにします。休んだ試合が終わったら、次の試合を作る前にオフにします。一時休み中も、自動種目選択で使う平均出場回数には含まれます。'**
+  String get manualBreakBody;
+
+  /// No description provided for @manualLeaveTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'途中で帰る人がいる'**
+  String get manualLeaveTitle;
+
+  /// No description provided for @manualLeaveBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'「メンバー」で対象者の「早退」をオンにします。以降の試合の出場候補と、自動種目選択で使う平均出場回数の集計対象から外れます。それまでの出場記録は残ります。'**
+  String get manualLeaveBody;
+
+  /// No description provided for @manualChildcareTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'育児で2人が同時に出られない'**
+  String get manualChildcareTitle;
+
+  /// No description provided for @manualChildcareBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'「メンバー情報を編集」の「同時出場制限」で相手を指定します。試合の設定で休む人の名前をタップし、「休む側を選ぶ」で指定して「適用」を押します。もう一方は出場候補に残ります。'**
+  String get manualChildcareBody;
+
+  /// No description provided for @manualInjuryTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'試合発表後にけが人が出た'**
+  String get manualInjuryTitle;
+
+  /// No description provided for @manualInjuryBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'「試合履歴」の「選手を入れ替える」か、選手名の長押しから、休憩欄の交代相手を選びます。入れ替えは表示中の試合に反映されます。次の試合以降も休む場合は「一時休み」または「早退」を設定します。'**
+  String get manualInjuryBody;
+
   /// No description provided for @manualPrepareTitle.
   ///
   /// In ja, this message translates to:
