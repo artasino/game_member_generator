@@ -5,21 +5,11 @@ import '../entities/player_stats_pool.dart';
 import '../entities/session.dart';
 import 'auto_match_type_service.dart';
 import 'childcare_rotation_planner.dart';
+import 'match_alternative.dart';
 import 'match_making_service.dart';
+import 'match_rotation_service.dart';
 
-typedef MatchGenerationOption = ({
-  CourtSettings settings,
-  MatchGenerationResult result,
-  Set<String> childcareIds,
-});
-
-enum MatchAlternativeKind { childcare, rotation }
-
-typedef MatchAlternative = ({
-  MatchGenerationOption option,
-  MatchAlternativeKind kind,
-  List<({String name, int rounds})> additionalRests,
-});
+export 'match_alternative.dart' show MatchAlternativeKind;
 
 typedef MatchGenerationPlan = ({
   MatchGenerationOption normal,
@@ -29,9 +19,11 @@ typedef MatchGenerationPlan = ({
 
 /// Builds playable options without prompting the operator or saving a session.
 class MatchGenerationPlanner {
-  MatchGenerationPlanner(this._matchMakingService);
+  MatchGenerationPlanner(this._generateMatchSession)
+      : _rotation = MatchRotationService(_generateMatchSession);
 
-  final MatchMakingService _matchMakingService;
+  final GenerateMatchSession _generateMatchSession;
+  final MatchRotationService _rotation;
   final _matchTypes = const AutoMatchTypeService();
   final _childcare = const ChildcareRotationPlanner();
 
@@ -86,7 +78,7 @@ class MatchGenerationPlanner {
     AutoMatchRecommendation? recommendation,
     Set<String> specifiedRestIds = const {},
   }) =>
-      _matchMakingService.generateMatchSession(
+      _generateMatchSession(
         matchTypes: settings.matchTypes,
         playerStats: pool,
         selectedPlayerIds: _selectedPlayers(
@@ -133,7 +125,7 @@ class MatchGenerationPlanner {
         _rotationConfiguration(pool, normalSettings, forcedRestIds);
     final declined = declinedRotationConfiguration == configuration;
 
-    final rotation = await _matchMakingService.planNextSession(
+    final rotation = await _rotation.plan(
       preferredPlayerIds: suggested?.recommendation.playerIds ??
           _selectedPlayers(
             normalSettings,
@@ -163,63 +155,33 @@ class MatchGenerationPlanner {
           !normalRestingIds.contains(player.id),
     );
 
-    final childcareAlternative = childcare?.alternative;
-    final childcareRestingId = childcare?.restingId;
-    if (offerChildcareAlternative &&
-        childcareAlternative != null &&
-        childcareRestingId != null) {
-      final alternativeIds = childcareAlternative.recommendation.playerIds;
-      final extraRests = playersWithRestStreak
-          .where((player) => !alternativeIds.contains(player.id))
-          .toList();
-      if (extraRests.length == 1 &&
-          extraRests.single.id == childcareRestingId) {
-        final alternateSettings = settings.copyWith(
-          matchTypes: childcareAlternative.recommendation.matchTypes,
-        );
-        final generated = await _matchMakingService.generateMatchSession(
-          matchTypes: alternateSettings.matchTypes,
-          playerStats: pool,
-          selectedPlayerIds: alternativeIds,
-        );
-        if (!isCurrent()) return null;
+    if (offerChildcareAlternative) {
+      final alternative = await buildChildcareAlternative(
+        normal: normal,
+        pool: pool,
+        candidate: childcare?.alternative,
+        restingId: childcare?.restingId,
+        playersWithRestStreak: playersWithRestStreak,
+        generateSession: _generateMatchSession,
+      );
+      if (!isCurrent()) return null;
+      if (alternative != null) {
         return (
           normal: normal,
-          alternative: (
-            option: (
-              settings: alternateSettings,
-              result: generated,
-              childcareIds: childcareAlternative.childcareIds,
-            ),
-            kind: MatchAlternativeKind.childcare,
-            additionalRests: [(name: extraRests.single.name, rounds: 2)],
-          ),
+          alternative: alternative,
           declinedRotationConfiguration: null,
         );
       }
     }
 
-    final alternative = rotation.alternative;
-    final exception = rotation.exception;
-    final MatchAlternative? rotationAlternative =
-        alternative == null || exception == null || !offerRotationAlternative
-            ? null
-            : (
-                option: (
-                  settings: normalSettings,
-                  result: alternative,
-                  childcareIds: childcareIds,
-                ),
-                kind: MatchAlternativeKind.rotation,
-                additionalRests: [
-                  for (final player in playersWithRestStreak)
-                    if (!exception.playerIds.contains(player.id))
-                      (
-                        name: player.name,
-                        rounds: player.stats.consecutiveRests + 1
-                      ),
-                ],
-              );
+    final rotationAlternative = offerRotationAlternative
+        ? buildRotationAlternative(
+            normal: normal,
+            generated: rotation.alternative,
+            selection: rotation.exception,
+            playersWithRestStreak: playersWithRestStreak,
+          )
+        : null;
     return (
       normal: normal,
       alternative: rotationAlternative,
