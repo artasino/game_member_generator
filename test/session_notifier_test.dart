@@ -512,6 +512,135 @@ void main() {
       expect(
           pool.all.firstWhere((p) => p.player.id == '5').stats.totalMatches, 1);
     });
+    test('性別が異なる選手の交代で保存種目と出場履歴を更新し、取り消せる', () async {
+      final men = List.generate(
+        4,
+        (i) => Player(
+          id: 'm$i',
+          name: 'M$i',
+          yomigana: 'm$i',
+          gender: Gender.male,
+        ),
+      );
+      final women = List.generate(
+        6,
+        (i) => Player(
+          id: 'w$i',
+          name: 'W$i',
+          yomigana: 'w$i',
+          gender: Gender.female,
+        ),
+      );
+      playerRepo.players = [...men, ...women];
+      final originalGame = Game(
+        MatchType.maleDoubles,
+        Team(men[0], men[1]),
+        Team(men[2], men[3]),
+      );
+      final untouchedCourt = Game(
+        MatchType.fixedDoubles,
+        Team(women[2], women[3]),
+        Team(women[4], women[5]),
+      );
+      final session = Session(1, [
+        originalGame,
+        untouchedCourt,
+      ], restingPlayers: women.take(2).toList());
+      await sessionRepo.add(session);
+      final historyNotifier = SessionNotifier(
+        playerRepository: playerRepo,
+        sessionRepository: sessionRepo,
+        courtSettingsRepository: courtRepo,
+        matchMakingService: MatchMakingService(
+          FixedMatchAlgorithm(),
+          playerRepo,
+        ),
+      );
+      addTearDown(historyNotifier.dispose);
+      await Future<void>.delayed(Duration.zero);
+      historyNotifier.getPlayerStatsPoolUpToSession(1);
+
+      await historyNotifier.swapPlayers(
+        historyNotifier.sessions.single,
+        men[0],
+        women[0],
+      );
+      expect(
+        sessionRepo.sessions.single.games.first.type,
+        MatchType.fixedDoubles,
+      );
+
+      await historyNotifier.swapPlayers(
+        historyNotifier.sessions.single,
+        men[2],
+        women[1],
+      );
+      final saved = Session.fromJson(sessionRepo.sessions.single.toJson());
+      expect(saved.games.map((game) => game.type), [
+        MatchType.mixedDoubles,
+        MatchType.fixedDoubles,
+      ]);
+      expect(saved.restingPlayers.map((p) => p.id), ['m0', 'm2']);
+      for (final player in [men[1], men[3], women[0], women[1]]) {
+        final stats = historyNotifier
+            .getPlayerStatsPoolUpToSession(1)
+            .getPlayer(player.id)
+            .stats;
+        expect(stats.typeCounts, {MatchType.mixedDoubles: 1});
+        expect(stats.lastMatchType, MatchType.mixedDoubles);
+      }
+      expect(
+        historyNotifier.playerStatsPool.getPlayer('m0').stats.typeCounts,
+        isEmpty,
+      );
+
+      await historyNotifier.revertToPreviousState();
+      expect(
+        sessionRepo.sessions.single.games.first.type,
+        MatchType.fixedDoubles,
+      );
+      expect(historyNotifier.playerStatsPool.getPlayer('m2').stats.typeCounts, {
+        MatchType.fixedDoubles: 1,
+      });
+    });
+
+    test('コート内の交代で男女別ペアになった試合はFDにする', () {
+      const m1 = Player(
+        id: 'm1',
+        name: 'M1',
+        yomigana: 'm1',
+        gender: Gender.male,
+      );
+      const m2 = Player(
+        id: 'm2',
+        name: 'M2',
+        yomigana: 'm2',
+        gender: Gender.male,
+      );
+      const w1 = Player(
+        id: 'w1',
+        name: 'W1',
+        yomigana: 'w1',
+        gender: Gender.female,
+      );
+      const w2 = Player(
+        id: 'w2',
+        name: 'W2',
+        yomigana: 'w2',
+        gender: Gender.female,
+      );
+      final mixed = Game(
+        MatchType.mixedDoubles,
+        const Team(m1, w1),
+        const Team(m2, w2),
+      );
+      final free = mixed.swapPlayers(w1, m2);
+
+      expect(free.type, MatchType.fixedDoubles);
+      expect(free.swapPlayers(m1, m2).type, MatchType.fixedDoubles);
+      expect(free.swapPlayers(w1, m2).type, MatchType.mixedDoubles);
+    });
+
     group('SessionNotifier - 同時出場制限を考慮したバリデーション', () {
       test('同時出場制限で人数不足になる構成は生成不可になること', () async {
       const m1 = Player(
