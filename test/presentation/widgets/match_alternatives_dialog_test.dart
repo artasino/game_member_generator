@@ -53,58 +53,47 @@ void main() {
       await tester.tap(find.text('生成'));
       await tester.pumpAndSettle();
 
-      expect(find.text('どちらの出場案を選びますか？'), findsOneWidget);
+      expect(find.text('出場案を選ぶ'), findsOneWidget);
       final previewRect = tester.getRect(find.byType(TabBarView));
       if (size.height == 1024) {
         expect(previewRect.height, greaterThan(size.height / 2));
       }
       expect(previewRect.height, greaterThan(0));
-      expect(find.textContaining('田中さん（2回連続休み）'), findsOneWidget);
-      expect(find.text('通常1A').hitTestable(at: Alignment.center), findsNothing);
-      expect(find.text('通常1A'), findsOneWidget);
-      expect(find.text('MD'), findsWidgets);
-      expect(find.text('出場 2回'), findsNWidgets(4));
-      expect(
-          tester
-              .widgetList<TeamColumn>(find.byType(TeamColumn))
-              .first
-              .pairCount,
-          2);
-      expect(
-          tester
-              .widgetList<GameCard>(find.byType(GameCard))
-              .first
-              .fourPlayerCount,
-          2);
-
-      await tester.tap(find.text('顔ぶれを変える案'));
-      await tester.pumpAndSettle();
+      expect(find.text('この案で連続休みが増える人'), findsOneWidget);
+      final restName = find.text('田中さん');
+      expect(previewRect.contains(tester.getCenter(restName)), isTrue);
+      expect(find.text('2回連続'), findsOneWidget);
       expect(find.text('XD'), findsWidgets);
       expect(find.text('別案1A'), findsOneWidget);
-      expect(find.text('出場 2回'), findsNothing);
       expect(find.text('出場 1回'), findsNWidgets(12));
-      expect(
-          tester
-              .widgetList<TeamColumn>(find.byType(TeamColumn))
-              .first
-              .pairCount,
-          1);
-      expect(find.textContaining('田中さん（2回連続休み）'), findsOneWidget);
+
       await tester.ensureVisible(find.text('別案3A'));
       await tester.pumpAndSettle();
-      final viewport = find.ancestor(
-        of: find.text('別案3A'),
-        matching: find.byType(SingleChildScrollView),
-      );
-      expect(
-          tester
-              .getRect(viewport)
-              .contains(tester.getCenter(find.text('別案3A'))),
-          isTrue);
-      expect(tester.takeException(), isNull);
+      expect(previewRect.contains(tester.getCenter(find.text('別案3A'))), isTrue);
 
-      final choiceButton =
-          find.text(acceptAlternative ? '顔ぶれを変える' : '連続休みを抑える');
+      if (!acceptAlternative) {
+        await tester.tap(find.text('連続休みを抑える案'));
+        await tester.pumpAndSettle();
+        expect(find.text('田中さん'), findsNothing);
+        expect(find.text('通常1A'), findsOneWidget);
+        expect(find.text('MD'), findsWidgets);
+        expect(find.text('出場 2回'), findsNWidgets(4));
+        expect(
+            tester
+                .widgetList<TeamColumn>(find.byType(TeamColumn))
+                .first
+                .pairCount,
+            2);
+        expect(
+            tester
+                .widgetList<GameCard>(find.byType(GameCard))
+                .first
+                .fourPlayerCount,
+            2);
+      }
+
+      expect(tester.takeException(), isNull);
+      final choiceButton = find.text('表示中の案で試合を作る');
       expect(choiceButton.hitTestable(), findsOneWidget);
       await tester.tap(choiceButton);
       await tester.pumpAndSettle();
