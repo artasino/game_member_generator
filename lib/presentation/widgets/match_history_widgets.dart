@@ -799,25 +799,27 @@ class RestingChip extends StatelessWidget {
                     size: 14, color: theme.colorScheme.error),
               ),
               const SizedBox(width: 4),
-            ],
-            if (player.isMustRest) ...[
-              const Icon(Icons.coffee_outlined, size: 14, color: Colors.brown),
-              const SizedBox(width: 4),
-            ],
-            if (isRestingByConstraint) ...[
-              const Icon(Icons.child_care, size: 14, color: Colors.orange),
-              const SizedBox(width: 4),
-            ] else if (consecutiveRests >= 2) ...[
-              Icon(Icons.bedtime, size: 14, color: color),
-              const SizedBox(width: 4),
-              Text(
-                '$consecutiveRests',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: color,
-                    ),
-              ),
-              const SizedBox(width: 4),
+            ] else ...[
+              if (player.isMustRest) ...[
+                const Icon(Icons.coffee_outlined, size: 14, color: Colors.brown),
+                const SizedBox(width: 4),
+              ],
+              if (isRestingByConstraint) ...[
+                const Icon(Icons.child_care, size: 14, color: Colors.orange),
+                const SizedBox(width: 4),
+              ],
+              if (consecutiveRests >= 2) ...[
+                Icon(Icons.bedtime, size: 14, color: color),
+                const SizedBox(width: 4),
+                Text(
+                  '$consecutiveRests',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: color,
+                      ),
+                ),
+                const SizedBox(width: 4),
+              ],
             ],
             Text(
               player.name,

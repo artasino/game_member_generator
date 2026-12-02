@@ -10,33 +10,46 @@ import 'package:game_member_generator/domain/services/player_stats_calculator.da
 import 'package:game_member_generator/presentation/widgets/match_history_widgets.dart';
 
 void main() {
-  testWidgets('resting chips show early departure independently of childcare',
-      (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: RestingChip(
-          player: const Player(
-            id: 'departed',
-            name: '田中',
-            yomigana: '',
-            gender: Gender.male,
-            isEarlyDeparture: true,
+  for (final (label, earlyDeparture, oneRoundRest, childcare) in [
+    ('early departure', true, true, true),
+    ('childcare', false, false, true),
+    ('one-round rest', false, true, false),
+  ]) {
+    testWidgets('resting chip marks for $label', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: RestingChip(
+            player: Player(
+              id: 'p1',
+              name: '田中',
+              yomigana: '',
+              gender: Gender.male,
+              isEarlyDeparture: earlyDeparture,
+              isMustRest: oneRoundRest,
+            ),
+            isSelected: false,
+            consecutiveRests: 2,
+            isRestingByConstraint: childcare,
+            onTap: () {},
+            onLongPress: () {},
+            scale: 1,
           ),
-          isSelected: false,
-          consecutiveRests: 2,
-          isRestingByConstraint: true,
-          onTap: () {},
-          onLongPress: () {},
-          scale: 1,
         ),
-      ),
-    ));
+      ));
 
-    expect(find.byTooltip('早退'), findsOneWidget);
-    expect(find.byIcon(Icons.exit_to_app), findsOneWidget);
-    expect(find.byIcon(Icons.child_care), findsOneWidget);
-    expect(find.byIcon(Icons.bedtime), findsNothing);
-  });
+      expect(
+          find.byTooltip('早退'), earlyDeparture ? findsOneWidget : findsNothing);
+      expect(find.byIcon(Icons.exit_to_app),
+          earlyDeparture ? findsOneWidget : findsNothing);
+      expect(find.byIcon(Icons.child_care),
+          childcare && !earlyDeparture ? findsOneWidget : findsNothing);
+      expect(find.byIcon(Icons.coffee_outlined),
+          oneRoundRest && !earlyDeparture ? findsOneWidget : findsNothing);
+      expect(find.byIcon(Icons.bedtime),
+          earlyDeparture ? findsNothing : findsOneWidget);
+      expect(find.text('2'), earlyDeparture ? findsNothing : findsOneWidget);
+    });
+  }
 
   final players = List.generate(
     12,
