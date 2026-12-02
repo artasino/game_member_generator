@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_member_generator/domain/algorithm/balanced_match_algorithm.dart';
-import 'package:game_member_generator/domain/algorithm/court_assignment/best_force_court_assignment.dart';
+import 'package:game_member_generator/domain/algorithm/court_assignment/stochastic_court_assignment_algorithm.dart';
 import 'package:game_member_generator/domain/algorithm/game_evaluator.dart';
 import 'package:game_member_generator/domain/entities/game.dart';
 import 'package:game_member_generator/domain/entities/gender.dart';
@@ -105,7 +105,7 @@ BalancedMatchAlgorithm _createAlgorithm() {
   return BalancedMatchAlgorithm(
     gameEvaluator: evaluator,
     courtAssignmentAlgorithm:
-        BestForceCourtAssignmentAlgorithm(gameEvaluator: evaluator),
+        StochasticCourtAssignmentAlgorithm(gameEvaluator: evaluator),
   );
 }
 
