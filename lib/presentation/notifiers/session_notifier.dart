@@ -8,6 +8,7 @@ import '../../domain/entities/player_stats_pool.dart';
 import '../../domain/entities/session.dart';
 import '../../domain/entities/team.dart';
 import '../../domain/repository/court_settings_repository.dart';
+import '../../domain/repository/player_repository/player_repository.dart';
 import '../../domain/repository/session_repository/session_history_repository.dart';
 import '../../domain/services/auto_match_type_service.dart';
 import '../../domain/services/match_generation_planner.dart';
@@ -33,7 +34,7 @@ typedef ConfirmMatchAlternatives = Future<bool?> Function(
 class SessionNotifier extends ChangeNotifier {
   final SessionHistoryRepository sessionRepository;
   final CourtSettingsRepository courtSettingsRepository;
-  final MatchMakingService matchMakingService;
+  final PlayerRepository _playerRepository;
   final PlayerStatsCalculator playerStatsCalculator;
   final MatchRequirementService _requirementService;
   final MatchGenerationPlanner _generationPlanner;
@@ -66,10 +67,12 @@ class SessionNotifier extends ChangeNotifier {
   SessionNotifier({
     required this.sessionRepository,
     required this.courtSettingsRepository,
-    required this.matchMakingService,
+    required PlayerRepository playerRepository,
+    required MatchMakingService matchMakingService,
     PlayerStatsCalculator? playerStatsCalculator,
     MatchRequirementService? requirementService,
-  })  : playerStatsCalculator =
+  })  : _playerRepository = playerRepository,
+        playerStatsCalculator =
             playerStatsCalculator ?? PlayerStatsCalculator(),
         _requirementService =
             requirementService ?? const MatchRequirementService(),
@@ -103,7 +106,7 @@ class SessionNotifier extends ChangeNotifier {
   }
 
   Future<void> _updateStats() async {
-    final allPlayers = await matchMakingService.playerRepository.getAll();
+    final allPlayers = await _playerRepository.getAll();
     _allPlayersCache = allPlayers;
     _cachedPool = _buildPoolForSessions(allPlayers, _sessions);
     _invalidateStatsCaches();

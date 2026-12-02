@@ -27,9 +27,9 @@ class MatchGenerationResult {
 /// 試合の組み合わせ（マッチメイキング）を担当するドメインサービス
 class MatchMakingService {
   final MatchAlgorithm algorithm;
-  final PlayerRepository playerRepository;
+  final PlayerRepository _playerRepository;
 
-  MatchMakingService(this.algorithm, this.playerRepository);
+  MatchMakingService(this.algorithm, this._playerRepository);
 
   /// 指定されたマッチタイプと統計プールに基づいて試合を生成する
   Future<List<Game>> generateMatches({
@@ -49,7 +49,7 @@ class MatchMakingService {
     required PlayerStatsPool playerStats,
     Set<String>? selectedPlayerIds,
   }) async {
-    final activePlayers = await playerRepository.getActive();
+    final activePlayers = await _playerRepository.getActive();
     final activeIds = activePlayers.map((player) => player.id).toSet();
     var activePool = playerStats.filterByIds(activeIds);
     var requiredIds = selectedPlayerIds;

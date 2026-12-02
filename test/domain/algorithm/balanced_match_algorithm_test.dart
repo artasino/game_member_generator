@@ -16,7 +16,6 @@ void main() {
   setUp(() {
     evaluator = GameEvaluator();
     algorithm = BalancedMatchAlgorithm(
-      gameEvaluator: evaluator,
       courtAssignmentAlgorithm:
           BestForceCourtAssignmentAlgorithm(gameEvaluator: evaluator),
     );

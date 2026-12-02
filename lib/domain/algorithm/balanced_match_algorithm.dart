@@ -1,7 +1,6 @@
 import 'dart:developer' as dev;
 
 import 'package:game_member_generator/domain/algorithm/court_assignment/court_assignment_algorithm.dart';
-import 'package:game_member_generator/domain/algorithm/game_evaluator.dart';
 import 'package:game_member_generator/domain/algorithm/match_algorithm.dart';
 import 'package:game_member_generator/domain/entities/game.dart';
 import 'package:game_member_generator/domain/entities/gender.dart';
@@ -12,11 +11,9 @@ import 'package:game_member_generator/domain/entities/player_with_stats.dart';
 
 /// 試合数や対戦履歴の偏りを抑えつつ、同時出場制限ペアを自動解消するマッチメイキングアルゴリズム
 class BalancedMatchAlgorithm implements MatchAlgorithm {
-  final GameEvaluator gameEvaluator;
   final CourtAssignmentAlgorithm courtAssignmentAlgorithm;
 
   BalancedMatchAlgorithm({
-    required this.gameEvaluator,
     required this.courtAssignmentAlgorithm,
   });
 

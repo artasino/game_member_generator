@@ -103,7 +103,6 @@ void main() {
 BalancedMatchAlgorithm _createAlgorithm() {
   final evaluator = GameEvaluator();
   return BalancedMatchAlgorithm(
-    gameEvaluator: evaluator,
     courtAssignmentAlgorithm:
         BestForceCourtAssignmentAlgorithm(gameEvaluator: evaluator),
   );
