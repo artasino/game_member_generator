@@ -313,12 +313,9 @@ class SessionNotifier extends ChangeNotifier {
   }
 
   Future<void> swapPlayers(Session session, Player p1, Player p2) async {
-    final newGames = session.games.map((game) {
-      return game.copyWith(
-        teamA: game.teamA.swapPlayers(p1, p2),
-        teamB: game.teamB.swapPlayers(p1, p2),
-      );
-    }).toList(growable: false);
+    final newGames = session.games
+        .map((game) => game.swapPlayers(p1, p2))
+        .toList(growable: false);
 
     final newResting = session.restingPlayers.map((player) {
       if (player.id == p1.id) return p2;
