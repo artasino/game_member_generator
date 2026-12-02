@@ -12,11 +12,15 @@ import 'package:game_member_generator/presentation/widgets/match_history_widgets
 import 'package:game_member_generator/presentation/widgets/match_alternatives_dialog.dart';
 
 void main() {
-  for (final acceptAlternative in [false, true]) {
+  for (final (size, acceptAlternative) in [
+    (const Size(320, 568), false),
+    (const Size(768, 1024), true),
+    (const Size(568, 320), true),
+  ]) {
     testWidgets(
-        'shows both court assignments and returns choice $acceptAlternative',
+        'shows both court assignments at $size and returns choice $acceptAlternative',
         (tester) async {
-      await tester.binding.setSurfaceSize(const Size(320, 568));
+      await tester.binding.setSurfaceSize(size);
       addTearDown(() => tester.binding.setSurfaceSize(null));
       bool? result;
       await tester.pumpWidget(MaterialApp(
@@ -50,6 +54,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('どちらの出場案を選びますか？'), findsOneWidget);
+      final previewRect = tester.getRect(find.byType(TabBarView));
+      if (size.height == 1024) {
+        expect(previewRect.height, greaterThan(size.height / 2));
+      }
+      expect(previewRect.height, greaterThan(0));
       expect(find.textContaining('田中さん（2回連続休み）'), findsOneWidget);
       expect(find.text('通常1A').hitTestable(at: Alignment.center), findsNothing);
       expect(find.text('通常1A'), findsOneWidget);
@@ -94,7 +103,10 @@ void main() {
           isTrue);
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.text(acceptAlternative ? '顔ぶれを変える' : '連続休みを抑える'));
+      final choiceButton =
+          find.text(acceptAlternative ? '顔ぶれを変える' : '連続休みを抑える');
+      expect(choiceButton.hitTestable(), findsOneWidget);
+      await tester.tap(choiceButton);
       await tester.pumpAndSettle();
       expect(result, acceptAlternative);
     });
