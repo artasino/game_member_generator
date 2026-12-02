@@ -336,8 +336,13 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
 
           return Column(
             children: [
-              if (_selectedPlayer == null)
-                _buildSwapStartBanner(theme, session),
+              Visibility(
+                visible: _selectedPlayer == null,
+                maintainState: true,
+                maintainAnimation: true,
+                maintainSize: true,
+                child: _buildSwapStartBanner(theme, session),
+              ),
               Expanded(
                 child: LayoutBuilder(builder: (context, viewport) {
                   const padding = EdgeInsets.fromLTRB(
