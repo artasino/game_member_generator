@@ -28,7 +28,8 @@ class MatchAlternativesDialog extends StatelessWidget {
         contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
         content: SizedBox(
           width: 480,
-          height: min(420, screenHeight * 0.5),
+          // Use the height left after the dialog lays out its title and actions.
+          height: double.infinity,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
