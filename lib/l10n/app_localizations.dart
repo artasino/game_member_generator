@@ -128,6 +128,66 @@ abstract class AppLocalizations {
   /// **'その他'**
   String get navOther;
 
+  /// No description provided for @shuttleGuideTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'温度とシャトル早見表'**
+  String get shuttleGuideTitle;
+
+  /// No description provided for @shuttleGuideSubtitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'使用時の気温からシャトルの番号を確認'**
+  String get shuttleGuideSubtitle;
+
+  /// No description provided for @shuttleGuideScope.
+  ///
+  /// In ja, this message translates to:
+  /// **'ヨネックス水鳥シャトル'**
+  String get shuttleGuideScope;
+
+  /// No description provided for @shuttleGuideNumber.
+  ///
+  /// In ja, this message translates to:
+  /// **'温度表示番号'**
+  String get shuttleGuideNumber;
+
+  /// No description provided for @shuttleGuideTemperature.
+  ///
+  /// In ja, this message translates to:
+  /// **'適正温度'**
+  String get shuttleGuideTemperature;
+
+  /// No description provided for @shuttleGuideAtLeast.
+  ///
+  /// In ja, this message translates to:
+  /// **'{temperature}以上'**
+  String shuttleGuideAtLeast(String temperature);
+
+  /// No description provided for @shuttleGuideAtMost.
+  ///
+  /// In ja, this message translates to:
+  /// **'{temperature}以下'**
+  String shuttleGuideAtMost(String temperature);
+
+  /// No description provided for @shuttleGuideNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'体育館内の気温を目安に選びます。適正範囲は重なるため、たとえば22℃では3番と4番の両方が該当します。取り扱う番号は製品によって異なります。'**
+  String get shuttleGuideNote;
+
+  /// No description provided for @shuttleGuideSource.
+  ///
+  /// In ja, this message translates to:
+  /// **'出典：ヨネックス公式「ニューオフィシャル」'**
+  String get shuttleGuideSource;
+
+  /// No description provided for @shuttleGuideSourceFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'出典ページを開けませんでした。'**
+  String get shuttleGuideSourceFailed;
+
   /// No description provided for @manualGuideTitle.
   ///
   /// In ja, this message translates to:
