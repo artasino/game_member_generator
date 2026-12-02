@@ -15,6 +15,39 @@ class ManualScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
         children: [
           _GuideSection(
+            title: l10n.manualQuickTitle,
+            icon: Icons.checklist,
+            items: [
+              l10n.manualQuickBefore,
+              l10n.manualQuickBetween,
+              l10n.manualQuickAfter,
+            ],
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: ExpansionTile(
+              leading: const Icon(Icons.help_outline),
+              title: Text(l10n.manualSituationsTitle),
+              children: [
+                _Situation(
+                    title: l10n.manualLateTitle, body: l10n.manualLateBody),
+                _Situation(
+                    title: l10n.manualBreakTitle, body: l10n.manualBreakBody),
+                _Situation(
+                    title: l10n.manualLeaveTitle, body: l10n.manualLeaveBody),
+                _Situation(
+                  title: l10n.manualChildcareTitle,
+                  body: l10n.manualChildcareBody,
+                ),
+                _Situation(
+                  title: l10n.manualInjuryTitle,
+                  body: l10n.manualInjuryBody,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          _GuideSection(
             title: l10n.manualPrepareTitle,
             icon: Icons.group_add,
             items: [
@@ -65,6 +98,18 @@ class ManualScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+class _Situation extends StatelessWidget {
+  final String title;
+  final String body;
+
+  const _Situation({required this.title, required this.body});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(title: Text(title), subtitle: Text(body));
   }
 }
 
