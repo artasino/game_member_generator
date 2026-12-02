@@ -12,6 +12,7 @@ import '../../config/app_config.dart';
 import '../../domain/entities/release_note.dart';
 import '../../l10n/app_localizations.dart';
 import 'manual_screen.dart';
+import 'shuttle_temperature_screen.dart';
 
 enum InquiryCategory { bug, request, other }
 
@@ -441,6 +442,21 @@ class _OtherScreenState extends State<OtherScreen> {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const ManualScreen(),
+                    ),
+                  );
+                },
+              ),
+              const Divider(height: 0),
+              _buildSemanticTile(
+                leading: const Icon(Icons.thermostat_outlined),
+                title: l10n.shuttleGuideTitle,
+                subtitle: l10n.shuttleGuideSubtitle,
+                semanticLabel: l10n.shuttleGuideTitle,
+                semanticHint: l10n.otherOpenScreenSemanticHint,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ShuttleTemperatureScreen(),
                     ),
                   );
                 },
