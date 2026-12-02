@@ -792,6 +792,14 @@ class RestingChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (player.isEarlyDeparture) ...[
+              Tooltip(
+                message: '早退',
+                child: Icon(Icons.exit_to_app,
+                    size: 14, color: theme.colorScheme.error),
+              ),
+              const SizedBox(width: 4),
+            ],
             if (player.isMustRest) ...[
               const Icon(Icons.coffee_outlined, size: 14, color: Colors.brown),
               const SizedBox(width: 4),

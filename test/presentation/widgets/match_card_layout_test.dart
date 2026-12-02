@@ -10,6 +10,34 @@ import 'package:game_member_generator/domain/services/player_stats_calculator.da
 import 'package:game_member_generator/presentation/widgets/match_history_widgets.dart';
 
 void main() {
+  testWidgets('resting chips show early departure independently of childcare',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: RestingChip(
+          player: const Player(
+            id: 'departed',
+            name: '田中',
+            yomigana: '',
+            gender: Gender.male,
+            isEarlyDeparture: true,
+          ),
+          isSelected: false,
+          consecutiveRests: 2,
+          isRestingByConstraint: true,
+          onTap: () {},
+          onLongPress: () {},
+          scale: 1,
+        ),
+      ),
+    ));
+
+    expect(find.byTooltip('早退'), findsOneWidget);
+    expect(find.byIcon(Icons.exit_to_app), findsOneWidget);
+    expect(find.byIcon(Icons.child_care), findsOneWidget);
+    expect(find.byIcon(Icons.bedtime), findsNothing);
+  });
+
   final players = List.generate(
     12,
     (i) => Player(
