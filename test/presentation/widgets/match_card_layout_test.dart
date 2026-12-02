@@ -10,6 +10,47 @@ import 'package:game_member_generator/domain/services/player_stats_calculator.da
 import 'package:game_member_generator/presentation/widgets/match_history_widgets.dart';
 
 void main() {
+  for (final (label, earlyDeparture, oneRoundRest, childcare) in [
+    ('early departure', true, true, true),
+    ('childcare', false, false, true),
+    ('one-round rest', false, true, false),
+  ]) {
+    testWidgets('resting chip marks for $label', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: RestingChip(
+            player: Player(
+              id: 'p1',
+              name: '田中',
+              yomigana: '',
+              gender: Gender.male,
+              isEarlyDeparture: earlyDeparture,
+              isMustRest: oneRoundRest,
+            ),
+            isSelected: false,
+            consecutiveRests: 2,
+            isRestingByConstraint: childcare,
+            onTap: () {},
+            onLongPress: () {},
+            scale: 1,
+          ),
+        ),
+      ));
+
+      expect(
+          find.byTooltip('早退'), earlyDeparture ? findsOneWidget : findsNothing);
+      expect(find.byIcon(Icons.exit_to_app),
+          earlyDeparture ? findsOneWidget : findsNothing);
+      expect(find.byIcon(Icons.child_care),
+          childcare && !earlyDeparture ? findsOneWidget : findsNothing);
+      expect(find.byIcon(Icons.coffee_outlined),
+          oneRoundRest && !earlyDeparture ? findsOneWidget : findsNothing);
+      expect(find.byIcon(Icons.bedtime),
+          earlyDeparture ? findsNothing : findsOneWidget);
+      expect(find.text('2'), earlyDeparture ? findsNothing : findsOneWidget);
+    });
+  }
+
   final players = List.generate(
     12,
     (i) => Player(
