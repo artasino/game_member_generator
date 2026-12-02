@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 
 import '../notifiers/session_notifier.dart';
@@ -19,12 +17,11 @@ class MatchAlternativesDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final screenHeight = MediaQuery.sizeOf(context).height;
     return DefaultTabController(
       length: 2,
       child: AlertDialog(
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        title: const Text('どちらの出場案を選びますか？'),
+        title: const Text('出場案を選ぶ'),
         contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
         content: SizedBox(
           width: 480,
@@ -33,35 +30,21 @@ class MatchAlternativesDialog extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (additionalRests.isNotEmpty)
-                ConstrainedBox(
-                  constraints:
-                      BoxConstraints(maxHeight: min(100, screenHeight * 0.15)),
-                  child: SingleChildScrollView(
-                    child: Text([
-                      '顔ぶれを変える案で連続休みになるメンバー',
-                      for (final rest in additionalRests)
-                        '${rest.name}さん（${rest.rounds}回連続休み）',
-                    ].join('\n')),
-                  ),
-                ),
-              const Padding(
-                padding: EdgeInsets.only(top: 4),
-                child: Text('この案の試合を含めた回数'),
-              ),
               const TabBar(
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
+                labelPadding: EdgeInsets.symmetric(horizontal: 4),
                 tabs: [
-                  Tab(text: '連続休みを抑える案'),
-                  Tab(text: '顔ぶれを変える案'),
+                  Tab(child: Text('顔ぶれを変える案', textAlign: TextAlign.center)),
+                  Tab(child: Text('連続休みを抑える案', textAlign: TextAlign.center)),
                 ],
               ),
               Expanded(
                 child: TabBarView(
                   children: [
+                    _CourtPreview(
+                      preview: alternative,
+                      additionalRests: additionalRests,
+                    ),
                     _CourtPreview(preview: normal),
-                    _CourtPreview(preview: alternative),
                   ],
                 ),
               ),
@@ -69,13 +52,14 @@ class MatchAlternativesDialog extends StatelessWidget {
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('連続休みを抑える'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('顔ぶれを変える'),
+          Builder(
+            builder: (tabContext) => FilledButton(
+              onPressed: () {
+                final selected = DefaultTabController.of(tabContext).index;
+                Navigator.pop(context, selected == 0);
+              },
+              child: const Text('表示中の案で試合を作る'),
+            ),
           ),
         ],
       ),
@@ -84,26 +68,78 @@ class MatchAlternativesDialog extends StatelessWidget {
 }
 
 class _CourtPreview extends StatelessWidget {
-  const _CourtPreview({required this.preview});
+  const _CourtPreview({
+    required this.preview,
+    this.additionalRests = const [],
+  });
 
   final MatchPreview preview;
+  final List<({String name, int rounds})> additionalRests;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return LayoutBuilder(
       builder: (context, viewport) => SingleChildScrollView(
         padding: const EdgeInsets.symmetric(vertical: 8),
-        child: IgnorePointer(
-          child: GamesArea(
-            session: preview.history.last,
-            allSessions: preview.history,
-            pool: preview.pool,
-            scale: 1,
-            screenWidth: viewport.maxWidth,
-            onPlayerTap: (_) {},
-            onPlayerLongPress: (_) {},
-            showAppearanceCounts: true,
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (additionalRests.isNotEmpty) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: colors.tertiaryContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: DefaultTextStyle.merge(
+                  style: TextStyle(color: colors.onTertiaryContainer),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'この案で連続休みが増える人',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      for (final rest in additionalRests)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${rest.name}さん',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text('${rest.rounds}回連続'),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            Text('出場・ペア回数はこの試合を含む', style: theme.textTheme.bodySmall),
+            const SizedBox(height: 8),
+            IgnorePointer(
+              child: GamesArea(
+                session: preview.history.last,
+                allSessions: preview.history,
+                pool: preview.pool,
+                scale: 1,
+                screenWidth: viewport.maxWidth,
+                onPlayerTap: (_) {},
+                onPlayerLongPress: (_) {},
+                showAppearanceCounts: true,
+              ),
+            ),
+          ],
         ),
       ),
     );
