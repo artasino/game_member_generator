@@ -49,18 +49,6 @@ extension MatchTypeX on MatchType {
     }
   }
 
-  /// 男女の指定があるか
-  bool get isFixedGender {
-    switch (this) {
-      case MatchType.maleDoubles:
-      case MatchType.femaleDoubles:
-      case MatchType.mixedDoubles:
-        return true;
-      case MatchType.fixedDoubles:
-        return false;
-    }
-  }
-
   /// 指定した性別がこの試合形式に参加可能か
   bool isAppropriateFor(Gender gender) {
     switch (this) {

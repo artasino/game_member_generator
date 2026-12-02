@@ -19,8 +19,6 @@ class ShuttleStock extends Equatable {
 
   double get pricePerDozens => isPerDozen ? unitPrice : unitPrice * 12;
 
-  double get pricePerPiece => isPerDozen ? unitPrice / 12 : unitPrice;
-
   @override
   List<Object?> get props =>
       [id, name, unitPrice, isPerDozen, payerId, purchaseDate];

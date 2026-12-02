@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'gender.dart';
 import 'player_selection.dart';
 import 'player_with_stats.dart';
@@ -103,15 +101,6 @@ class PlayerStatsPool {
           previousFemaleSelections: previousFemaleSelections,
         )
     };
-  }
-
-  /// 試合数が少ない順にソートしたリストを返す（同じ回数ならランダム）
-  List<PlayerWithStats> getByLeastPlayed(Random random) {
-    final list = List<PlayerWithStats>.from(_players);
-    // 同じ試合数の人たちの中で偏りが出ないよう、ソート前にシャッフルする
-    list.shuffle(random);
-    list.sort((a, b) => a.stats.totalMatches.compareTo(b.stats.totalMatches));
-    return list;
   }
 
   /// 出場回数に基づいて「確定枠」「抽選枠」「選外」に分類した選出状態を返す

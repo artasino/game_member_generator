@@ -6,7 +6,6 @@ import '../../domain/entities/match_type.dart';
 import '../../domain/entities/player.dart';
 import '../../domain/entities/player_stats_pool.dart';
 import '../../domain/entities/session.dart';
-import '../../domain/entities/team.dart';
 import '../../domain/repository/court_settings_repository.dart';
 import '../../domain/repository/session_repository/session_history_repository.dart';
 import '../../domain/services/auto_match_type_service.dart';
@@ -107,17 +106,6 @@ class SessionNotifier extends ChangeNotifier {
     _allPlayersCache = allPlayers;
     _cachedPool = _buildPoolForSessions(allPlayers, _sessions);
     _invalidateStatsCaches();
-  }
-
-  /// 各形式（MatchType）の累計試合数を取得する
-  Map<MatchType, int> getMatchTypeTotalCounts() {
-    final Map<MatchType, int> counts = {};
-    for (final session in _sessions) {
-      for (final game in session.games) {
-        counts[game.type] = (counts[game.type] ?? 0) + 1;
-      }
-    }
-    return counts;
   }
 
   /// 指定セッション(含む)までの履歴のみを使って統計プールを作る
@@ -319,24 +307,6 @@ class SessionNotifier extends ChangeNotifier {
     _declinedRotationConfiguration = declinedConfiguration;
     await _refresh();
     return nextIndex;
-  }
-
-  int getPairCount(Team team, {int? upToIndex}) {
-    var count = 0;
-    for (final session in _sessions) {
-      if (upToIndex != null && session.index > upToIndex) break;
-      for (final game in session.games) {
-        if (_isMatch(game.teamA, team) || _isMatch(game.teamB, team)) {
-          count++;
-        }
-      }
-    }
-    return count;
-  }
-
-  bool _isMatch(Team t1, Team t2) {
-    return (t1.player1.id == t2.player1.id && t1.player2.id == t2.player2.id) ||
-        (t1.player1.id == t2.player2.id && t1.player2.id == t2.player1.id);
   }
 
   Future<void> swapPlayers(Session session, Player p1, Player p2) async {
