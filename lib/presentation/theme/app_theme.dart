@@ -67,7 +67,7 @@ class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.card,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: AppColors.selected,
+        indicatorColor: AppColors.primary,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final style = textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w500,
@@ -83,7 +83,7 @@ class AppTheme {
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return IconThemeData(color: colorScheme.primary, size: 22);
+            return IconThemeData(color: colorScheme.onPrimary, size: 22);
           }
           return IconThemeData(color: colorScheme.onSurfaceVariant, size: 22);
         }),
