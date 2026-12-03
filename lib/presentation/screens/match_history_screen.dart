@@ -11,6 +11,7 @@ import '../../domain/entities/session.dart';
 import '../di/app_scope.dart';
 import '../notifiers/session_notifier.dart';
 import '../theme/app_theme.dart';
+import '../theme/match_screen_colors.dart';
 import '../widgets/match_alternatives_dialog.dart';
 import '../widgets/match_history_widgets.dart';
 
@@ -137,7 +138,7 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
         final bool isSwapping = _selectedPlayer != null;
 
         return Scaffold(
-          backgroundColor: colorScheme.surface,
+          backgroundColor: MatchScreenColors.background,
           appBar: AppBar(
             elevation: 0,
             scrolledUnderElevation: 2,
@@ -145,9 +146,8 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
             centerTitle: true,
             toolbarHeight: 56,
             backgroundColor:
-                isSwapping ? colorScheme.tertiary : colorScheme.primary,
-            foregroundColor:
-                isSwapping ? colorScheme.onPrimary : colorScheme.onPrimary,
+                isSwapping ? colorScheme.tertiary : MatchScreenColors.primary,
+            foregroundColor: Colors.white,
             leading: isSwapping
                 ? null
                 : IconButton(
@@ -481,6 +481,8 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
           ],
           FloatingActionButton(
             heroTag: 'add_match',
+            backgroundColor: MatchScreenColors.primary,
+            foregroundColor: Colors.white,
             elevation: 4,
             tooltip: _resolveFabTooltip(isRecalc: false),
             onPressed: isActionBlocked ? null : () => _showSettings(false),

@@ -13,6 +13,7 @@ import '../../domain/entities/session.dart';
 import '../../domain/entities/team.dart';
 import '../../domain/services/auto_match_type_service.dart';
 import '../notifiers/session_notifier.dart';
+import '../theme/match_screen_colors.dart';
 import 'common_widgets.dart';
 
 class MatchHistoryLayoutTokens {
@@ -274,8 +275,6 @@ class GameCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     final bool isPortrait =
         MediaQuery.of(context).orientation == Orientation.portrait;
 
@@ -292,16 +291,17 @@ class GameCard extends StatelessWidget {
 
     return Card(
       margin: singleColumn ? const EdgeInsets.symmetric(vertical: 4) : null,
-      elevation: 2,
+      elevation: 0,
+      color: MatchScreenColors.card,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12 * scale),
-        side: BorderSide(color: colorScheme.outlineVariant, width: 1.5),
+        side: const BorderSide(color: MatchScreenColors.outline),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _buildHeader(context, colorScheme),
+          _buildHeader(context),
           Padding(
             padding: EdgeInsets.all(
                 MatchHistoryLayoutTokens.cardBodyPadding * scale),
@@ -362,36 +362,32 @@ class GameCard extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader(BuildContext context, ColorScheme colorScheme) {
+  Widget _buildHeader(BuildContext context) {
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: 12 * scale,
         vertical: MatchHistoryLayoutTokens.cardHeaderVerticalPadding * scale,
       ),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHigh,
-        border: Border(
-            bottom: BorderSide(color: colorScheme.outlineVariant, width: 1.5)),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: MatchScreenColors.outline)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          CircleAvatar(
-            radius: 12 * scale,
-            backgroundColor: colorScheme.primary,
+          Expanded(
             child: Text(
-              '${index + 1}',
+              '第${index + 1}コート',
               style: TextStyle(
-                color: colorScheme.onPrimary,
+                color: MatchScreenColors.text,
                 fontSize: 14 * scale,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
+          const SizedBox(width: 8),
           AppBadge(
             label: game.type.displayName,
             color: _getMatchTypeColor(context, game.type),
-            isFilled: true,
             scale: scale,
           ),
         ],
@@ -610,7 +606,6 @@ class PlayerTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final genderColor = GenderTheme.getColor(context, player.gender);
 
     final fontSize = preferredFontSize ??
@@ -635,13 +630,13 @@ class PlayerTag extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: isSelected
-              ? theme.colorScheme.primaryContainer
+              ? MatchScreenColors.selected
               : genderColor.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(8 * scale),
           border: Border.all(
             color: isSelected
-                ? theme.colorScheme.primary
-                : genderColor.withValues(alpha: 0.4),
+                ? MatchScreenColors.primary
+                : MatchScreenColors.outline,
             width: isSelected ? 2 : 1,
           ),
         ),
@@ -654,9 +649,7 @@ class PlayerTag extends StatelessWidget {
               fontSize: fontSize,
               height: preferredFontSize == null ? null : 1.5,
               fontWeight: FontWeight.w600,
-              color: isSelected
-                  ? theme.colorScheme.onPrimaryContainer
-                  : Colors.black87,
+              color: MatchScreenColors.text,
             ),
           ),
         ),
@@ -1158,6 +1151,7 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
             isPrimary: false),
         AppActionButton(
           label: 'スタート',
+          color: MatchScreenColors.primary,
           onPressed: !res.canGenerate || selectedTypes.isEmpty
               ? null
               : () => Navigator.pop(
