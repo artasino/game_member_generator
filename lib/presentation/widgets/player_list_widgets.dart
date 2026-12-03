@@ -6,6 +6,7 @@ import '../../domain/entities/player.dart';
 import '../../domain/entities/player_stats.dart';
 import '../../domain/entities/player_with_stats.dart';
 import '../theme/app_theme.dart';
+import '../theme/match_screen_colors.dart';
 import 'common_widgets.dart';
 
 export 'common_widgets.dart';
@@ -196,7 +197,7 @@ class _PlayerChipHeader extends StatelessWidget {
               style: TextStyle(
                 fontSize: 15.5,
                 height: 1.2,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 letterSpacing: 0.05,
                 color: token.nameColor,
               ),
@@ -275,7 +276,7 @@ class _PlayerChipStats extends StatelessWidget {
               '${player.gender == Gender.male ? "男" : "女"}$sameGenderCount 混$mxCount',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 color: token.statsTextColor,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ],
@@ -340,25 +341,22 @@ class _PlayerChipVisualToken {
   }) {
     return _PlayerChipVisualToken(
       opacity: isActive ? 1.0 : 0.64,
-      backgroundColor: isActive
-          ? genderColor.withValues(alpha: 0.1)
-          : genderColor.withValues(alpha: 0.02),
-      borderColor: isActive
-          ? genderColor.withValues(alpha: 0.45)
-          : genderColor.withValues(alpha: 0.2),
+      backgroundColor:
+          isActive ? MatchScreenColors.card : MatchScreenColors.background,
+      borderColor: MatchScreenColors.outline,
       borderWidth: isActive ? 1.6 : 1.1,
       selectionIcon: isActive ? Icons.check_circle : Icons.circle_outlined,
       selectionIconColor:
           isActive ? genderColor : genderColor.withValues(alpha: 0.48),
       nameColor: isActive
-          ? colorScheme.onSurface
+          ? MatchScreenColors.text
           : colorScheme.onSurfaceVariant,
       mustRestIconColor:
-          isActive ? colorScheme.tertiary : colorScheme.outline,
+          isActive ? MatchScreenColors.onRest : colorScheme.outline,
       statsPrimaryBadgeColor:
-          isActive ? const Color(0xFF0B6BDE) : colorScheme.outline,
+          isActive ? MatchScreenColors.primary : colorScheme.outline,
       statsRestBadgeColor:
-          isActive ? const Color(0xFFD9480F) : colorScheme.outline,
+          isActive ? MatchScreenColors.onRest : colorScheme.outline,
       statsTextColor:
           isActive
               ? colorScheme.onSurfaceVariant.withValues(alpha: 0.92)

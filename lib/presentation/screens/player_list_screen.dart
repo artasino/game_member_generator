@@ -7,6 +7,7 @@ import '../di/app_scope.dart';
 import '../notifiers/player_notifier.dart';
 import '../notifiers/session_notifier.dart';
 import '../theme/app_theme.dart';
+import '../theme/match_screen_colors.dart';
 import '../widgets/player_list_widgets.dart';
 
 const _kUiAnimationDuration = Duration(milliseconds: 180);
@@ -149,6 +150,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
+      backgroundColor: MatchScreenColors.background,
       appBar: AppBar(
         title: const Text('メンバー'),
         backgroundColor: theme.colorScheme.primary,
