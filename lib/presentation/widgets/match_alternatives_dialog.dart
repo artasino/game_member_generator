@@ -144,7 +144,7 @@ class _CourtPreview extends StatelessWidget {
                 ),
               const SizedBox(height: 16),
             ],
-            Text('出場・ペア回数はこの試合を含む', style: theme.textTheme.bodySmall),
+            Text('ペア回数はこの試合を含む', style: theme.textTheme.bodySmall),
             const SizedBox(height: 8),
             IgnorePointer(
               child: GamesArea(
@@ -155,7 +155,6 @@ class _CourtPreview extends StatelessWidget {
                 screenWidth: viewport.maxWidth,
                 onPlayerTap: (_) {},
                 onPlayerLongPress: (_) {},
-                showAppearanceCounts: true,
               ),
             ),
           ],

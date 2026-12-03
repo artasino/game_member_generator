@@ -65,7 +65,7 @@ void main() {
       expect(find.text('2回連続'), findsOneWidget);
       expect(find.text('XD'), findsWidgets);
       expect(find.text('別案1A'), findsOneWidget);
-      expect(find.text('出場 1回'), findsNWidgets(12));
+      expect(find.textContaining(RegExp(r'^出場 .*回$')), findsNothing);
 
       await tester.ensureVisible(find.text('別案3A'));
       await tester.pumpAndSettle();
@@ -77,7 +77,7 @@ void main() {
         expect(find.text('田中さん'), findsNothing);
         expect(find.text('通常1A'), findsOneWidget);
         expect(find.text('MD'), findsWidgets);
-        expect(find.text('出場 2回'), findsNWidgets(4));
+        expect(find.textContaining(RegExp(r'^出場 .*回$')), findsNothing);
         expect(
             tester
                 .widgetList<TeamColumn>(find.byType(TeamColumn))
