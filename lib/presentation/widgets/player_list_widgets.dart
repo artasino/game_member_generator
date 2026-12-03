@@ -58,7 +58,7 @@ class GenderLabel extends StatelessWidget {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w800,
-            color: color.withValues(alpha: 0.78),
+            color: color,
           ),
         ),
       ],
@@ -345,7 +345,7 @@ class _PlayerChipVisualToken {
         genderColor.withValues(alpha: isActive ? 0.12 : 0.04),
         AppColors.card,
       ),
-      borderColor: genderColor.withValues(alpha: isActive ? 0.45 : 0.25),
+      borderColor: genderColor.withValues(alpha: isActive ? 0.8 : 0.55),
       borderWidth: isActive ? 1.6 : 1.1,
       selectionIcon: isActive ? Icons.check_circle : Icons.circle_outlined,
       selectionIconColor:

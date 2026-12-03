@@ -43,6 +43,9 @@ class MatchAlternativesDialog extends StatelessWidget {
                 indicatorSize: TabBarIndicatorSize.tab,
                 indicator: BoxDecoration(
                   color: AppColors.selected,
+                  border: Border.fromBorderSide(
+                    BorderSide(color: AppColors.primary, width: 2),
+                  ),
                   borderRadius: BorderRadius.all(Radius.circular(12)),
                 ),
                 tabs: [
