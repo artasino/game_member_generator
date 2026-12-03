@@ -57,24 +57,10 @@
   "otherOpenScreenSemanticHint": "Tap to open the screen.",
   "otherAppInfoSectionTitle": "App info",
   "otherAppInfoSectionSubtitle": "Check version, updates, and policy details.",
-  "otherLatestUpdateInline": "Latest v{version} ({date})\\n{highlight}",
-  "@otherLatestUpdateInline": {
-    "placeholders": {
-      "version": {
-        "type": "String"
-      },
-      "date": {
-        "type": "String"
-      },
-      "highlight": {
-        "type": "String"
-      }
-    }
-  },
   "otherNoReleaseHistory": "No release history yet.",
-  "otherLatestUpdateDetails": "Latest update details",
+  "otherVersionChanges": "Changes in this version",
   "otherViewAllUpdateHistory": "View full history",
-  "otherVersionSemantic": "Version info {version} and latest updates.",
+  "otherVersionSemantic": "Version information {version} and its changes.",
   "@otherVersionSemantic": {
     "placeholders": {
       "version": {

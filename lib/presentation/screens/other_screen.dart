@@ -29,11 +29,9 @@ class _OtherScreenState extends State<OtherScreen> {
   List<ReleaseNote> _loadedReleaseNotes = [];
   bool _isInitialized = false;
 
-  ReleaseNote? get _latestReleaseNote => kIsWeb
-      ? _loadedReleaseNotes
-          .where((note) => note.version == _appVersion)
-          .firstOrNull
-      : _loadedReleaseNotes.firstOrNull;
+  ReleaseNote? get _currentReleaseNote => _loadedReleaseNotes
+      .where((note) => note.version == _appVersion)
+      .firstOrNull;
 
   @override
   void didChangeDependencies() {
@@ -89,7 +87,8 @@ class _OtherScreenState extends State<OtherScreen> {
         _appVersion = version;
         _versionText = build.isEmpty ? 'v$version' : 'v$version+$build';
       } else if (!kIsWeb && _loadedReleaseNotes.isNotEmpty) {
-        _versionText = 'v${_loadedReleaseNotes.first.version}';
+        _appVersion = _loadedReleaseNotes.first.version;
+        _versionText = 'v$_appVersion';
       }
     });
   }
@@ -140,10 +139,10 @@ class _OtherScreenState extends State<OtherScreen> {
     );
   }
 
-  Future<void> _showLatestReleaseDetails() async {
+  Future<void> _showVersionChanges() async {
     final l10n = AppLocalizations.of(context);
-    final latestNote = _latestReleaseNote;
-    if (latestNote == null) {
+    final currentNote = _currentReleaseNote;
+    if (currentNote == null) {
       if (_loadedReleaseNotes.isNotEmpty) await _showReleaseHistory();
       return;
     }
@@ -161,13 +160,13 @@ class _OtherScreenState extends State<OtherScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  l10n.otherLatestUpdateDetails,
+                  l10n.otherVersionChanges,
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 12),
                 Flexible(
                   child: SingleChildScrollView(
-                    child: _ReleaseNoteContent(note: latestNote),
+                    child: _ReleaseNoteContent(note: currentNote),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -383,23 +382,10 @@ class _OtherScreenState extends State<OtherScreen> {
     }
   }
 
-  String? _latestInlineSummary(AppLocalizations l10n) {
-    final latest = _latestReleaseNote;
-    if (latest == null) {
-      return null;
-    }
-    final firstChange = latest.changes.isEmpty ? '' : latest.changes.first;
-    return l10n.otherLatestUpdateInline(
-      latest.version,
-      latest.date,
-      firstChange,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final updateSummary = _latestInlineSummary(l10n);
+    final updateSummary = _currentReleaseNote?.changes.firstOrNull;
 
     return Scaffold(
       appBar: AppBar(
@@ -472,7 +458,7 @@ class _OtherScreenState extends State<OtherScreen> {
                 ].join('\n'),
                 semanticLabel: l10n.otherVersionSemantic(_versionText),
                 semanticHint: l10n.otherReleaseDetailsSemanticHint,
-                onTap: _showLatestReleaseDetails,
+                onTap: _showVersionChanges,
               ),
               const Divider(height: 0),
               _buildSemanticTile(
