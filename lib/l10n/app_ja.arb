@@ -132,24 +132,10 @@
   "otherOpenScreenSemanticHint": "タップして画面を開きます。",
   "otherAppInfoSectionTitle": "アプリ情報",
   "otherAppInfoSectionSubtitle": "バージョンや更新内容、ポリシーを確認できます。",
-  "otherLatestUpdateInline": "最新 v{version} ({date})\n{highlight}",
-  "@otherLatestUpdateInline": {
-    "placeholders": {
-      "version": {
-        "type": "String"
-      },
-      "date": {
-        "type": "String"
-      },
-      "highlight": {
-        "type": "String"
-      }
-    }
-  },
   "otherNoReleaseHistory": "更新履歴はまだありません。",
-  "otherLatestUpdateDetails": "最新アップデートの詳細",
+  "otherVersionChanges": "このバージョンの変更内容",
   "otherViewAllUpdateHistory": "すべての履歴を見る",
-  "otherVersionSemantic": "バージョン情報 {version} と最新更新内容を表示します。",
+  "otherVersionSemantic": "バージョン情報 {version} と変更内容を表示します。",
   "@otherVersionSemantic": {
     "placeholders": {
       "version": {

@@ -674,23 +674,17 @@ abstract class AppLocalizations {
   /// **'バージョンや更新内容、ポリシーを確認できます。'**
   String get otherAppInfoSectionSubtitle;
 
-  /// No description provided for @otherLatestUpdateInline.
-  ///
-  /// In ja, this message translates to:
-  /// **'最新 v{version} ({date})\n{highlight}'**
-  String otherLatestUpdateInline(String version, String date, String highlight);
-
   /// No description provided for @otherNoReleaseHistory.
   ///
   /// In ja, this message translates to:
   /// **'更新履歴はまだありません。'**
   String get otherNoReleaseHistory;
 
-  /// No description provided for @otherLatestUpdateDetails.
+  /// No description provided for @otherVersionChanges.
   ///
   /// In ja, this message translates to:
-  /// **'最新アップデートの詳細'**
-  String get otherLatestUpdateDetails;
+  /// **'このバージョンの変更内容'**
+  String get otherVersionChanges;
 
   /// No description provided for @otherViewAllUpdateHistory.
   ///
@@ -701,7 +695,7 @@ abstract class AppLocalizations {
   /// No description provided for @otherVersionSemantic.
   ///
   /// In ja, this message translates to:
-  /// **'バージョン情報 {version} と最新更新内容を表示します。'**
+  /// **'バージョン情報 {version} と変更内容を表示します。'**
   String otherVersionSemantic(String version);
 
   /// No description provided for @otherReleaseDetailsSemanticHint.
