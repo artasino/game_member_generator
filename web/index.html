@@ -16,6 +16,18 @@
 
   <title>Game Member Generator</title>
   <style>
+    /* Let WebKit sample a fixed top edge without painting over the toolbar. */
+    #ios-pwa-top-edge {
+      position: fixed;
+      inset: 0 0 auto;
+      height: 11px;
+      z-index: 2147483647;
+      pointer-events: none;
+      background-color: #24569a;
+      -webkit-background-clip: text;
+      background-clip: text;
+    }
+
     #sw-update-toast {
       position: fixed;
       left: 50%;
@@ -64,6 +76,15 @@
   </div>
 
   <script>
+    (() => {
+      if (navigator.standalone === true) {
+        const topEdge = document.createElement('div');
+        topEdge.id = 'ios-pwa-top-edge';
+        topEdge.setAttribute('aria-hidden', 'true');
+        document.body.prepend(topEdge);
+      }
+    })();
+
     (() => {
       if (!('serviceWorker' in navigator)) return;
 
