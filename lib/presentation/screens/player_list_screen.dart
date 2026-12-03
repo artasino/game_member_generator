@@ -7,7 +7,7 @@ import '../di/app_scope.dart';
 import '../notifiers/player_notifier.dart';
 import '../notifiers/session_notifier.dart';
 import '../theme/app_theme.dart';
-import '../theme/match_screen_colors.dart';
+import '../theme/app_colors.dart';
 import '../widgets/player_list_widgets.dart';
 
 const _kUiAnimationDuration = Duration(milliseconds: 180);
@@ -150,11 +150,8 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: MatchScreenColors.background,
       appBar: AppBar(
         title: const Text('メンバー'),
-        backgroundColor: theme.colorScheme.primary,
-        foregroundColor: theme.colorScheme.onPrimary,
         centerTitle: true,
         actions: [
           PopupMenuButton<String>(
@@ -350,7 +347,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                               if (data.activeMales.isNotEmpty) ...[
                                 GenderLabel(
                                   label: '男性 ${data.activeMales.length}名',
-                                  color: theme.colorScheme.primary,
+                                  color: AppColors.male,
                                 ),
                                 const SizedBox(height: 8),
                                 _buildWrap(data.activeMales, showStats: true),
@@ -359,7 +356,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                               if (data.activeFemales.isNotEmpty) ...[
                                 GenderLabel(
                                   label: '女性 ${data.activeFemales.length}名',
-                                  color: theme.colorScheme.secondary,
+                                  color: AppColors.female,
                                 ),
                                 const SizedBox(height: 8),
                                 _buildWrap(data.activeFemales, showStats: true),
@@ -376,7 +373,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                                     if (data.activeMales.isNotEmpty) ...[
                                       GenderLabel(
                                         label: '男性 ${data.activeMales.length}名',
-                                        color: theme.colorScheme.primary,
+                                        color: AppColors.male,
                                       ),
                                       const SizedBox(height: 8),
                                       _buildWrap(data.activeMales,
@@ -393,7 +390,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                                     if (data.activeFemales.isNotEmpty) ...[
                                       GenderLabel(
                                         label: '女性 ${data.activeFemales.length}名',
-                                        color: theme.colorScheme.secondary,
+                                        color: AppColors.female,
                                       ),
                                       const SizedBox(height: 8),
                                       _buildWrap(data.activeFemales,
@@ -1849,9 +1846,8 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                                 final p = candidates[index];
                                 final checked = selectedIds.contains(p.id);
                                 final isMale = p.gender == Gender.male;
-                                final genderColor = isMale
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Theme.of(context).colorScheme.secondary;
+                                final genderColor =
+                                    GenderTheme.getColor(p.gender);
 
                                 return CheckboxListTile(
                                   dense: true,
@@ -1999,9 +1995,8 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                                 final p = candidates[index];
                                 final checked = selectedIds.contains(p.id);
                                 final isMale = p.gender == Gender.male;
-                                final genderColor = isMale
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Theme.of(context).colorScheme.secondary;
+                                final genderColor =
+                                    GenderTheme.getColor(p.gender);
 
                                 return CheckboxListTile(
                                   dense: true,

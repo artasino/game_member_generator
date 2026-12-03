@@ -291,7 +291,6 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final activePlayers =
         _playerNotifier.players.where((p) => p.isActive).toList();
 
@@ -302,7 +301,6 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
         final totalAmount = _entries.fold(0.0, (sum, item) => sum + item.total);
 
         return Scaffold(
-          backgroundColor: theme.colorScheme.surface,
           appBar: AppBar(
             title: InkWell(
               onTap: _selectDate,
@@ -328,9 +326,6 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
               ),
             ),
             centerTitle: true,
-            backgroundColor: theme.colorScheme.primary,
-            foregroundColor: theme.colorScheme.onPrimary,
-            elevation: 0,
             actions: [
               IconButton(
                 icon: const Icon(Icons.inventory_2_outlined),

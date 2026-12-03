@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/entities/gender.dart';
 import '../theme/app_theme.dart';
+import '../theme/app_colors.dart';
 
 /// アプリ全体で統一されたセクションヘッダー
 class AppSectionHeader extends StatelessWidget {
@@ -92,10 +93,8 @@ class AppBadge extends StatelessWidget {
 
 /// 性別に応じた色やスタイルを提供するユーティリティ
 class GenderTheme {
-  static Color getColor(BuildContext context, Gender gender) {
-    final scheme = Theme.of(context).colorScheme;
-    return gender == Gender.male ? scheme.primary : scheme.secondary;
-  }
+  static Color getColor(Gender gender) =>
+      gender == Gender.male ? AppColors.male : AppColors.female;
 
   static IconData getIcon(Gender gender) =>
       gender == Gender.male ? Icons.male : Icons.female;

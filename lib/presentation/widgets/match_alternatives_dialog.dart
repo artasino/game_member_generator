@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../notifiers/session_notifier.dart';
-import '../theme/match_screen_colors.dart';
+import '../theme/app_colors.dart';
 import 'match_history_widgets.dart';
 
 class MatchAlternativesDialog extends StatelessWidget {
@@ -22,9 +22,9 @@ class MatchAlternativesDialog extends StatelessWidget {
       length: 2,
       child: AlertDialog(
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        backgroundColor: MatchScreenColors.background,
+        backgroundColor: AppColors.background,
         titleTextStyle: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              color: MatchScreenColors.text,
+              color: AppColors.text,
             ),
         title: const Text('出場案を選ぶ'),
         contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -37,12 +37,12 @@ class MatchAlternativesDialog extends StatelessWidget {
             children: [
               const TabBar(
                 labelPadding: EdgeInsets.symmetric(horizontal: 4),
-                labelColor: MatchScreenColors.primary,
-                unselectedLabelColor: MatchScreenColors.text,
-                dividerColor: MatchScreenColors.outline,
+                labelColor: AppColors.primary,
+                unselectedLabelColor: AppColors.text,
+                dividerColor: AppColors.outline,
                 indicatorSize: TabBarIndicatorSize.tab,
                 indicator: BoxDecoration(
-                  color: MatchScreenColors.selected,
+                  color: AppColors.selected,
                   borderRadius: BorderRadius.all(Radius.circular(12)),
                 ),
                 tabs: [
@@ -68,7 +68,7 @@ class MatchAlternativesDialog extends StatelessWidget {
           Builder(
             builder: (tabContext) => FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: MatchScreenColors.primary,
+                backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
               ),
               onPressed: () {
@@ -115,7 +115,7 @@ class _CourtPreview extends StatelessWidget {
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: MatchScreenColors.rest,
+                    color: AppColors.rest,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
@@ -125,7 +125,7 @@ class _CourtPreview extends StatelessWidget {
                         child: Text(
                           '${rest.name}さん',
                           style: theme.textTheme.titleMedium?.copyWith(
-                            color: MatchScreenColors.onRest,
+                            color: AppColors.onRest,
                           ),
                         ),
                       ),
@@ -135,7 +135,7 @@ class _CourtPreview extends StatelessWidget {
                           '${rest.rounds}回連続',
                           textAlign: TextAlign.end,
                           style: theme.textTheme.labelMedium?.copyWith(
-                            color: MatchScreenColors.onRest,
+                            color: AppColors.onRest,
                           ),
                         ),
                       ),

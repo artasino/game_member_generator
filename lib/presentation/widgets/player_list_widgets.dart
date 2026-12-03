@@ -6,7 +6,7 @@ import '../../domain/entities/player.dart';
 import '../../domain/entities/player_stats.dart';
 import '../../domain/entities/player_with_stats.dart';
 import '../theme/app_theme.dart';
-import '../theme/match_screen_colors.dart';
+import '../theme/app_colors.dart';
 import 'common_widgets.dart';
 
 export 'common_widgets.dart';
@@ -88,7 +88,7 @@ class PlayerChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final player = playerWithStats.player;
     final stats = playerWithStats.stats;
-    final genderColor = GenderTheme.getColor(context, player.gender);
+    final genderColor = GenderTheme.getColor(player.gender);
     final colorScheme = Theme.of(context).colorScheme;
     final token = _PlayerChipVisualToken.from(
       isActive: player.isActive,
@@ -341,22 +341,24 @@ class _PlayerChipVisualToken {
   }) {
     return _PlayerChipVisualToken(
       opacity: isActive ? 1.0 : 0.64,
-      backgroundColor:
-          isActive ? MatchScreenColors.card : MatchScreenColors.background,
-      borderColor: MatchScreenColors.outline,
+      backgroundColor: Color.alphaBlend(
+        genderColor.withValues(alpha: isActive ? 0.12 : 0.04),
+        AppColors.card,
+      ),
+      borderColor: genderColor.withValues(alpha: isActive ? 0.45 : 0.25),
       borderWidth: isActive ? 1.6 : 1.1,
       selectionIcon: isActive ? Icons.check_circle : Icons.circle_outlined,
       selectionIconColor:
           isActive ? genderColor : genderColor.withValues(alpha: 0.48),
       nameColor: isActive
-          ? MatchScreenColors.text
+          ? AppColors.text
           : colorScheme.onSurfaceVariant,
       mustRestIconColor:
-          isActive ? MatchScreenColors.onRest : colorScheme.outline,
+          isActive ? AppColors.onRest : colorScheme.outline,
       statsPrimaryBadgeColor:
-          isActive ? MatchScreenColors.primary : colorScheme.outline,
+          isActive ? AppColors.primary : colorScheme.outline,
       statsRestBadgeColor:
-          isActive ? MatchScreenColors.onRest : colorScheme.outline,
+          isActive ? AppColors.onRest : colorScheme.outline,
       statsTextColor:
           isActive
               ? colorScheme.onSurfaceVariant.withValues(alpha: 0.92)
