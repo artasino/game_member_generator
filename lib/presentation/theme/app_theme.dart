@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'app_colors.dart';
+
 class AppSpacing {
   static const double xs = 4;
   static const double sm = 8;
@@ -22,7 +24,7 @@ class AppRadius {
 class AppTheme {
   static ThemeData light(BuildContext context) {
     final colorScheme = ColorScheme.fromSeed(seedColor: Colors.blue).copyWith(
-      primary: Colors.blue.shade700,
+      primary: AppColors.primary,
       secondary: Colors.pink.shade600,
       tertiary: Colors.orange.shade700,
     );
@@ -54,14 +56,18 @@ class AppTheme {
       colorScheme: colorScheme,
       fontFamily: offlineFont ? 'OfflineNotoSansJP' : null,
       useMaterial3: true,
+      scaffoldBackgroundColor: AppColors.background,
       appBarTheme: AppBarTheme(
         centerTitle: true,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
         backgroundColor: colorScheme.primary,
         foregroundColor: colorScheme.onPrimary,
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: colorScheme.surface,
-        indicatorColor: colorScheme.secondaryContainer,
+        backgroundColor: AppColors.card,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: AppColors.selected,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final style = textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w500,
