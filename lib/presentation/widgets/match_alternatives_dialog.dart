@@ -87,43 +87,46 @@ class _CourtPreview extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (additionalRests.isNotEmpty) ...[
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: colors.tertiaryContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: DefaultTextStyle.merge(
-                  style: TextStyle(color: colors.onTertiaryContainer),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              Text(
+                'この案で連続休みが増える人',
+                style: theme.textTheme.titleSmall,
+              ),
+              for (final rest in additionalRests)
+                Container(
+                  margin: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.tertiaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
                     children: [
-                      const Text(
-                        'この案で連続休みが増える人',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      for (final rest in additionalRests)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  '${rest.name}さん',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text('${rest.rounds}回連続'),
-                            ],
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          '${rest.name}さん',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: colors.onTertiaryContainer,
                           ),
                         ),
+                      ),
+                      const SizedBox(width: 12),
+                      Flexible(
+                        child: Text(
+                          '${rest.rounds}回連続',
+                          textAlign: TextAlign.end,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: colors.onTertiaryContainer,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
             ],
             Text('出場・ペア回数はこの試合を含む', style: theme.textTheme.bodySmall),
             const SizedBox(height: 8),
