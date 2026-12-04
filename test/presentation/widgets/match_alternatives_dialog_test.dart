@@ -63,8 +63,15 @@ void main() {
       final restName = find.text('田中さん');
       expect(previewRect.contains(tester.getCenter(restName)), isTrue);
       expect(find.text('2回連続'), findsOneWidget);
+      if (size.height == 320) {
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -80));
+        await tester.pumpAndSettle();
+      }
       expect(find.text('XD'), findsWidgets);
-      expect(find.text('別案1A'), findsOneWidget);
+      final firstName = find.text('別案1A');
+      expect(firstName, findsOneWidget);
+      expect(tester.widget<Text>(firstName).style?.fontSize,
+          size.height == 1024 ? 26 : 20);
       expect(find.textContaining(RegExp(r'^出場 .*回$')), findsNothing);
 
       await tester.ensureVisible(find.text('別案3A'));
