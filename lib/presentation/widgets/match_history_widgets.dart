@@ -739,7 +739,7 @@ class RestingContainer extends StatelessWidget {
                 size: 16, color: theme.colorScheme.secondary),
             const SizedBox(width: 8),
             Text(
-              '休憩中 (${session.restingPlayers.length}名)',
+              '休憩 (${session.restingPlayers.length}名)',
               style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 13,
