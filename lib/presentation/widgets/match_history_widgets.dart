@@ -90,18 +90,34 @@ class GamesArea extends StatelessWidget {
         MediaQuery.orientationOf(context) == Orientation.portrait &&
             count <= 3;
     final spacing = MatchHistoryLayoutTokens.gameCardSpacing * scale;
-    final cross = portraitStack ? 1 : _calculateCrossAxisCount(count, spacing);
+    final textEnlarged = MediaQuery.textScalerOf(context)
+            .scale(MatchHistoryLayoutTokens.standardNameFontSize) >
+        MatchHistoryLayoutTokens.standardNameFontSize;
+    final fourCourtsFitAcross = count == 4 &&
+        !textEnlarged &&
+        _calculateCardWidth(2, spacing) >= _minCardWidth;
+    final cross = portraitStack
+        ? 1
+        : fourCourtsFitAcross
+            ? 2
+            : _calculateCrossAxisCount(count, spacing);
     final singleColumn = cross == 1;
+    final rows = (count / cross).ceil();
     final baseCardsHeight =
-        count * MatchHistoryLayoutTokens.singleColumnCardHeightBudget * scale;
-    final runSpacing = singleColumn &&
-            count > 1 &&
+        rows * MatchHistoryLayoutTokens.singleColumnCardHeightBudget * scale;
+    final runSpacing = (singleColumn || count == 4) &&
+            rows > 1 &&
             availableHeight > 0 &&
-            availableHeight < baseCardsHeight + (count - 1) * spacing
+            availableHeight < baseCardsHeight + (rows - 1) * spacing
         ? MatchHistoryLayoutTokens.compactGameCardSpacing * scale
         : spacing;
+    final cardScale = count == 4 && !textEnlarged && availableHeight > 0
+        ? scale *
+            ((availableHeight - (rows - 1) * runSpacing) / baseCardsHeight)
+                .clamp(0.85, 1.0)
+        : scale;
     final nameFontSize = singleColumn && count > 0
-        ? _singleColumnNameFontSize(context, count, runSpacing)
+        ? _singleColumnNameFontSize(rows, runSpacing, cardScale, textEnlarged)
         : null;
     final maxCardWidth = portraitStack
         ? MatchHistoryLayoutTokens.maxPortraitCardWidth
@@ -128,7 +144,7 @@ class GamesArea extends StatelessWidget {
             game: game,
             fourPlayerCount: fourPlayerCount,
             pool: pool,
-            scale: scale,
+            scale: cardScale,
             session: session,
             selectedPlayer: selectedPlayer,
             onPlayerTap: onPlayerTap,
@@ -143,23 +159,24 @@ class GamesArea extends StatelessWidget {
   }
 
   double _singleColumnNameFontSize(
-    BuildContext context,
     int count,
     double spacing,
+    double cardScale,
+    bool textEnlarged,
   ) {
     final base = MatchHistoryLayoutTokens.standardNameFontSize;
     // Users who enlarge system text already control the size.
-    if (MediaQuery.textScalerOf(context).scale(base) > base) return base * scale;
+    if (textEnlarged) return base * cardScale;
 
     final heightPerCard = (availableHeight - (count - 1) * spacing) / count;
     final extraHeight = heightPerCard -
-        MatchHistoryLayoutTokens.singleColumnCardHeightBudget * scale;
+        MatchHistoryLayoutTokens.singleColumnCardHeightBudget * cardScale;
     // Reserve three pixels of height per added font pixel for two name rows.
     final increase = (extraHeight / 3).clamp(
       0.0,
-      (MatchHistoryLayoutTokens.maxSingleColumnNameFontSize - base) * scale,
+      (MatchHistoryLayoutTokens.maxSingleColumnNameFontSize - base) * cardScale,
     );
-    return base * scale + increase;
+    return base * cardScale + increase;
   }
 
   int _calculateFourPlayerMatchCount(Game game) {
