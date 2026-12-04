@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../domain/entities/game.dart';
+import '../../domain/entities/match_type.dart';
 import '../../domain/entities/player.dart';
 import '../../domain/entities/session.dart';
 import '../../domain/services/match_alternative.dart';
@@ -265,6 +266,8 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
         onSelected: (value) async {
           if (value == 'swap_players' && session != null) {
             await _showSwapSourceSelector(session);
+          } else if (value == 'copy_session' && session != null) {
+            await _copySession(session);
           } else if (value == 'clear_history') {
             await _showClearConfirm(context);
           } else if (value == 'delete_session') {
@@ -283,6 +286,14 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                     title: Text('選手を入れ替える'),
                   ),
                 ),
+              if (session != null)
+                const PopupMenuItem(
+                  value: 'copy_session',
+                  child: ListTile(
+                    leading: Icon(Icons.copy),
+                    title: Text('組み合わせをコピー'),
+                  ),
+                ),
               const PopupMenuItem(
                 value: 'delete_session',
                 child: ListTile(
@@ -298,6 +309,32 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                 ),
               ),
             ]);
+  }
+
+  Future<void> _copySession(Session session) async {
+    final text = StringBuffer('第${session.index}試合');
+    for (final (index, game) in session.games.indexed) {
+      text.writeln();
+      text.write(
+        '${index + 1}番コート（${game.type.displayName}） '
+        '${game.teamA.player1.name}・${game.teamA.player2.name} vs '
+        '${game.teamB.player1.name}・${game.teamB.player2.name}',
+      );
+    }
+    final resting = session.restingPlayers.map((player) => player.name).join('、');
+    text.write('\n休憩 ${resting.isEmpty ? 'なし' : resting}');
+
+    String feedback;
+    try {
+      await Clipboard.setData(ClipboardData(text: text.toString()));
+      feedback = '組み合わせをコピーしました';
+    } on PlatformException {
+      feedback = '組み合わせをコピーできませんでした';
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(feedback)),
+    );
   }
 
   Widget _buildEmpty(ColorScheme colorScheme) => Center(
