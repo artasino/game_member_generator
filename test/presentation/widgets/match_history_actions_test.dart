@@ -53,6 +53,23 @@ void main() {
         tester.getTopLeft(next).dy,
         greaterThanOrEqualTo(
             tester.getBottomLeft(find.byType(RestingContainer)).dy));
+    final card = find.byType(GameCard).first;
+    final initialTop = tester.getTopLeft(card).dy;
+    expect(find.text('選手を入れ替える'), findsNothing);
+    await tester.tap(find.byTooltip('試合履歴メニュー'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('選手を入れ替える'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, '選手0'));
+    await tester.pumpAndSettle();
+    expect(find.text('選手0さんの交代相手をタップ'), findsOneWidget);
+    expect(tester.getTopLeft(card).dy, initialTop);
+    await tester.tap(find.text('キャンセル'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('選手0'));
+    await tester.pumpAndSettle();
+    expect(find.text('選手0さんの交代相手をタップ'), findsOneWidget);
+    expect(tester.getTopLeft(card).dy, initialTop);
     expect(tester.takeException(), isNull);
   });
 }
