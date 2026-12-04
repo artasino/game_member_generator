@@ -11,6 +11,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../config/app_config.dart';
 import '../../domain/entities/release_note.dart';
 import '../../l10n/app_localizations.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import 'manual_screen.dart';
 import 'shuttle_temperature_screen.dart';
 
@@ -392,7 +394,7 @@ class _OtherScreenState extends State<OtherScreen> {
         centerTitle: true,
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
+        padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 12, AppSpacing.lg, 20),
         children: [
           _SectionCard(
             title: l10n.otherSupportSectionTitle,
@@ -511,6 +513,13 @@ class _SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     return Card(
+      margin: EdgeInsets.zero,
+      color: AppColors.card,
+      elevation: 0,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
+        side: BorderSide(color: AppColors.outline),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -203,7 +203,8 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
               ),
             ],
           ),
-          floatingActionButton: _buildFABs(session, colorScheme),
+          bottomNavigationBar:
+              session == null ? null : _buildRoundActions(colorScheme),
         );
       },
     );
@@ -455,43 +456,45 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
     setState(() => _selectedPlayer = selected);
   }
 
-  Widget _buildFABs(Session? session, ColorScheme colorScheme) {
+  Widget _buildRoundActions(ColorScheme colorScheme) {
     final isActionBlocked =
         _sessionNotifier.isGenerating || _isActionCoolingDown;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.fabBottomOffset),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          if (session != null) ...[
-            FloatingActionButton.small(
-              heroTag: 'recalc',
-              tooltip: _resolveFabTooltip(isRecalc: true),
-              elevation: 2,
-              backgroundColor: colorScheme.secondaryContainer,
-              foregroundColor: colorScheme.onSecondaryContainer,
-              onPressed: isActionBlocked ? null : () => _showSettings(true),
-              child: const Icon(Icons.refresh_rounded),
-            ),
-            const SizedBox(height: 12),
-          ],
-          FloatingActionButton(
-            heroTag: 'add_match',
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
-            elevation: 4,
-            tooltip: _resolveFabTooltip(isRecalc: false),
-            onPressed: isActionBlocked ? null : () => _showSettings(false),
-            child: Icon(
-                session == null ? Icons.play_arrow_rounded : Icons.add_rounded),
+    return Material(
+      color: colorScheme.surface,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.xs,
           ),
-        ],
+          child: Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.refresh_rounded),
+                tooltip: _resolveRoundActionTooltip(isRecalc: true),
+                onPressed: isActionBlocked ? null : () => _showSettings(true),
+              ),
+              Tooltip(
+                message: _resolveRoundActionTooltip(isRecalc: false),
+                child: FilledButton.icon(
+                  onPressed: isActionBlocked ? null : () => _showSettings(false),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('次の試合'),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  String _resolveFabTooltip({required bool isRecalc}) {
+  String _resolveRoundActionTooltip({required bool isRecalc}) {
     if (_sessionNotifier.isGenerating) {
       return '組み合わせを計算中です。完了までお待ちください';
     }
