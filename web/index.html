@@ -82,6 +82,17 @@
         topEdge.id = 'ios-pwa-top-edge';
         topEdge.setAttribute('aria-hidden', 'true');
         document.body.prepend(topEdge);
+
+        // Match Flutter's Cupertino back gesture zone. Cancel WebKit's
+        // competing history swipe while Flutter handles the pointer events.
+        // https://github.com/flutter/flutter/issues/114324
+        const backGestureEdgeWidth = 20;
+        document.addEventListener('touchstart', (event) => {
+          if (!event.cancelable || event.touches.length !== 1) return;
+          if (event.touches[0].clientX >= backGestureEdgeWidth) return;
+          if (event.target.closest?.('input, textarea, select, [contenteditable]')) return;
+          event.preventDefault();
+        }, { passive: false });
       }
     })();
 
