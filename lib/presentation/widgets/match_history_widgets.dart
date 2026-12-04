@@ -927,40 +927,62 @@ class MatchHistoryHeader extends StatelessWidget {
           style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2));
     }
 
+    final index = currentIndex!;
+    final isPastRound = index < total - 1;
+    const latestLabel = '最新の試合へ';
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         IconButton(
           icon: const Icon(Icons.chevron_left, color: Colors.white),
-          onPressed:
-              currentIndex! > 0 ? () => onIndexChange(currentIndex! - 1) : null,
+          tooltip: '前の試合',
+          onPressed: index > 0 ? () => onIndexChange(index - 1) : null,
         ),
         Flexible(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(
-              'MATCH ${session!.index}',
-              textScaler: textScaler,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18),
-            ),
-            Text(
-              '$total 試合中 ${currentIndex! + 1} 試合目',
-              textScaler: textScaler,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Colors.white70,
+          child: InkWell(
+            onTap: isPastRound ? () => onIndexChange(total - 1) : null,
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              height: 48,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      'MATCH ${session!.index}',
+                      textScaler: textScaler,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                      ),
+                    ),
                   ),
+                  Flexible(
+                    child: Text(
+                      isPastRound ? latestLabel : '$total 試合中 ${index + 1} 試合目',
+                      textScaler: textScaler,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: isPastRound ? Colors.white : Colors.white70,
+                            decoration: isPastRound ? TextDecoration.underline : null,
+                            decorationColor: Colors.white,
+                          ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ]),
+          ),
         ),
         IconButton(
           icon: const Icon(Icons.chevron_right, color: Colors.white),
-          onPressed: currentIndex! < total - 1
-              ? () => onIndexChange(currentIndex! + 1)
-              : null,
+          tooltip: '次の履歴',
+          onPressed: isPastRound ? () => onIndexChange(index + 1) : null,
         ),
       ],
     );
