@@ -48,6 +48,7 @@ void main() {
 
     final next = find.widgetWithText(FilledButton, '次の試合');
     expect(next.hitTestable(), findsOneWidget);
+    expect(find.text('この試合を作り直す'), findsNothing);
     expect(find.byTooltip('このセッションを再作成').hitTestable(), findsOneWidget);
     expect(
         tester.getTopLeft(next).dy,
@@ -70,6 +71,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('選手0さんの交代相手をタップ'), findsOneWidget);
     expect(tester.getTopLeft(card).dy, initialTop);
+    await tester.tap(find.text('キャンセル'));
+    tester.view.physicalSize = const Size(600, 568);
+    await tester.pumpAndSettle();
+    final recreate = find.text('この試合を作り直す');
+    expect(recreate.hitTestable(), findsOneWidget);
+    expect(tester.getCenter(recreate).dy, tester.getCenter(next).dy);
     expect(tester.takeException(), isNull);
   });
 }
