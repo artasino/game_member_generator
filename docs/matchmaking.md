@@ -93,6 +93,19 @@ flowchart TD
 - 直近と同じ8人が出る案と、1人が2連続で休む代わりに出場者を入れ替えられる案がある場合は、運営者が選べるようにする。
 - 出場回数が少ない選手が一時休みの場合、その人は次の1試合に出場しないが、試合形式を決める平均出場回数には含める。同じ選手が早退した場合は、以降の試合では平均にも含めない。
 
+## 要件を確認するテスト
+
+以下のケースは [種目自動設定のテスト](../test/domain/services/auto_match_type_service_test.dart) にあります。
+
+| 確認する要件 | テスト名 |
+| --- | --- |
+| 男女の平均差が広がっても、長い連続休みを避ける | `avoids a longer rest even when the average gap would increase` |
+| 最長の連続休みが同じ場合は、連続休みになる人数を減らす | `minimizes the number of rests when the longest streak is equal` |
+| 連続休みの条件が同じ場合は、試合後の男女平均を比較する | `uses projected averages when the rest profiles are equal` |
+| 一時休みは男女平均に含め、早退は除く | `one-round rest counts in the average while departure does not` |
+| 同時出場制限は別コートに割り当てる場合も守る | `respects a one-way exclusion across courts and fills feasible courts` |
+| 育児担当を男女平均から除き、連続休みには含める | `childcare duty affects rest streaks but not projected averages` |
+
 ## 今後決めたいこと
 
 - 同じペア、同じ対戦相手、同じ4人の繰り返しのうち、どれを優先して避けるか。
