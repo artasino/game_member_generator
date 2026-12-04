@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../domain/entities/game.dart';
 import '../../domain/entities/player.dart';
 import '../../domain/entities/session.dart';
+import '../../domain/services/match_alternative.dart';
 import '../di/app_scope.dart';
 import '../notifiers/session_notifier.dart';
 import '../theme/app_theme.dart';
@@ -548,7 +549,7 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
   Future<bool?> _confirmMatchAlternatives(
     List<Game> normal,
     List<Game> alternative,
-    List<({String name, int rounds})> additionalRests,
+    List<AdditionalRest> additionalRests,
   ) {
     if (!mounted) return Future.value(null);
     final normalPreview = _sessionNotifier.previewMatchHistory(normal);

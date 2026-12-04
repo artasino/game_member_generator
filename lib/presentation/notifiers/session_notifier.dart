@@ -10,6 +10,7 @@ import '../../domain/repository/court_settings_repository.dart';
 import '../../domain/repository/player_repository/player_repository.dart';
 import '../../domain/repository/session_repository/session_history_repository.dart';
 import '../../domain/services/auto_match_type_service.dart';
+import '../../domain/services/match_alternative.dart';
 import '../../domain/services/match_generation_planner.dart';
 import '../../domain/services/match_making_service.dart';
 import '../../domain/services/match_requirement_service.dart';
@@ -26,7 +27,7 @@ typedef MatchPreview = ({
 typedef ConfirmMatchAlternatives = Future<bool?> Function(
   List<Game> normal,
   List<Game> alternative,
-  List<({String name, int rounds})> additionalRests,
+  List<AdditionalRest> additionalRests,
 );
 
 /// 試合履歴（セッション）の状態管理と統計計算を行うNotifier
