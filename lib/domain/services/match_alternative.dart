@@ -12,12 +12,14 @@ typedef MatchGenerationOption = ({
   Set<String> childcareIds,
 });
 
+typedef AdditionalRest = ({String playerId, String name, int rounds});
+
 enum MatchAlternativeKind { childcare, rotation }
 
 typedef MatchAlternative = ({
   MatchGenerationOption option,
   MatchAlternativeKind kind,
-  List<({String name, int rounds})> additionalRests,
+  List<AdditionalRest> additionalRests,
 });
 
 /// Builds the proposal only if changing childcare adds one consecutive rest.
@@ -51,7 +53,9 @@ Future<MatchAlternative?> buildChildcareAlternative({
       childcareIds: candidate.childcareIds
     ),
     kind: MatchAlternativeKind.childcare,
-    additionalRests: [(name: extraRests.single.name, rounds: 2)],
+    additionalRests: [
+      (playerId: restingId, name: extraRests.single.name, rounds: 2)
+    ],
   );
 }
 
@@ -74,7 +78,11 @@ MatchAlternative? buildRotationAlternative({
     additionalRests: [
       for (final player in playersWithRestStreak)
         if (!selection.playerIds.contains(player.id))
-          (name: player.name, rounds: player.stats.consecutiveRests + 1),
+          (
+            playerId: player.id,
+            name: player.name,
+            rounds: player.stats.consecutiveRests + 1,
+          ),
     ],
   );
 }

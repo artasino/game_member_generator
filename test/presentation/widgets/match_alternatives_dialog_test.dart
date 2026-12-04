@@ -22,6 +22,22 @@ void main() {
         (tester) async {
       await tester.binding.setSurfaceSize(size);
       addTearDown(() => tester.binding.setSurfaceSize(null));
+      final normalGames = List.generate(
+        3,
+        (i) => _game('通常${i + 1}', MatchType.maleDoubles),
+      );
+      final previousGame = normalGames.first;
+      final alternativeGames = [
+        Game(
+          MatchType.fixedDoubles,
+          Team(
+              const Player(
+                  id: 'new', name: '別案1B', yomigana: '', gender: Gender.female),
+              previousGame.teamA.player2),
+          previousGame.teamB,
+        ),
+        ...normalGames.skip(1),
+      ];
       bool? result;
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
@@ -31,17 +47,15 @@ void main() {
                 result = await showDialog<bool>(
                   context: context,
                   builder: (context) => MatchAlternativesDialog(
-                    normal: _preview(
-                        List.generate(
-                          3,
-                          (i) => _game('通常${i + 1}', MatchType.maleDoubles),
-                        ),
-                        withPriorMatch: true),
-                    alternative: _preview(List.generate(
-                      3,
-                      (i) => _game('別案${i + 1}', MatchType.mixedDoubles),
-                    )),
-                    additionalRests: const [(name: '田中', rounds: 2)],
+                    normal: _preview(normalGames, withPriorMatch: true),
+                    alternative: _preview(alternativeGames),
+                    additionalRests: [
+                      (
+                        playerId: previousGame.teamA.player1.id,
+                        name: '通常1A',
+                        rounds: 2
+                      ),
+                    ],
                   ),
                 );
               },
@@ -59,29 +73,32 @@ void main() {
         expect(previewRect.height, greaterThan(size.height / 2));
       }
       expect(previewRect.height, greaterThan(0));
-      expect(find.text('この案で連続休みが増える人'), findsOneWidget);
-      final restName = find.text('田中さん');
+      expect(find.text('出場に変わる'), findsOneWidget);
+      expect(find.text('別案1Bさん'), findsOneWidget);
+      expect(find.text('休憩に変わる'), findsOneWidget);
+      final restName = find.text('通常1Aさん');
+      expect(restName, findsOneWidget);
       expect(previewRect.contains(tester.getCenter(restName)), isTrue);
       expect(find.text('2回連続'), findsOneWidget);
       if (size.height == 320) {
-        await tester.drag(find.byType(CustomScrollView), const Offset(0, -80));
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -160));
         await tester.pumpAndSettle();
       }
-      expect(find.text('XD'), findsWidgets);
-      final firstName = find.text('別案1A');
+      expect(find.text('FD'), findsWidgets);
+      final firstName = find.text('別案1B');
       expect(firstName, findsOneWidget);
       expect(tester.widget<Text>(firstName).style?.fontSize,
           size.height == 1024 ? 26 : 20);
       expect(find.textContaining(RegExp(r'^出場 .*回$')), findsNothing);
 
-      await tester.ensureVisible(find.text('別案3A'));
+      await tester.ensureVisible(find.text('通常3A'));
       await tester.pumpAndSettle();
-      expect(previewRect.contains(tester.getCenter(find.text('別案3A'))), isTrue);
+      expect(previewRect.contains(tester.getCenter(find.text('通常3A'))), isTrue);
 
       if (!acceptAlternative) {
         await tester.tap(find.text('連続休みを抑える案'));
         await tester.pumpAndSettle();
-        expect(find.text('田中さん'), findsNothing);
+        expect(find.text('通常1Aさん'), findsNothing);
         expect(find.text('通常1A'), findsOneWidget);
         expect(find.text('MD'), findsWidgets);
         expect(find.textContaining(RegExp(r'^出場 .*回$')), findsNothing);
@@ -107,6 +124,27 @@ void main() {
       expect(result, acceptAlternative);
     });
   }
+
+  testWidgets('reports a changed pair even when the roster is the same',
+      (tester) async {
+    final normal = _game('通常', MatchType.maleDoubles);
+    final rearranged =
+        normal.swapPlayers(normal.teamA.player2, normal.teamB.player1);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: MatchAlternativesDialog(
+          normal: _preview([normal]),
+          alternative: _preview([rearranged]),
+          additionalRests: const [],
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('出場メンバーは同じで、ペアが変わります'), findsOneWidget);
+    expect(find.text('出場に変わる'), findsNothing);
+    expect(find.text('休憩に変わる'), findsNothing);
+  });
 }
 
 Game _game(String prefix, MatchType type) {
