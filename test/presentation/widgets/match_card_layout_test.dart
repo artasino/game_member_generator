@@ -129,7 +129,9 @@ void main() {
       sessions: [session],
     );
 
-    Future<void> showCards(double height) => tester.pumpWidget(
+    Future<void> showCards(double height,
+            {double cardAreaWidth = width - 32}) =>
+        tester.pumpWidget(
           MaterialApp(
             home: Scaffold(
               body: SizedBox(
@@ -141,7 +143,7 @@ void main() {
                     allSessions: [session],
                     pool: pool,
                     scale: 1,
-                    screenWidth: width - 32,
+                    screenWidth: cardAreaWidth,
                     availableHeight: height,
                     onPlayerTap: (_) {},
                     onPlayerLongPress: (_) {},
@@ -164,10 +166,14 @@ void main() {
         .first);
     expect(courtWrap().runSpacing, 8);
 
+    await showCards(600, cardAreaWidth: 390);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(shortName).style?.fontSize, 26);
+
     await showCards(600);
     await tester.pumpAndSettle();
     final style = tester.widget<Text>(shortName).style!;
-    expect(style.fontSize, 26);
+    expect(style.fontSize, 34);
     expect(courtWrap().runSpacing, 12);
     expect(style.fontWeight, FontWeight.w600);
     expect(tester.getRect(shortName).height, greaterThan(originalNameHeight));

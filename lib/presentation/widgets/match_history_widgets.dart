@@ -28,6 +28,9 @@ class MatchHistoryLayoutTokens {
   static const double maxPortraitCardWidth = 840;
   static const double standardNameFontSize = 20;
   static const double maxSingleColumnNameFontSize = 26;
+  static const double maxWideSingleColumnNameFontSize = 34;
+  static const double nameGrowthStartWidth = 480;
+  static const double nameGrowthEndWidth = 700;
   // Includes the header, two name rows, card padding and vertical margins.
   static const double singleColumnCardHeightBudget = 144;
   static const double twoColumnBreakpoint = 760;
@@ -171,10 +174,19 @@ class GamesArea extends StatelessWidget {
     final heightPerCard = (availableHeight - (count - 1) * spacing) / count;
     final extraHeight = heightPerCard -
         MatchHistoryLayoutTokens.singleColumnCardHeightBudget * cardScale;
+    const startWidth = MatchHistoryLayoutTokens.nameGrowthStartWidth;
+    const endWidth = MatchHistoryLayoutTokens.nameGrowthEndWidth;
+    final widthProgress =
+        ((screenWidth - startWidth) / (endWidth - startWidth)).clamp(0.0, 1.0);
+    final maxFontSize = lerpDouble(
+      MatchHistoryLayoutTokens.maxSingleColumnNameFontSize,
+      MatchHistoryLayoutTokens.maxWideSingleColumnNameFontSize,
+      widthProgress,
+    )!;
     // Reserve three pixels of height per added font pixel for two name rows.
     final increase = (extraHeight / 3).clamp(
       0.0,
-      (MatchHistoryLayoutTokens.maxSingleColumnNameFontSize - base) * cardScale,
+      (maxFontSize - base) * cardScale,
     );
     return base * cardScale + increase;
   }
