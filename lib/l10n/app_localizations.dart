@@ -614,18 +614,6 @@ abstract class AppLocalizations {
   /// **'サポート'**
   String get otherSupportSectionTitle;
 
-  /// No description provided for @otherSupportSectionSubtitle.
-  ///
-  /// In ja, this message translates to:
-  /// **'お問い合わせや使い方ガイドにすぐアクセスできます。'**
-  String get otherSupportSectionSubtitle;
-
-  /// No description provided for @otherInquiryCta.
-  ///
-  /// In ja, this message translates to:
-  /// **'カテゴリを選択'**
-  String get otherInquiryCta;
-
   /// No description provided for @otherInquirySemantic.
   ///
   /// In ja, this message translates to:
@@ -667,12 +655,6 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'アプリ情報'**
   String get otherAppInfoSectionTitle;
-
-  /// No description provided for @otherAppInfoSectionSubtitle.
-  ///
-  /// In ja, this message translates to:
-  /// **'バージョンや更新内容、ポリシーを確認できます。'**
-  String get otherAppInfoSectionSubtitle;
 
   /// No description provided for @otherNoReleaseHistory.
   ///
@@ -737,14 +719,8 @@ abstract class AppLocalizations {
   /// No description provided for @otherCommunitySectionTitle.
   ///
   /// In ja, this message translates to:
-  /// **'コミュニティ / 応援'**
+  /// **'応援'**
   String get otherCommunitySectionTitle;
-
-  /// No description provided for @otherCommunitySectionSubtitle.
-  ///
-  /// In ja, this message translates to:
-  /// **'アプリの継続開発を応援できます。'**
-  String get otherCommunitySectionSubtitle;
 
   /// No description provided for @otherCommunitySupportSemantic.
   ///

@@ -47,8 +47,6 @@
   "@@locale": "en",
   "appTitle": "Game Member Generator",
   "otherSupportSectionTitle": "Support",
-  "otherSupportSectionSubtitle": "Quick access to inquiries and the user guide.",
-  "otherInquiryCta": "Choose category",
   "otherInquirySemantic": "Inquiry and feedback. Opens category selection in one tap.",
   "otherInquirySemanticHint": "Tap to choose an inquiry category.",
   "otherInquiryBottomSheetHint": "Tap to open the external form.",
@@ -56,7 +54,6 @@
   "otherManualSemantic": "Manual. Opens the app usage guide.",
   "otherOpenScreenSemanticHint": "Tap to open the screen.",
   "otherAppInfoSectionTitle": "App info",
-  "otherAppInfoSectionSubtitle": "Check version, updates, and policy details.",
   "otherNoReleaseHistory": "No release history yet.",
   "otherVersionChanges": "Changes in this version",
   "otherViewAllUpdateHistory": "View full history",
@@ -74,8 +71,7 @@
   "otherOpenSheetSemanticHint": "Tap to open a modal sheet.",
   "otherLicenseSubtitle": "View licenses for third-party libraries.",
   "otherLicenseSemantic": "License information. Opens OSS license list.",
-  "otherCommunitySectionTitle": "Community / Support",
-  "otherCommunitySectionSubtitle": "Support the app’s ongoing development.",
+  "otherCommunitySectionTitle": "Support development",
   "otherCommunitySupportSemantic": "Support page. Helps the developer on an external site.",
   "otherExternalLinkSemanticHint": "Tap to show a confirmation dialog before opening an external site."
 }
