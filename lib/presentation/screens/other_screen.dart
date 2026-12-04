@@ -338,7 +338,6 @@ class _OtherScreenState extends State<OtherScreen> {
     required String semanticLabel,
     required String semanticHint,
     VoidCallback? onTap,
-    Widget? trailing,
   }) {
     return Semantics(
       button: onTap != null,
@@ -348,7 +347,7 @@ class _OtherScreenState extends State<OtherScreen> {
         leading: leading,
         title: Text(title),
         subtitle: subtitle == null ? null : Text(subtitle),
-        trailing: trailing ?? const Icon(Icons.chevron_right),
+        trailing: const Icon(Icons.chevron_right),
         onTap: onTap,
       ),
     );
@@ -397,7 +396,6 @@ class _OtherScreenState extends State<OtherScreen> {
         children: [
           _SectionCard(
             title: l10n.otherSupportSectionTitle,
-            subtitle: l10n.otherSupportSectionSubtitle,
             children: [
               _buildSemanticTile(
                 leading: const Icon(Icons.feedback_outlined),
@@ -405,11 +403,6 @@ class _OtherScreenState extends State<OtherScreen> {
                 subtitle: l10n.otherInquirySubtitle,
                 semanticLabel: l10n.otherInquirySemantic,
                 semanticHint: l10n.otherInquirySemanticHint,
-                trailing: FilledButton.tonalIcon(
-                  onPressed: _showInquiryOptions,
-                  icon: const Icon(Icons.arrow_forward),
-                  label: Text(l10n.otherInquiryCta),
-                ),
                 onTap: _showInquiryOptions,
               ),
               const Divider(height: 0),
@@ -446,8 +439,21 @@ class _OtherScreenState extends State<OtherScreen> {
           ),
           const SizedBox(height: 12),
           _SectionCard(
+            title: l10n.otherCommunitySectionTitle,
+            children: [
+              _buildSemanticTile(
+                leading: const Icon(Icons.volunteer_activism_outlined),
+                title: l10n.otherSupportTitle,
+                subtitle: l10n.otherSupportSubtitle,
+                semanticLabel: l10n.otherCommunitySupportSemantic,
+                semanticHint: l10n.otherExternalLinkSemanticHint,
+                onTap: _openSupportPage,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _SectionCard(
             title: l10n.otherAppInfoSectionTitle,
-            subtitle: l10n.otherAppInfoSectionSubtitle,
             children: [
               _buildSemanticTile(
                 leading: const Icon(Icons.tag_outlined),
@@ -486,21 +492,6 @@ class _OtherScreenState extends State<OtherScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          _SectionCard(
-            title: l10n.otherCommunitySectionTitle,
-            subtitle: l10n.otherCommunitySectionSubtitle,
-            children: [
-              _buildSemanticTile(
-                leading: const Icon(Icons.volunteer_activism_outlined),
-                title: l10n.otherSupportTitle,
-                subtitle: l10n.otherSupportSubtitle,
-                semanticLabel: l10n.otherCommunitySupportSemantic,
-                semanticHint: l10n.otherExternalLinkSemanticHint,
-                onTap: _openSupportPage,
-              ),
-            ],
-          ),
         ],
       ),
     );
@@ -510,12 +501,10 @@ class _OtherScreenState extends State<OtherScreen> {
 class _SectionCard extends StatelessWidget {
   const _SectionCard({
     required this.title,
-    required this.subtitle,
     required this.children,
   });
 
   final String title;
-  final String subtitle;
   final List<Widget> children;
 
   @override
@@ -526,18 +515,14 @@ class _SectionCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 4),
-                Text(subtitle, style: textTheme.bodySmall),
-              ],
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
             ),
           ),
           ...children,

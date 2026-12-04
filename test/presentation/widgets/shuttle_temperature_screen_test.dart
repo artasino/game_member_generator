@@ -27,6 +27,12 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
+    final support = tester.getTopLeft(find.text('サポート')).dy;
+    final encouragement = tester.getTopLeft(find.text('応援')).dy;
+    final appInfo = tester.getTopLeft(find.text('アプリ情報')).dy;
+    expect(support, lessThan(encouragement));
+    expect(encouragement, lessThan(appInfo));
+
     final entry = find.text('温度とシャトル早見表');
     expect(tester.getTopLeft(entry).dy,
         greaterThan(tester.getTopLeft(find.text('マニュアル')).dy));
