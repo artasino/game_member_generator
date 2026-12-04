@@ -11,7 +11,9 @@ import 'package:game_member_generator/domain/entities/player_with_stats.dart';
 class StochasticCourtAssignmentAlgorithm implements CourtAssignmentAlgorithm {
   final GameEvaluator gameEvaluator;
 
-  StochasticCourtAssignmentAlgorithm({required this.gameEvaluator});
+  final int? seed;
+
+  StochasticCourtAssignmentAlgorithm({required this.gameEvaluator, this.seed});
 
   @override
   SessionScore searchBestAssignment({
@@ -37,6 +39,7 @@ class StochasticCourtAssignmentAlgorithm implements CourtAssignmentAlgorithm {
     );
 
     var state = AlgorithmsState.initial(
+      random: Random(seed),
       mustMales: mustMales,
       candidateMales: candidateMales,
       requiredMale: requiredMale,
@@ -84,6 +87,7 @@ class StochasticCourtAssignmentAlgorithm implements CourtAssignmentAlgorithm {
 }
 
 class AlgorithmsState {
+  final Random _random;
   final List<PlayerWithStats> selectedMales;
   final List<PlayerWithStats> benchMales;
   final List<PlayerWithStats> candidateMales;
@@ -92,15 +96,17 @@ class AlgorithmsState {
   final List<PlayerWithStats> candidateFemales;
 
   AlgorithmsState({
+    required Random random,
     required this.selectedMales,
     required this.benchMales,
     required this.candidateMales,
     required this.selectedFemales,
     required this.benchFemales,
     required this.candidateFemales,
-  });
+  }) : _random = random;
 
   factory AlgorithmsState.initial({
+    required Random random,
     required List<PlayerWithStats> mustMales,
     required List<PlayerWithStats> candidateMales,
     required int requiredMale,
@@ -108,11 +114,12 @@ class AlgorithmsState {
     required List<PlayerWithStats> candidateFemales,
     required int requiredFemale,
   }) {
-    final sMales = _pickCourtMembers(mustMales, candidateMales, requiredMale);
+    final sMales = _pickCourtMembers(mustMales, candidateMales, requiredMale, random);
     final sFemales =
-        _pickCourtMembers(mustFemales, candidateFemales, requiredFemale);
+        _pickCourtMembers(mustFemales, candidateFemales, requiredFemale, random);
 
     return AlgorithmsState(
+      random: random,
       selectedMales: sMales,
       benchMales: candidateMales.where((p) => !sMales.contains(p)).toList(),
       candidateMales: candidateMales,
@@ -127,8 +134,8 @@ class AlgorithmsState {
     List<PlayerWithStats> must,
     List<PlayerWithStats> candidates,
     int requiredCount,
+    Random random,
   ) {
-    final random = Random();
     final picked = List<PlayerWithStats>.from(must);
     final needed = requiredCount - picked.length;
     if (needed <= 0) return picked;
@@ -145,11 +152,10 @@ class AlgorithmsState {
   }
 
   AlgorithmsState copyWithSwap() {
-    final random = Random();
-    final isMale = random.nextBool();
+    final isMale = _random.nextBool();
     final benchSwapProb = 0.2;
 
-    if (random.nextDouble() < benchSwapProb) {
+    if (_random.nextDouble() < benchSwapProb) {
       return _swapWithBench(isMale);
     } else {
       return _swapPositions(isMale);
@@ -174,7 +180,6 @@ class AlgorithmsState {
       List<PlayerWithStats> candidates) {
     if (bench.isEmpty) return (selected, bench);
 
-    final random = Random();
     final candidateSet = candidates.toSet();
     final indices = [
       for (int i = 0; i < selected.length; i++)
@@ -185,8 +190,8 @@ class AlgorithmsState {
     final resSelected = List<PlayerWithStats>.from(selected);
     final resBench = List<PlayerWithStats>.from(bench);
 
-    final sIdx = indices[random.nextInt(indices.length)];
-    final bIdx = random.nextInt(resBench.length);
+    final sIdx = indices[_random.nextInt(indices.length)];
+    final bIdx = _random.nextInt(resBench.length);
 
     final temp = resSelected[sIdx];
     resSelected[sIdx] = resBench[bIdx];
@@ -206,9 +211,8 @@ class AlgorithmsState {
   List<PlayerWithStats> _doSwapPositions(List<PlayerWithStats> list) {
     if (list.length < 2) return list;
     final res = List<PlayerWithStats>.from(list);
-    final random = Random();
-    int i1 = random.nextInt(res.length);
-    int i2 = (i1 + 1 + random.nextInt(res.length - 1)) % res.length;
+    int i1 = _random.nextInt(res.length);
+    int i2 = (i1 + 1 + _random.nextInt(res.length - 1)) % res.length;
     final temp = res[i1];
     res[i1] = res[i2];
     res[i2] = temp;
@@ -222,6 +226,7 @@ class AlgorithmsState {
     List<PlayerWithStats>? bFemales,
   }) {
     return AlgorithmsState(
+      random: _random,
       selectedMales: sMales ?? selectedMales,
       benchMales: bMales ?? benchMales,
       candidateMales: candidateMales,
