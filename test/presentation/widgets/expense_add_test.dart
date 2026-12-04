@@ -55,7 +55,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     final state = await repositories.expenseRepository.get();
     expect(state!.entries.single.total, 1200);
-    tester.view.physicalSize = const Size(260, 844);
+    tester.view.physicalSize = const Size(320, 844);
     await tester.pumpAndSettle();
     final total = find.text('合計 ¥1200');
     final addExpense = find.text('出費を追加');
