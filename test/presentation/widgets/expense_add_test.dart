@@ -55,7 +55,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     final state = await repositories.expenseRepository.get();
     expect(state!.entries.single.total, 1200);
-    expect(find.text('支払調整').hitTestable(), findsOneWidget);
+    tester.view.physicalSize = const Size(320, 844);
+    await tester.pumpAndSettle();
+    final total = find.text('合計 ¥1200');
+    final addExpense = find.text('出費を追加');
+    final settle = find.text('支払調整');
+    expect(settle.hitTestable(), findsOneWidget);
+    expect(addExpense.hitTestable(), findsOneWidget);
+    expect(tester.getCenter(total).dy, lessThan(tester.getCenter(addExpense).dy));
+    expect(tester.getCenter(addExpense).dy, tester.getCenter(settle).dy);
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('費用計算メニュー'));
     await tester.pumpAndSettle();
