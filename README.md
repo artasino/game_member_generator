@@ -32,9 +32,9 @@ flutter pub get
 flutter run -d chrome
 ```
 
-[GitHub Actions](.github/workflows/deploy_firebase_hosting.yml) は `master` へのpush、`v*.*.*` タグのpush、手動実行でWeb版とWindows版をビルドします。タグのpushと手動実行はビルド確認に使えます。
+`master` 宛てのPRでは、GitHub ActionsでFlutterテストとWindowsビルドを実行します。
 
-公開するには、GitHubの **Releases** でバージョンタグ（例 `v2.4.0`）を選び、**Publish release** を押します。公開イベントを受けて、Web版をFirebase Hostingへデプロイし、Windows版のZIPを公開済みのリリースに添付します。
+配布版を公開するには、GitHubの **Releases** でバージョンタグ（例 `v2.4.0`）を指定し、**Publish release** を押します。[リリース用ワークフロー](.github/workflows/deploy_firebase_hosting.yml) がWeb版とWindows版をビルドし、Web版をFirebase Hostingに公開して、Windows版のZIPをリリースに添付します。
 
 Web版のバージョンは公開タグから取得します。Web版のビルド時に、対象バージョンまでの公開済みGitHubリリースノートから変更概要を取り込みます。リリースノートは「変更概要」見出しの下に、利用者向けの変更を日本語の箇条書きで記載します。Web版では **その他 → バージョン** で確認できます。
 
