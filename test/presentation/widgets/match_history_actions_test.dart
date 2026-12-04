@@ -28,16 +28,18 @@ void main() {
       (i) => Player(id: 'p$i', name: '選手$i', yomigana: '', gender: Gender.male),
     );
     await repositories.playerRepository.addAll(players);
-    await repositories.sessionRepository.add(
-      Session(
-        1,
-        [
-          Game(MatchType.maleDoubles, Team(players[0], players[1]),
-              Team(players[2], players[3]))
-        ],
-        restingPlayers: [players.last],
-      ),
-    );
+    for (final round in [1, 2, 3]) {
+      await repositories.sessionRepository.add(
+        Session(
+          round,
+          [
+            Game(MatchType.maleDoubles, Team(players[0], players[1]),
+                Team(players[2], players[3]))
+          ],
+          restingPlayers: [players.last],
+        ),
+      );
+    }
     await tester.pumpWidget(
       AppScope(
         repositories: repositories,
@@ -45,6 +47,19 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+
+    final latest = find.text('最新の試合へ');
+    expect(latest, findsNothing);
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byTooltip('前の試合'));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('MATCH 1'), findsOneWidget);
+    expect(latest.hitTestable(), findsOneWidget);
+    await tester.tap(latest);
+    await tester.pumpAndSettle();
+    expect(find.text('MATCH 3'), findsOneWidget);
+    expect(latest, findsNothing);
 
     final next = find.widgetWithText(FilledButton, '次の試合');
     expect(next.hitTestable(), findsOneWidget);
