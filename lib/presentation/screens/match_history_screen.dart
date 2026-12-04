@@ -24,8 +24,8 @@ extension LayoutScale on BoxConstraints {
     // 基準幅 900.0 をベースに、1.0〜1.8 の範囲でスケーリング
     double scale = (maxWidth / 900.0).clamp(1.0, 1.8);
 
-    // 試合数が多い（4試合など）場合は要素を 15% 縮小して全体のバランスを取る
-    if (gameCount >= 4) {
+    // 5面以上では従来のコンパクトな表示を使う。
+    if (gameCount > 4) {
       scale *= 0.85;
     }
     return scale;

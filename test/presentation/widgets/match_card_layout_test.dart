@@ -156,10 +156,12 @@ void main() {
     final shortName = find.text(players[1].name);
     final originalNameHeight = tester.getRect(shortName).height;
     expect(tester.widget<Text>(shortName).style?.fontSize, 20);
-    Wrap courtWrap() => tester.widget<Wrap>(find.ancestor(
+    Wrap courtWrap() => tester.widget<Wrap>(find
+        .ancestor(
           of: find.byType(GameCard).first,
           matching: find.byType(Wrap),
-        ).first);
+        )
+        .first);
     expect(courtWrap().runSpacing, 8);
 
     await showCards(600);
@@ -170,6 +172,85 @@ void main() {
     expect(style.fontWeight, FontWeight.w600);
     expect(tester.getRect(shortName).height, greaterThan(originalNameHeight));
     expect(tester.getRect(find.byType(GameCard).last).bottom, lessThan(600));
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('four courts adapt to a wide, tall or short viewport',
+      (tester) async {
+    final extraPlayers = List.generate(
+      4,
+      (i) => Player(
+          id: 'extra$i', name: '選手$i', yomigana: '', gender: Gender.male),
+    );
+    final fourCourts = session.copyWith(games: [
+      ...session.games,
+      Game(
+        MatchType.maleDoubles,
+        Team(extraPlayers[0], extraPlayers[1]),
+        Team(extraPlayers[2], extraPlayers[3]),
+      ),
+    ]);
+    final pool = PlayerStatsCalculator().buildPool(
+      allPlayers: [...players, ...extraPlayers],
+      sessions: [fourCourts],
+    );
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    Future<void> display(Size size, double height,
+        {double textScale = 1}) async {
+      tester.view.physicalSize = size;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MediaQuery(
+              data: MediaQueryData(
+                  size: size, textScaler: TextScaler.linear(textScale)),
+              child: SizedBox(
+                height: height,
+                child: SingleChildScrollView(
+                  child: GamesArea(
+                    session: fourCourts,
+                    pool: pool,
+                    scale: 1,
+                    screenWidth: size.width,
+                    availableHeight: height,
+                    onPlayerTap: (_) {},
+                    onPlayerLongPress: (_) {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final cards = find.byType(GameCard);
+    GameCard firstCard() => tester.widget<GameCard>(cards.first);
+
+    await display(const Size(710, 900), 440);
+    expect(
+        tester.getTopLeft(cards.at(0)).dy, tester.getTopLeft(cards.at(1)).dy);
+    expect(tester.getBottomRight(cards.last).dy, lessThanOrEqualTo(440));
+    expect(firstCard().scale, 1);
+
+    await display(const Size(390, 900), 680);
+    expect(firstCard().singleColumn, isTrue);
+    expect(firstCard().scale, 1);
+    expect(firstCard().nameFontSize, greaterThan(20));
+
+    await display(const Size(390, 650), 520);
+    expect(firstCard().scale, inExclusiveRange(0.85, 1));
+    expect(firstCard().nameFontSize, greaterThanOrEqualTo(17));
+
+    await display(const Size(390, 650), 380, textScale: 1.5);
+    expect(firstCard().scale, 1);
+    expect(firstCard().nameFontSize, 20);
+    await tester.ensureVisible(cards.last);
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(cards.last).dy, lessThan(380));
     expect(tester.takeException(), isNull);
   });
 }
