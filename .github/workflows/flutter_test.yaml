@@ -11,14 +11,24 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Check whether Flutter is needed
+        id: changes
+        shell: bash
+        run: bash .github/scripts/needs_flutter_ci.sh
 
       - name: Setup Flutter
+        if: steps.changes.outputs.run_flutter == 'true'
         uses: subosito/flutter-action@v2
         with:
           channel: stable
 
       - name: Install dependencies
+        if: steps.changes.outputs.run_flutter == 'true'
         run: flutter pub get
 
       - name: Run tests
+        if: steps.changes.outputs.run_flutter == 'true'
         run: flutter test
