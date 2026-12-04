@@ -15,6 +15,8 @@ import '../../domain/repository/expense_repository.dart';
 import '../../domain/repository/shuttle_stock_repository.dart';
 import '../../domain/repository/shuttle_usage_repository.dart';
 import '../di/app_scope.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../widgets/shuttle_history_dialog.dart';
 import '../widgets/shuttle_stock_dialog.dart';
 
@@ -442,91 +444,81 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
     final theme = Theme.of(context);
     final payer = activePlayers.where((p) => p.id == entry.payerId).firstOrNull;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-        border: Border.all(color: theme.colorScheme.outlineVariant, width: 0.5),
+    return Material(
+      color: AppColors.card,
+      clipBehavior: Clip.antiAlias,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
+        side: BorderSide(color: AppColors.outline),
       ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => _showExpenseDetailEditor(entry, activePlayers, index: index),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 22,
-                  backgroundColor: payer != null
-                      ? (payer.gender == Gender.male
-                          ? Colors.blue.withValues(alpha: 0.1)
-                          : Colors.pink.withValues(alpha: 0.1))
-                      : theme.colorScheme.surfaceContainerHighest,
-                  child: payer != null
-                      ? Text(payer.name.substring(0, 1),
-                          style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: payer.gender == Gender.male
-                                  ? Colors.blue
-                                  : Colors.pink))
-                      : Icon(Icons.person_outline,
-                          size: 22, color: theme.colorScheme.outline),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(entry.name,
-                          style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w900)),
-                      const SizedBox(height: 2),
-                      Text(
-                        payer != null ? '${payer.name}が支払い' : '支払人未設定',
+      child: InkWell(
+        onTap: () => _showExpenseDetailEditor(entry, activePlayers, index: index),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: payer != null
+                    ? (payer.gender == Gender.male
+                        ? Colors.blue.withValues(alpha: 0.1)
+                        : Colors.pink.withValues(alpha: 0.1))
+                    : theme.colorScheme.surfaceContainerHighest,
+                child: payer != null
+                    ? Text(payer.name.substring(0, 1),
                         style: TextStyle(
-                            fontSize: 12,
-                            color: payer != null
-                                ? theme.colorScheme.onSurfaceVariant
-                                : theme.colorScheme.outline),
-                      ),
-                    ],
-                  ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: payer.gender == Gender.male
+                                ? Colors.blue
+                                : Colors.pink))
+                    : Icon(Icons.person_outline,
+                        size: 22, color: theme.colorScheme.outline),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Text(entry.name,
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 2),
                     Text(
-                      '¥${entry.total.toStringAsFixed(0)}',
+                      payer != null ? '${payer.name}が支払い' : '支払人未設定',
                       style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                        color: theme.colorScheme.primary,
-                      ),
+                          fontSize: 12,
+                          color: payer != null
+                              ? theme.colorScheme.onSurfaceVariant
+                              : theme.colorScheme.outline),
                     ),
-                    if (entry.type == ExpenseType.shuttle)
-                      Text(
-                        '${entry.shuttleCount}個使用',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.outline,
-                        ),
-                      ),
                   ],
                 ),
-                const SizedBox(width: 8),
-                Icon(Icons.chevron_right,
-                    size: 20, color: theme.colorScheme.outlineVariant),
-              ],
-            ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    '¥${entry.total.toStringAsFixed(0)}',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                  if (entry.type == ExpenseType.shuttle)
+                    Text(
+                      '${entry.shuttleCount}個使用',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.outline,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.chevron_right,
+                  size: 20, color: theme.colorScheme.outlineVariant),
+            ],
           ),
         ),
       ),
@@ -536,39 +528,52 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
   Widget _buildFeeNavigationPanel(
       double totalAmount, List<Player> activePlayers) {
     final theme = Theme.of(context);
+    final actions = Wrap(
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.xs,
+      children: [
+        TextButton.icon(
+          onPressed: _showAddExpenseTypeSelector,
+          icon: const Icon(Icons.add),
+          label: const Text('出費を追加'),
+        ),
+        if (_entries.isNotEmpty)
+          FilledButton(
+            onPressed: () => _showSettlementSheet(totalAmount, activePlayers),
+            child: const Text('支払調整'),
+          ),
+      ],
+    );
+
     return Material(
-      color: theme.colorScheme.surface,
+      color: AppColors.card,
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              if (_entries.isNotEmpty)
-                Text(
-                  '合計 ¥${totalAmount.toStringAsFixed(0)}',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              TextButton.icon(
-                onPressed: _showAddExpenseTypeSelector,
-                icon: const Icon(Icons.add),
-                label: const Text('出費を追加'),
-              ),
-              if (_entries.isNotEmpty)
-                FilledButton(
-                  onPressed: () =>
-                      _showSettlementSheet(totalAmount, activePlayers),
-                  child: const Text('支払調整'),
-                ),
-            ],
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.sm,
           ),
+          child: _entries.isEmpty
+              ? Center(heightFactor: 1, child: actions)
+              : Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    Text(
+                      '合計 ¥${totalAmount.toStringAsFixed(0)}',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    actions,
+                  ],
+                ),
         ),
       ),
     );
