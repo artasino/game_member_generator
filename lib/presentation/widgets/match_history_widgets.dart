@@ -735,9 +735,6 @@ class RestingContainer extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         child: Row(
           children: [
-            Icon(Icons.bedtime_outlined,
-                size: 16, color: theme.colorScheme.secondary),
-            const SizedBox(width: 8),
             Text(
               '休憩 (${session.restingPlayers.length}名)',
               style: TextStyle(
