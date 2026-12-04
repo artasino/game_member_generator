@@ -342,18 +342,25 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (isSearching) ...[
-                    Text(
-                      '検索結果 ${data.filteredPool.length}件 / 全$totalCount件',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: data.filteredPool.isEmpty
-                            ? theme.colorScheme.error
-                            : theme.colorScheme.onSurfaceVariant,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '検索 ${data.filteredPool.length}件 ｜ 本日の参加 ${data.totalActiveCount}人',
+                        maxLines: 1,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: data.filteredPool.isEmpty
+                              ? theme.colorScheme.error
+                              : theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
                   ],
                   _buildTodayMemberHeader(
-                      data.activeMales.length, data.activeFemales.length),
+                    data.activeMales.length,
+                    data.activeFemales.length,
+                    isSearching: isSearching,
+                  ),
                   const SizedBox(height: AppSpacing.sm),
                   if (data.activeMales.isNotEmpty ||
                       data.activeFemales.isNotEmpty) ...[
@@ -648,6 +655,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
 
     final memoized = _MemoizedPlayerListData(
       filteredPool: filteredPlayers,
+      totalActiveCount: allPlayers.where((p) => p.player.isActive).length,
       activeMales: activeMales,
       activeFemales: activeFemales,
       groupedMales: groupedMales,
@@ -691,7 +699,11 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
     return grouped;
   }
 
-  Widget _buildTodayMemberHeader(int activeMalesCount, int activeFemalesCount) {
+  Widget _buildTodayMemberHeader(
+    int activeMalesCount,
+    int activeFemalesCount, {
+    required bool isSearching,
+  }) {
     final totalCount = activeMalesCount + activeFemalesCount;
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -699,7 +711,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
       runSpacing: 8,
       children: [
         AppSectionHeader(
-          title: '本日の参加メンバー',
+          title: isSearching ? '該当する参加者' : '本日の参加メンバー',
           subtitle: '計$totalCount名 (男$activeMalesCount 女$activeFemalesCount)',
         ),
         OutlinedButton.icon(
@@ -2052,6 +2064,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
 
 class _MemoizedPlayerListData {
   final List<PlayerWithStats> filteredPool;
+  final int totalActiveCount;
   final List<PlayerWithStats> activeMales;
   final List<PlayerWithStats> activeFemales;
   final Map<String, List<PlayerWithStats>> groupedMales;
@@ -2062,6 +2075,7 @@ class _MemoizedPlayerListData {
 
   const _MemoizedPlayerListData({
     required this.filteredPool,
+    required this.totalActiveCount,
     required this.activeMales,
     required this.activeFemales,
     required this.groupedMales,

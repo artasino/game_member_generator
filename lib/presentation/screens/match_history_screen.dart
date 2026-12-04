@@ -440,26 +440,43 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
             horizontal: AppSpacing.lg,
             vertical: AppSpacing.xs,
           ),
-          child: Wrap(
-            alignment: WrapAlignment.end,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.xs,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.refresh_rounded),
-                tooltip: _resolveRoundActionTooltip(isRecalc: true),
-                onPressed: isActionBlocked ? null : () => _showSettings(true),
-              ),
-              Tooltip(
-                message: _resolveRoundActionTooltip(isRecalc: false),
-                child: FilledButton.icon(
-                  onPressed: isActionBlocked ? null : () => _showSettings(false),
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('次の試合'),
-                ),
-              ),
-            ],
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final tooltip = _resolveRoundActionTooltip(isRecalc: true);
+              final VoidCallback? recreate =
+                  isActionBlocked ? null : () => _showSettings(true);
+              return Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  if (constraints.maxWidth >= 420)
+                    Tooltip(
+                      message: tooltip,
+                      child: TextButton.icon(
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('この試合を作り直す'),
+                        onPressed: recreate,
+                      ),
+                    )
+                  else
+                    IconButton(
+                      icon: const Icon(Icons.refresh_rounded),
+                      tooltip: tooltip,
+                      onPressed: recreate,
+                    ),
+                  Tooltip(
+                    message: _resolveRoundActionTooltip(isRecalc: false),
+                    child: FilledButton.icon(
+                      onPressed: isActionBlocked ? null : () => _showSettings(false),
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('次の試合'),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
