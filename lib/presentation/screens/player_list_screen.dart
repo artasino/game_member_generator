@@ -336,7 +336,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
           child: SizedBox(
             width: contentWidth,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg,
+              padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm,
                   AppSpacing.lg, AppSpacing.fabBottomOffset + AppSpacing.sm),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -354,7 +354,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                   ],
                   _buildTodayMemberHeader(
                       data.activeMales.length, data.activeFemales.length),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.sm),
                   if (data.activeMales.isNotEmpty ||
                       data.activeFemales.isNotEmpty) ...[
                     useSingleColumn
