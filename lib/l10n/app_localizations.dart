@@ -293,7 +293,7 @@ abstract class AppLocalizations {
   /// No description provided for @manualPrepareItem1.
   ///
   /// In ja, this message translates to:
-  /// **'「メンバー」で名前・よみがな・性別を登録し、当日参加する人をオンにします。右上のメニューから、CSV・JSONの読み込みや書き出しもできます。'**
+  /// **'「メンバー」の右上の＋から登録します。カードをタップして当日の参加を切り替え、⋯メニューまたは長押しで編集します。CSV・JSONの読み込みと書き出しは右上のメニューにあります。'**
   String get manualPrepareItem1;
 
   /// No description provided for @manualPrepareItem2.

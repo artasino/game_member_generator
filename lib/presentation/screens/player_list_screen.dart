@@ -154,8 +154,16 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
         title: const Text('メンバー'),
         centerTitle: true,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.add),
+            tooltip: '新規追加',
+            onPressed: () => _showAddMemberTypeSelector(context),
+          ),
           PopupMenuButton<String>(
             onSelected: (value) {
+              if (value == 'delete') {
+                _showBulkDeleteDialog(context);
+              }
               if (value == 'import') {
                 _showImportOptions(context);
               }
@@ -164,6 +172,14 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
               }
             },
             itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: 'delete',
+                child: ListTile(
+                  leading: Icon(Icons.playlist_remove_outlined),
+                  title: Text('メンバーを一括削除'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
               const PopupMenuItem(
                   value: 'import',
                   child: ListTile(
@@ -218,9 +234,9 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
           AppSpacing.sm,
+          AppSpacing.lg,
+          0,
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -229,18 +245,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
               alignment: Alignment.topCenter,
               child: SizedBox(
                 width: contentWidth,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildSearchField(theme),
-                    const SizedBox(height: 8),
-                    _buildSearchMeta(theme),
-                    const SizedBox(height: 12),
-                    _buildQuickActions(theme),
-                    const SizedBox(height: 8),
-                    _buildHintChip(theme),
-                  ],
-                ),
+                child: _buildSearchField(theme),
               ),
             );
           },
@@ -319,6 +324,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
     required int totalCount,
     required ThemeData theme,
   }) {
+    final isSearching = _searchQueryNotifier.value.isNotEmpty;
     final screenWidth = MediaQuery.sizeOf(context).width;
     final bool useSingleColumn = screenWidth < 900;
 
@@ -335,6 +341,17 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (isSearching) ...[
+                    Text(
+                      '検索結果 ${data.filteredPool.length}件 / 全$totalCount件',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: data.filteredPool.isEmpty
+                            ? theme.colorScheme.error
+                            : theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
                   _buildTodayMemberHeader(
                       data.activeMales.length, data.activeFemales.length),
                   const SizedBox(height: 12),
@@ -407,9 +424,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                     ),
                   ],
                   _buildAllMembersHeader(
-                    hitCount: data.filteredPool.length,
-                    totalCount: totalCount,
-                    query: _searchQueryNotifier.value,
+                    totalCount: isSearching ? null : totalCount,
                   ),
                   const SizedBox(height: 16),
                   AnimatedSwitcher(
@@ -469,54 +484,6 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
     );
   }
 
-  Widget _buildQuickActions(ThemeData theme) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Wrap(
-        spacing: 12, // 横の間隔
-        runSpacing: 8, // 折り返し時の縦の間隔
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          _ActionChip(
-            icon: Icons.playlist_add_outlined,
-            label: '登録',
-            onPressed: () => _showAddMemberTypeSelector(context),
-          ),
-          _ActionChip(
-            icon: Icons.playlist_remove_outlined,
-            label: '削除',
-            onPressed: () => _showBulkDeleteDialog(context),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHintChip(ThemeData theme) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.lightbulb_outline,
-              size: 16, color: theme.colorScheme.primary),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'タップで本日の参加切替、⋯ボタン/長押しでメンバー編集',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildSearchField(ThemeData theme) {
     return ValueListenableBuilder<String>(
       valueListenable: _searchQueryNotifier,
@@ -552,47 +519,6 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
     );
   }
 
-
-  Widget _buildSearchMeta(ThemeData theme) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([
-        _playerNotifier,
-        _sessionNotifier,
-        _searchQueryNotifier,
-      ]),
-      builder: (context, _) {
-        final allPlayers = _sessionNotifier.playerStatsPool.all;
-        final data = _getMemoizedPlayerListData(
-          allPlayers: allPlayers,
-          query: _searchQueryNotifier.value,
-        );
-        final hitCount = data.filteredPool.length;
-        final totalCount = allPlayers.length;
-        final hasNoResult = hitCount == 0;
-
-        return Row(
-          children: [
-            Expanded(
-              child: Text(
-                '検索ヒット件数: $hitCount / 全$totalCount件',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: hasNoResult
-                      ? theme.colorScheme.error
-                      : theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            TextButton.icon(
-              onPressed: () => _showAddMemberTypeSelector(context),
-              icon: const Icon(Icons.person_add_alt_1),
-              label: Text(hasNoResult ? '該当なし→新規追加' : '新規追加'),
-            ),
-          ],
-        );
-      },
-    );
-  }
 
   List<_PlayerSearchIndexEntry> _buildSearchIndex(
     List<PlayerWithStats> allPlayers,
@@ -736,26 +662,21 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
     return memoized;
   }
 
-  Widget _buildAllMembersHeader({
-    required int hitCount,
-    required int totalCount,
-    required String query,
-  }) {
+  Widget _buildAllMembersHeader({required int? totalCount}) {
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 12,
       runSpacing: 8,
       children: [
         const AppSectionHeader(title: '全メンバー', subtitle: '五十音順'),
-        Text(
-          '$hitCount件 / 全$totalCount件',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            color: query.isNotEmpty
-                ? Theme.of(context).colorScheme.primary
-                : Theme.of(context).colorScheme.onSurfaceVariant,
+        if (totalCount != null)
+          Text(
+            '$totalCount件',
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
-        ),
       ],
     );
   }
@@ -2171,44 +2092,5 @@ class _BulkAddRowInput {
   void dispose() {
     nameController.dispose();
     yomiganaController.dispose();
-  }
-}
-
-class _ActionChip extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onPressed;
-
-  const _ActionChip({
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ActionChip(
-      avatar: Icon(icon, size: 20),
-      label: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-      onPressed: onPressed,
-      // Webでのレンダリング差異（フォント幅の計算誤差）を吸収するために
-      // paddingを十分に確保し、labelPaddingを調整する
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      labelPadding: const EdgeInsets.only(left: 4, right: 8),
-      materialTapTargetSize: MaterialTapTargetSize.padded,
-      side: BorderSide(
-        color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.5),
-        width: 1,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(100),
-      ),
-    );
   }
 }
