@@ -99,70 +99,84 @@ class _CourtPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return LayoutBuilder(
-      builder: (context, viewport) => SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (additionalRests.isNotEmpty) ...[
-              Text(
-                'この案で連続休みが増える人',
-                style: theme.textTheme.titleSmall,
-              ),
-              for (final rest in additionalRests)
-                Container(
-                  margin: const EdgeInsets.only(top: 8),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.rest,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: Text(
-                          '${rest.name}さん',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: AppColors.onRest,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Flexible(
-                        child: Text(
-                          '${rest.rounds}回連続',
-                          textAlign: TextAlign.end,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: AppColors.onRest,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 8),
+              if (additionalRests.isNotEmpty) ...[
+                Text(
+                  'この案で連続休みが増える人',
+                  style: theme.textTheme.titleSmall,
                 ),
-              const SizedBox(height: 16),
+                for (final rest in additionalRests)
+                  Container(
+                    margin: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.rest,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            '${rest.name}さん',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: AppColors.onRest,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Flexible(
+                          child: Text(
+                            '${rest.rounds}回連続',
+                            textAlign: TextAlign.end,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: AppColors.onRest,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 16),
+              ],
+              Text('ペア回数はこの試合を含む', style: theme.textTheme.bodySmall),
+              const SizedBox(height: 8),
             ],
-            Text('ペア回数はこの試合を含む', style: theme.textTheme.bodySmall),
-            const SizedBox(height: 8),
-            IgnorePointer(
-              child: GamesArea(
-                session: preview.history.last,
-                allSessions: preview.history,
-                pool: preview.pool,
-                scale: 1,
-                screenWidth: viewport.maxWidth,
-                onPlayerTap: (_) {},
-                onPlayerLongPress: (_) {},
+          ),
+        ),
+        SliverLayoutBuilder(
+          builder: (context, constraints) => SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: IgnorePointer(
+                child: GamesArea(
+                  session: preview.history.last,
+                  allSessions: preview.history,
+                  pool: preview.pool,
+                  scale: 1,
+                  screenWidth: constraints.crossAxisExtent,
+                  // The notice above can wrap, so use its laid-out extent.
+                  availableHeight: (constraints.viewportMainAxisExtent -
+                          constraints.precedingScrollExtent -
+                          8)
+                      .clamp(0.0, double.infinity),
+                  onPlayerTap: (_) {},
+                  onPlayerLongPress: (_) {},
+                ),
               ),
             ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

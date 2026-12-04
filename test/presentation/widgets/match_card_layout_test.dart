@@ -72,10 +72,12 @@ void main() {
     ),
   );
 
-  for (final width in [320.0, 390.0, 680.0, 1000.0]) {
+  for (final width in [320.0, 390.0, 680.0, 820.0, 1000.0]) {
     testWidgets('match cards fit a viewport of width $width', (tester) async {
-      await tester.binding.setSurfaceSize(Size(width, 840));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 840);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
       String? tappedPlayer;
       await tester.pumpWidget(
         MaterialApp(
@@ -101,7 +103,7 @@ void main() {
 
       final first = tester.getRect(find.byType(GameCard).at(0));
       final second = tester.getRect(find.byType(GameCard).at(1));
-      if (width < 760) {
+      if (width < 840) {
         expect(first.width, width - 32);
         expect(second.top, greaterThan(first.bottom));
       } else {
@@ -154,11 +156,17 @@ void main() {
     final shortName = find.text(players[1].name);
     final originalNameHeight = tester.getRect(shortName).height;
     expect(tester.widget<Text>(shortName).style?.fontSize, 20);
+    Wrap courtWrap() => tester.widget<Wrap>(find.ancestor(
+          of: find.byType(GameCard).first,
+          matching: find.byType(Wrap),
+        ).first);
+    expect(courtWrap().runSpacing, 8);
 
     await showCards(600);
     await tester.pumpAndSettle();
     final style = tester.widget<Text>(shortName).style!;
     expect(style.fontSize, 26);
+    expect(courtWrap().runSpacing, 12);
     expect(style.fontWeight, FontWeight.w600);
     expect(tester.getRect(shortName).height, greaterThan(originalNameHeight));
     expect(tester.getRect(find.byType(GameCard).last).bottom, lessThan(600));

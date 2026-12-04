@@ -25,6 +25,7 @@ class MatchHistoryLayoutTokens {
   static const double maxCardWidthBase = 520;
   static const double maxCardWidthLarge = 620;
   static const double maxSingleColumnCardWidth = 680;
+  static const double maxPortraitCardWidth = 840;
   static const double standardNameFontSize = 20;
   static const double maxSingleColumnNameFontSize = 26;
   // Includes the header, two name rows, card padding and vertical margins.
@@ -43,6 +44,7 @@ class MatchHistoryLayoutTokens {
   static const double cardHeaderVerticalPadding = 4.0;
   static const double cardBodyPadding = 8.0;
   static const double gameCardSpacing = 12.0;
+  static const double compactGameCardSpacing = 8.0;
 }
 
 /// 試合形式に応じたテーマカラーを取得
@@ -84,23 +86,37 @@ class GamesArea extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final int count = session.games.length;
-    final double spacing = MatchHistoryLayoutTokens.gameCardSpacing * scale;
-    final int cross = _calculateCrossAxisCount(count, spacing);
-    final bool singleColumn = cross == 1;
+    final portraitStack =
+        MediaQuery.orientationOf(context) == Orientation.portrait &&
+            count <= 3;
+    final spacing = MatchHistoryLayoutTokens.gameCardSpacing * scale;
+    final cross = portraitStack ? 1 : _calculateCrossAxisCount(count, spacing);
+    final singleColumn = cross == 1;
+    final baseCardsHeight =
+        count * MatchHistoryLayoutTokens.singleColumnCardHeightBudget * scale;
+    final runSpacing = singleColumn &&
+            count > 1 &&
+            availableHeight > 0 &&
+            availableHeight < baseCardsHeight + (count - 1) * spacing
+        ? MatchHistoryLayoutTokens.compactGameCardSpacing * scale
+        : spacing;
     final nameFontSize = singleColumn && count > 0
-        ? _singleColumnNameFontSize(context, count, spacing)
+        ? _singleColumnNameFontSize(context, count, runSpacing)
         : null;
+    final maxCardWidth = portraitStack
+        ? MatchHistoryLayoutTokens.maxPortraitCardWidth
+        : singleColumn
+            ? MatchHistoryLayoutTokens.maxSingleColumnCardWidth
+            : _maxCardWidth;
     final double cardWidth = _calculateCardWidth(cross, spacing).clamp(
       0,
-      singleColumn
-          ? MatchHistoryLayoutTokens.maxSingleColumnCardWidth
-          : _maxCardWidth,
+      maxCardWidth,
     );
     _logLayoutMetrics(gameCount: count, columns: cross, cardWidth: cardWidth);
 
     return Wrap(
       spacing: spacing,
-      runSpacing: spacing,
+      runSpacing: runSpacing,
       alignment: WrapAlignment.center,
       children: session.games.asMap().entries.map((e) {
         final game = e.value;
