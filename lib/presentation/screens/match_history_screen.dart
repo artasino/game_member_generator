@@ -80,7 +80,7 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('・「選手を入れ替える」ボタンで入れ替えモードを開始できます。'),
+              Text('・右上の「⋯ → 選手を入れ替える」からも開始できます。'),
               SizedBox(height: 8),
               Text('・選手を長押しすると、その選手を起点にすぐ入れ替えできます。'),
               SizedBox(height: 8),
@@ -165,7 +165,7 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
             actions: isSwapping
                 ? null
                 : [
-                    _buildPopupMenu(),
+                    _buildPopupMenu(session),
                   ],
           ),
           body: Column(
@@ -258,10 +258,13 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
     );
   }
 
-  Widget _buildPopupMenu() {
+  Widget _buildPopupMenu(Session? session) {
     return PopupMenuButton<String>(
+        tooltip: '試合履歴メニュー',
         onSelected: (value) async {
-          if (value == 'clear_history') {
+          if (value == 'swap_players' && session != null) {
+            await _showSwapSourceSelector(session);
+          } else if (value == 'clear_history') {
             await _showClearConfirm(context);
           } else if (value == 'delete_session') {
             final session = _currentSessionOrNull();
@@ -271,6 +274,14 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
           }
         },
         itemBuilder: (context) => [
+              if (session != null)
+                const PopupMenuItem(
+                  value: 'swap_players',
+                  child: ListTile(
+                    leading: Icon(Icons.swap_horiz),
+                    title: Text('選手を入れ替える'),
+                  ),
+                ),
               const PopupMenuItem(
                 value: 'delete_session',
                 child: ListTile(
@@ -327,20 +338,12 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
 
   Widget _buildContent(Session session) => LayoutBuilder(
         builder: (context, constraints) {
-          final theme = Theme.of(context);
           final scale = constraints.calculateMatchScale(session.games.length);
           final scopedPool =
               _sessionNotifier.getPlayerStatsPoolUpToSession(session.index);
 
           return Column(
             children: [
-              Visibility(
-                visible: _selectedPlayer == null,
-                maintainState: true,
-                maintainAnimation: true,
-                maintainSize: true,
-                child: _buildSwapStartBanner(theme, session),
-              ),
               Expanded(
                 child: LayoutBuilder(builder: (context, viewport) {
                   const padding = EdgeInsets.fromLTRB(
@@ -383,37 +386,6 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
           );
         },
       );
-
-  Widget _buildSwapStartBanner(ThemeData theme, Session session) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-      child: Row(
-        children: [
-          Icon(
-            Icons.lightbulb_outline,
-            size: 16,
-            color: theme.colorScheme.primary,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              '「選手を入れ替える」または長押しで開始できます',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          TextButton.icon(
-            onPressed: () => _showSwapSourceSelector(session),
-            icon: const Icon(Icons.swap_horiz, size: 16),
-            label: const Text('選手を入れ替える'),
-          ),
-        ],
-      ),
-    );
-  }
 
   Future<void> _showSwapSourceSelector(Session session) async {
     final players = <Player>[

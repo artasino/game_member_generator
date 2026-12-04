@@ -281,7 +281,7 @@ abstract class AppLocalizations {
   /// No description provided for @manualInjuryBody.
   ///
   /// In ja, this message translates to:
-  /// **'「試合履歴」の「選手を入れ替える」か、選手名の長押しから、休憩欄の交代相手を選びます。入れ替えは表示中の試合に反映されます。次の試合以降も休む場合は「一時休み」または「早退」を設定します。'**
+  /// **'「試合履歴」の右上の「⋯ → 選手を入れ替える」か、選手名の長押しから、休憩欄の交代相手を選びます。入れ替えは表示中の試合に反映されます。次の試合以降も休む場合は「一時休み」または「早退」を設定します。'**
   String get manualInjuryBody;
 
   /// No description provided for @manualPrepareTitle.
@@ -341,7 +341,7 @@ abstract class AppLocalizations {
   /// No description provided for @manualSwapItem1.
   ///
   /// In ja, this message translates to:
-  /// **'表示中のラウンドで、交代する選手を長押しします。「選手を入れ替える」から最初の選手を選ぶこともできます。次に交代相手をタップします。'**
+  /// **'表示中のラウンドで、交代する選手を長押しします。右上の「⋯ → 選手を入れ替える」から最初の選手を選ぶこともできます。次に交代相手をタップします。'**
   String get manualSwapItem1;
 
   /// No description provided for @manualSwapItem2.
