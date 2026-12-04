@@ -178,104 +178,49 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
     );
   }
 
-  void _showAddExpenseTypeSelector() {
-    showModalBottomSheet(
+  Future<void> _showAddExpenseTypeSelector() async {
+    final choice =
+        await showModalBottomSheet<({ExpenseType type, bool fromStock})>(
       context: context,
       showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Text('費用を追加',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        )),
-              ),
-              ...ExpenseType.values.map((type) {
-                return ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: type.color.withValues(alpha: 0.1),
-                    child: Icon(type.icon, color: type.color),
-                  ),
-                  title: Text(type.label,
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
-                  onTap: () {
-                    Navigator.pop(context);
-                    _addExpenseType(type);
-                  },
-                );
-              }),
-            ],
+      useSafeArea: true,
+      builder: (context) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text('出費の種類', style: Theme.of(context).textTheme.titleLarge),
           ),
-        ),
+          for (final type in ExpenseType.values)
+            ListTile(
+              leading: Icon(type.icon, color: type.color),
+              title: Text(type == ExpenseType.shuttle ? '消耗品を手入力' : type.label),
+              onTap: () => Navigator.pop(context, (type: type, fromStock: false)),
+            ),
+          ListTile(
+            leading: const Icon(Icons.inventory_2_outlined),
+            title: const Text('消耗品を在庫から選ぶ'),
+            subtitle: const Text('名称・単価・支払人を自動入力'),
+            onTap: () => Navigator.pop(
+              context,
+              (type: ExpenseType.shuttle, fromStock: true),
+            ),
+          ),
+        ],
       ),
     );
-  }
+    if (!mounted || choice == null) return;
 
-  Future<void> _addExpenseType(ExpenseType type) async {
-    if (type != ExpenseType.shuttle) {
-      await _showNewExpenseEditor(ExpenseEntry(name: type.label, type: type));
-      return;
-    }
-
-    final bool? useStock = await showModalBottomSheet<bool>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'シャトル/ボール追加',
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-              ListTile(
-                leading: const Icon(Icons.inventory_2_outlined),
-                title: const Text('在庫から選択'),
-                subtitle: const Text('名称・単価・支払人を自動入力'),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                onTap: () => Navigator.pop(context, true),
-              ),
-              const SizedBox(height: 8),
-              ListTile(
-                leading: const Icon(Icons.edit_note_outlined),
-                title: const Text('新規で入力'),
-                subtitle: const Text('名称・単価を手動で入力'),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                onTap: () => Navigator.pop(context, false),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    if (!mounted || useStock == null) return;
-    final selected = useStock ? await _pickStock() : null;
-    if (!mounted || (useStock && selected == null)) return;
+    final stock = choice.fromStock ? await _pickStock() : null;
+    if (!mounted || (choice.fromStock && stock == null)) return;
     await _showNewExpenseEditor(
       ExpenseEntry(
-        name: selected?.name ?? type.label,
-        type: type,
-        unitPrice: selected?.unitPrice ?? 0,
-        isPerDozen: selected?.isPerDozen ?? true,
-        payerId: selected?.payerId,
+        name: stock?.name ?? choice.type.label,
+        type: choice.type,
+        unitPrice: stock?.unitPrice ?? 0,
+        isPerDozen: stock?.isPerDozen ?? true,
+        payerId: stock?.payerId,
       ),
     );
   }
@@ -316,10 +261,16 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                             fontSize: 16,
                             fontWeight: FontWeight.w900,
                             letterSpacing: 1.2)),
-                    Text(
-                      '${_selectedDate.year}/${_selectedDate.month}/${_selectedDate.day}',
-                      style: const TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.normal),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.calendar_today_outlined, size: 12),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${_selectedDate.year}/${_selectedDate.month}/${_selectedDate.day}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -327,18 +278,11 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
             ),
             centerTitle: true,
             actions: [
-              IconButton(
-                icon: const Icon(Icons.inventory_2_outlined),
-                tooltip: '在庫管理',
-                onPressed: _showStockManager,
-              ),
-              IconButton(
-                icon: const Icon(Icons.history),
-                tooltip: '履歴',
-                onPressed: _showHistory,
-              ),
               PopupMenuButton<String>(
+                tooltip: '費用計算メニュー',
                 onSelected: (value) async {
+                  if (value == 'stock') _showStockManager();
+                  if (value == 'history') _showHistory();
                   if (value == 'reset') {
                     final confirm = await showDialog<bool>(
                       context: context,
@@ -356,7 +300,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                         ],
                       ),
                     );
-                    if (confirm == true) {
+                    if (confirm == true && mounted) {
                       setState(() {
                         _entries.clear();
                         _manualMaleCollection = null;
@@ -366,6 +310,22 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                   }
                 },
                 itemBuilder: (context) => [
+                  const PopupMenuItem(
+                    value: 'stock',
+                    child: ListTile(
+                      leading: Icon(Icons.inventory_2_outlined),
+                      title: Text('在庫管理'),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'history',
+                    child: ListTile(
+                      leading: Icon(Icons.history),
+                      title: Text('履歴'),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
                   const PopupMenuItem(
                       value: 'reset',
                       child: ListTile(
@@ -387,7 +347,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                     child: _entries.isEmpty
                         ? _buildEmptyState()
                         : ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                             itemCount: _entries.length,
                             separatorBuilder: (context, index) =>
                                 const SizedBox(height: 12),
@@ -399,18 +359,8 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
               ),
             ],
           ),
-          bottomSheet: _entries.isEmpty
-              ? null
-              : _buildFeeNavigationPanel(totalAmount, activePlayers),
-          floatingActionButton: Padding(
-            padding: const EdgeInsets.only(bottom: 100),
-            child: FloatingActionButton.extended(
-              heroTag: 'add_expense',
-              onPressed: _showAddExpenseTypeSelector,
-              icon: const Icon(Icons.add),
-              label: const Text('出費を追加'),
-            ),
-          ),
+          bottomNavigationBar:
+              _buildFeeNavigationPanel(totalAmount, activePlayers),
         );
       },
     );
@@ -429,9 +379,6 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                 color: theme.colorScheme.outline,
                 fontWeight: FontWeight.bold,
                 fontSize: 16)),
-        const SizedBox(height: 8),
-        const Text('右下のボタンから出費を追加してください',
-            style: TextStyle(color: Colors.grey, fontSize: 13)),
       ],
     );
   }
@@ -589,60 +536,40 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
   Widget _buildFeeNavigationPanel(
       double totalAmount, List<Player> activePlayers) {
     final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
-              blurRadius: 20,
-              offset: const Offset(0, -4)),
-        ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween, // 両端に配置
-        children: [
-          // 左側：合計金額
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Material(
+      color: theme.colorScheme.surface,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
             children: [
-              const Text('合計金額',
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.grey)),
-              Text('¥${totalAmount.toStringAsFixed(0)}',
-                  style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w900,
-                      color: theme.colorScheme.primary,
-                      height: 1.2)),
+              if (_entries.isNotEmpty)
+                Text(
+                  '合計 ¥${totalAmount.toStringAsFixed(0)}',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              TextButton.icon(
+                onPressed: _showAddExpenseTypeSelector,
+                icon: const Icon(Icons.add),
+                label: const Text('出費を追加'),
+              ),
+              if (_entries.isNotEmpty)
+                FilledButton(
+                  onPressed: () =>
+                      _showSettlementSheet(totalAmount, activePlayers),
+                  child: const Text('支払調整'),
+                ),
             ],
           ),
-
-          // 右側：ボタン（幅をコンテンツに合わせる）
-          SizedBox(
-            height: 50, // 高さを少し抑えてスマートに
-            child: FilledButton.icon(
-              onPressed: () => _showSettlementSheet(totalAmount, activePlayers),
-              icon: const Icon(Icons.calculate_outlined, size: 20),
-              label: const Text('支払調整',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                // 文字の横に適切な余白
-                backgroundColor: theme.colorScheme.primary,
-                foregroundColor: theme.colorScheme.onPrimary,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16)),
-                elevation: 0,
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
