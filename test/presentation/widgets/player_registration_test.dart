@@ -25,7 +25,7 @@ void main() {
       child: const MaterialApp(home: PlayerListScreen()),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('新規追加'));
+    await tester.tap(find.byTooltip('新規追加'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('1人ずつ登録'));
     await tester.pumpAndSettle();
