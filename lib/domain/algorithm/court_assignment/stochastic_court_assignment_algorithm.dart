@@ -76,7 +76,15 @@ class StochasticCourtAssignmentAlgorithm implements CourtAssignmentAlgorithm {
         }
       }
     }
-    return bestSession;
+    final selected = {
+      for (final player in [...bestState.selectedMales, ...bestState.selectedFemales])
+        player.player.id: player,
+    };
+    final games = [
+      for (final game in bestSession.games)
+        gameEvaluator.preferRecentPartnerVariety(game, selected),
+    ];
+    return SessionScore(bestSession.score, games);
   }
 
   SessionScore _evaluate(
