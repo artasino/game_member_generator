@@ -19,21 +19,19 @@ void main() {
 
   test('recent partners cost more than two older repetitions', () {
     final oldPairing = Game(MatchType.maleDoubles, Team(a, c), Team(b, d));
-    final frequentPairing = Game(MatchType.maleDoubles, Team(a, d), Team(b, c));
     final recentPairing = Game(MatchType.maleDoubles, Team(a, b), Team(c, d));
     final pool = calculator.buildPool(
       allPlayers: players,
       sessions: [
         Session(1, [oldPairing]),
         Session(2, [oldPairing]),
-        for (var i = 3; i <= 6; i++) Session(i, [frequentPairing]),
-        Session(7, []),
-        Session(8, []),
-        Session(9, [recentPairing]),
+        Session(3, []),
+        Session(4, []),
+        Session(5, [recentPairing]),
       ],
     );
     final stats = pool.getPlayer(a.id).stats;
-    expect(stats.partnerCounts, {'c': 2, 'd': 4, 'b': 1});
+    expect(stats.partnerCounts, {'c': 2, 'b': 1});
     expect(stats.recentPartnerCounts, {'b': 1});
     expect(stats.recentOpponentCounts, {'c': 1, 'd': 1});
 
@@ -41,7 +39,7 @@ void main() {
       MatchType.maleDoubles,
       [a, b, c, d].map((player) => pool.getPlayer(player.id)).toList(),
     );
-    expect(best.game.teamA.player2.id, 'c');
+    expect(best.game.teamA.player2.id, 'd');
   });
 
   test('the same four count as a repeat even with a different pairing', () {

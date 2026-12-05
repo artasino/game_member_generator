@@ -176,14 +176,10 @@ class GameEvaluator {
             Team(pattern[2].player, pattern[3].player));
       }
     }
-    final players = patterns.first;
-    final leader = players.reduce((a, b) =>
-        a.player.id.compareTo(b.player.id) <= 0 ? a : b);
-    final rosterStats = leader.stats;
-    if (rosterStats.courtRosterCounts.isEmpty) {
-      return GameScore(minScore, bestGame);
-    }
+    final players = patterns.first.toList()
+      ..sort((a, b) => a.player.id.compareTo(b.player.id));
     final key = Game.rosterKey(players.map((p) => p.player.id).toList());
+    final rosterStats = players.first.stats;
     final rosterPenalty = _repeatPenalty(
       rosterStats.courtRosterCounts[key],
       rosterStats.recentCourtRosterCounts[key],
