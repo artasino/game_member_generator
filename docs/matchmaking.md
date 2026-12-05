@@ -111,3 +111,19 @@ flowchart TD
 - 同じペア、同じ対戦相手、同じ4人の繰り返しのうち、どれを優先して避けるか。
 - 組み合わせの偏りを評価する際、直近何試合を特に重視するか。
 - 個人ごとの出場機会の公平さを評価する際、遅刻・早退した人が参加可能だったラウンド数をどう扱うか。
+
+## 探索変更の比較
+
+変更前と変更後のチェックアウトそれぞれに同じ `test/benchmark/matchmaking_benchmark.dart` を置き、同じブラウザと端末で次を実行する。Chromeの場所を明示する場合は `CHROME_EXECUTABLE` に実行ファイルのパスを設定する。
+
+```sh
+flutter test --platform chrome --reporter expanded test/benchmark/matchmaking_benchmark.dart
+```
+
+出力の `MATCHMAKING_BENCHMARK` 行をシナリオ・シードで突き合わせる。1面と2面の交互利用、男女比の偏り、同時出場制限の3ケースとも、固定履歴・固定シード・探索反復10,000回で実行する。最長の連続休み・2回以上休む人数・男女の平均出場回数差・ペア・対戦相手・同じ4人の直近3ラウンドと累計の重複を比較する。時間はブラウザ内のコート割生成にかかったマイクロ秒で、端末や初回実行の影響を受けるため複数回の結果で比べる。
+
+それぞれの標準出力を `before.log` と `after.log` に保存すると、次のコマンドで指標ごとの変更前・変更後・差分をタブ区切りで一覧にできる。
+
+```sh
+python3 tool/compare_matchmaking_benchmark.py before.log after.log
+```
