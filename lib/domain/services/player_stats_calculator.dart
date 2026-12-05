@@ -1,4 +1,3 @@
-import '../entities/game.dart';
 import '../entities/gender.dart';
 import '../entities/match_type.dart';
 import '../entities/player.dart';
@@ -9,8 +8,6 @@ import '../entities/session.dart';
 
 /// セッション履歴からプレイヤー統計を構築するドメインサービス
 class PlayerStatsCalculator {
-  static const _recentRoundCount = 3;
-
   PlayerStatsPool buildPool({
     required List<Player> allPlayers,
     required List<Session> sessions,
@@ -26,11 +23,6 @@ class PlayerStatsCalculator {
     for (final session in sessions) {
       _collectGameStats(session: session, accumulator: accumulator);
       _collectRestStats(session: session, accumulator: accumulator);
-    }
-
-    final recent = _StatsAccumulator.initialize(allPlayers);
-    for (final session in sessions.reversed.take(_recentRoundCount)) {
-      _collectGameStats(session: session, accumulator: recent);
     }
 
     final sessionsSinceLastRest =
@@ -74,10 +66,6 @@ class PlayerStatsCalculator {
               typeCounts: accumulator.typeCounts[player.id] ?? {},
               partnerCounts: accumulator.partnerCounts[player.id] ?? {},
               opponentCounts: accumulator.opponentCounts[player.id] ?? {},
-              recentPartnerCounts: recent.partnerCounts[player.id] ?? {},
-              recentOpponentCounts: recent.opponentCounts[player.id] ?? {},
-              courtRosterCounts: accumulator.courtRosterCounts[player.id] ?? {},
-              recentCourtRosterCounts: recent.courtRosterCounts[player.id] ?? {},
               restTogetherCounts:
                   accumulator.restTogetherCounts[player.id] ?? {},
               restedLastTime: sessions.isNotEmpty &&
@@ -129,12 +117,6 @@ class PlayerStatsCalculator {
     for (final game in session.games) {
       final teamA = [game.teamA.player1, game.teamA.player2];
       final teamB = [game.teamB.player1, game.teamB.player2];
-      final ids = [...teamA, ...teamB].map((p) => p.id).toList()..sort();
-      final rosters = accumulator.courtRosterCounts[ids.first];
-      if (rosters != null) {
-        final key = Game.rosterKey(ids);
-        rosters.update(key, (count) => count + 1, ifAbsent: () => 1);
-      }
 
       _recordPlayerInGame(
         player: teamA[0],
@@ -266,7 +248,6 @@ class _StatsAccumulator {
   final Map<String, Map<MatchType, int>> typeCounts;
   final Map<String, Map<String, int>> partnerCounts;
   final Map<String, Map<String, int>> opponentCounts;
-  final Map<String, Map<String, int>> courtRosterCounts;
   final Map<String, Map<String, int>> restTogetherCounts;
   final Map<String, MatchType?> lastMatchType;
 
@@ -276,7 +257,6 @@ class _StatsAccumulator {
     required this.typeCounts,
     required this.partnerCounts,
     required this.opponentCounts,
-    required this.courtRosterCounts,
     required this.restTogetherCounts,
     required this.lastMatchType,
   });
@@ -306,7 +286,6 @@ class _StatsAccumulator {
       typeCounts: typeCounts,
       partnerCounts: partnerCounts,
       opponentCounts: opponentCounts,
-      courtRosterCounts: {for (final player in players) player.id: {}},
       restTogetherCounts: restTogetherCounts,
       lastMatchType: lastMatchType,
     );

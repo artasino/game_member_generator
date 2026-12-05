@@ -126,7 +126,7 @@ class GameEvaluator {
       penalty += _calculateSameTypeAsPrevious(ps, type);
     }
 
-    // FD はペア分けに重複点を加えない。同じ4人の再戦は別に評価する。
+    // FD (Fixed Doubles) の場合はペアや対戦相手の重複を評価しない（試合数・種目のみを考慮）
     if (type == MatchType.fixedDoubles) {
       return penalty;
     }
@@ -176,16 +176,7 @@ class GameEvaluator {
             Team(pattern[2].player, pattern[3].player));
       }
     }
-    final players = patterns.first.toList()
-      ..sort((a, b) => a.player.id.compareTo(b.player.id));
-    final key = Game.rosterKey(players.map((p) => p.player.id).toList());
-    final rosterStats = players.first.stats;
-    final rosterPenalty = _repeatPenalty(
-      rosterStats.courtRosterCounts[key],
-      rosterStats.recentCourtRosterCounts[key],
-      PenaltyWeights.courtRosterRepeat,
-    );
-    return GameScore(minScore + rosterPenalty, bestGame);
+    return GameScore(minScore, bestGame);
   }
 
   // score is minus (gain for resting last time)
@@ -266,20 +257,12 @@ class GameEvaluator {
 
   double _calculatePairCountPenalty(PlayerWithStats p1, PlayerWithStats p2,
       PlayerWithStats p3, PlayerWithStats p4) {
-    return _pairRepeatPenalty(p1, p2) + _pairRepeatPenalty(p3, p4);
-  }
-
-  double _pairRepeatPenalty(PlayerWithStats player, PlayerWithStats partner) {
-    return _repeatPenalty(
-      player.stats.partnerCounts[partner.player.id],
-      player.stats.recentPartnerCounts[partner.player.id],
-      PenaltyWeights.pairRepeat,
-    );
-  }
-
-  double _repeatPenalty(int? total, int? recent, double weight) {
-    return ((total ?? 0) + (recent ?? 0) * PenaltyWeights.recentRepeatBonus) *
-        weight;
+    var penalty = 0.0;
+    penalty +=
+        (p1.stats.partnerCounts[p2.player.id] ?? 0) * PenaltyWeights.pairRepeat;
+    penalty +=
+        (p3.stats.partnerCounts[p4.player.id] ?? 0) * PenaltyWeights.pairRepeat;
+    return penalty;
   }
 
   double _calculateOpponentCountPenalty(PlayerWithStats p1, PlayerWithStats p2,
@@ -289,11 +272,8 @@ class GameEvaluator {
 
     for (var p in [p1, p2]) {
       for (var opp in opponentsA) {
-        penalty += _repeatPenalty(
-          p.stats.opponentCounts[opp.player.id],
-          p.stats.recentOpponentCounts[opp.player.id],
-          PenaltyWeights.opponentRepeat,
-        );
+        penalty += (p.stats.opponentCounts[opp.player.id] ?? 0) *
+            PenaltyWeights.opponentRepeat;
       }
     }
     return penalty;
