@@ -17,6 +17,11 @@ class PlayerStats {
   /// このプレイヤーが誰と何回対戦（敵）したか (key: Player.id, value: 回数)
   final Map<String, int> opponentCounts;
 
+  final Map<String, int> recentPartnerCounts;
+  final Map<String, int> recentOpponentCounts;
+  final Map<String, int> courtRosterCounts;
+  final Map<String, int> recentCourtRosterCounts;
+
   /// このプレイヤーが誰と一緒に休んだか (key: Player.id, value: 回数)
   final Map<String, int> restTogetherCounts;
 
@@ -38,6 +43,10 @@ class PlayerStats {
     required this.typeCounts,
     required this.partnerCounts,
     required this.opponentCounts,
+    this.recentPartnerCounts = const {},
+    this.recentOpponentCounts = const {},
+    this.courtRosterCounts = const {},
+    this.recentCourtRosterCounts = const {},
     this.restTogetherCounts = const {},
     this.restedLastTime = false,
     this.sessionsSinceLastRest = 99,

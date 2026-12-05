@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'gender.dart';
 import 'match_type.dart';
 import 'player.dart';
@@ -9,6 +11,10 @@ class Game {
   final Team teamB;
 
   Game(this.type, this.teamA, this.teamB);
+
+  /// Encodes IDs in sorted order, independently of teams and court number.
+  static String rosterKey(List<String> playerIds) =>
+      jsonEncode([...playerIds]..sort());
 
   Game swapPlayers(Player first, Player second) {
     final nextTeamA = teamA.swapPlayers(first, second);

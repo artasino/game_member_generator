@@ -18,6 +18,10 @@ class PenaltyWeights {
   /// ペア回数ペナルティ
   static const double pairRepeat = 100.0;
 
+  /// 直近の重複は累計に含めたうえで、この倍率分を加算する。
+  static const double recentRepeatBonus = 2.0;
+  static const double courtRosterRepeat = 50.0;
+
   /// 敵対回数ペナルティ
   static const double opponentRepeat = 10.0;
 }
