@@ -14,6 +14,7 @@ import '../../domain/entities/shuttle_usage_record.dart';
 import '../../domain/repository/expense_repository.dart';
 import '../../domain/repository/shuttle_stock_repository.dart';
 import '../../domain/repository/shuttle_usage_repository.dart';
+import '../../domain/services/expense_settlement.dart';
 import '../di/app_scope.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -905,48 +906,13 @@ class _SettlementSheetState extends State<_SettlementSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final maleCount =
-        widget.activePlayers.where((p) => p.gender == Gender.male).length;
-    final femaleCount =
-        widget.activePlayers.where((p) => p.gender == Gender.female).length;
-    final totalCount = maleCount + femaleCount;
-
-    double maleShare = 0;
-    double femaleShare = 0;
-
-    if (!widget.useGenderSplit) {
-      final perPerson = totalCount > 0 ? widget.totalAmount / totalCount : 0.0;
-      maleShare = perPerson;
-      femaleShare = perPerson;
-    } else {
-      for (var entry in widget.entries) {
-        final amount = entry.total;
-        switch (entry.target) {
-          case SplitTarget.all:
-            if (totalCount > 0) {
-              final share = amount / totalCount;
-              maleShare += share;
-              femaleShare += share;
-            }
-          case SplitTarget.male:
-            if (maleCount > 0) {
-              maleShare += amount / maleCount;
-            }
-          case SplitTarget.female:
-            if (femaleCount > 0) {
-              femaleShare += amount / femaleCount;
-            }
-        }
-      }
-    }
-
-    final mSuggested = maleShare.ceil();
-    final fSuggested = femaleShare.ceil();
-
-    final mCol = _m ?? ((mSuggested / 100).ceil() * 100);
-    final fCol = _f ?? ((fSuggested / 100).ceil() * 100);
-    final totalCollection = (mCol * maleCount) + (fCol * femaleCount);
-    final balance = totalCollection - widget.totalAmount;
+    final settlement = calculateExpenseSettlement(
+      entries: widget.entries,
+      activePlayers: widget.activePlayers,
+      useGenderSplit: widget.useGenderSplit,
+      manualMaleCollection: _m,
+      manualFemaleCollection: _f,
+    );
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
@@ -967,7 +933,11 @@ class _SettlementSheetState extends State<_SettlementSheet> {
           ),
           const SizedBox(height: 24),
           _buildSummaryCard(
-              theme, widget.totalAmount, totalCollection, balance),
+            theme,
+            widget.totalAmount,
+            settlement.totalCollection,
+            settlement.balance,
+          ),
           const SizedBox(height: 32),
           Text('集金額の設定',
               style: theme.textTheme.titleMedium
@@ -975,8 +945,8 @@ class _SettlementSheetState extends State<_SettlementSheet> {
           const SizedBox(height: 12),
           _buildCollectionInput(
             label: widget.useGenderSplit ? '男子の集金額' : '1人あたりの集金額',
-            suggested: mSuggested,
-            value: mCol,
+            suggested: settlement.maleSuggested,
+            value: settlement.maleCollection,
             color: Colors.blue,
             onChanged: (v) {
               setState(() => _m = int.tryParse(v));
@@ -987,8 +957,8 @@ class _SettlementSheetState extends State<_SettlementSheet> {
             const SizedBox(height: 16),
             _buildCollectionInput(
               label: '女子の集金額',
-              suggested: fSuggested,
-              value: fCol,
+              suggested: settlement.femaleSuggested,
+              value: settlement.femaleCollection,
               color: Colors.pink,
               onChanged: (v) {
                 setState(() => _f = int.tryParse(v));
@@ -997,7 +967,7 @@ class _SettlementSheetState extends State<_SettlementSheet> {
             ),
           ],
           const SizedBox(height: 32),
-          _buildPayerList(theme),
+          _buildPayerList(settlement.payerTotals),
           const SizedBox(height: 40),
           SizedBox(
             width: double.infinity,
@@ -1118,14 +1088,7 @@ class _SettlementSheetState extends State<_SettlementSheet> {
     );
   }
 
-  Widget _buildPayerList(ThemeData theme) {
-    final Map<String, double> payerTotals = {};
-    final nameById = {for (final p in widget.activePlayers) p.id: p.name};
-    for (final entry in widget.entries) {
-      final payerName = nameById[entry.payerId] ?? '未設定';
-      payerTotals[payerName] = (payerTotals[payerName] ?? 0) + entry.total;
-    }
-
+  Widget _buildPayerList(Map<String, double> payerTotals) {
     if (payerTotals.isEmpty) return const SizedBox.shrink();
 
     return Column(
