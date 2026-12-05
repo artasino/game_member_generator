@@ -50,6 +50,31 @@ void main() {
     return PlayerStatsPool(players);
   }
 
+  test('the same seed reproduces the ordered court assignment', () {
+    final seededAlgorithm = BalancedMatchAlgorithm(
+      courtAssignmentAlgorithm: StochasticCourtAssignmentAlgorithm(
+        gameEvaluator: evaluator,
+        seed: 123,
+      ),
+    );
+    final players = [
+      for (var i = 0; i < 6; i++) p('m$i', Gender.male),
+      for (var i = 0; i < 6; i++) p('f$i', Gender.female),
+    ];
+
+    List<List<String>> generate() => seededAlgorithm.generateMatches(
+          matchTypes: [MatchType.mixedDoubles, MatchType.mixedDoubles],
+          playerPool: toPool(players),
+        ).map((game) => [
+              game.teamA.player1.id,
+              game.teamA.player2.id,
+              game.teamB.player1.id,
+              game.teamB.player2.id,
+            ]).toList();
+
+    expect(generate(), generate());
+  });
+
   group('BalancedMatchAlgorithm', () {
     test('基本的なマッチ生成: 必要な人数が選出されること', () {
       final males = [
