@@ -9,6 +9,8 @@ import 'package:game_member_generator/domain/entities/match_type.dart';
 import 'package:game_member_generator/domain/entities/player_with_stats.dart';
 
 class StochasticCourtAssignmentAlgorithm implements CourtAssignmentAlgorithm {
+  static const _maxEqualPositionSwaps = 8;
+
   final GameEvaluator gameEvaluator;
 
   final int? seed;
@@ -51,6 +53,8 @@ class StochasticCourtAssignmentAlgorithm implements CourtAssignmentAlgorithm {
     SessionScore bestSession = _evaluate(state, types, previousMaleSelections,
         previousFemaleSelections, strongRestThreshold);
 
+    var bestState = state;
+    var equalPositionSwaps = 0;
     for (int i = 0; i < loopCount; i++) {
       final newState = state.copyWithSwap();
       final nextScore = _evaluate(newState, types, previousMaleSelections,
@@ -58,9 +62,18 @@ class StochasticCourtAssignmentAlgorithm implements CourtAssignmentAlgorithm {
 
       if (nextScore.score < bestSession.score) {
         bestSession = nextScore;
-        state = newState;
+        bestState = state = newState;
+        equalPositionSwaps = 0;
         dev.log('Best score: ${bestSession.score.toStringAsFixed(2)} at $i',
             name: "stochastic_algo");
+      } else if (nextScore.score == bestSession.score &&
+          state.isPositionSwap(newState)) {
+        // Walk across equal layouts without changing the selected roster.
+        state = newState;
+        if (++equalPositionSwaps == _maxEqualPositionSwaps) {
+          state = bestState;
+          equalPositionSwaps = 0;
+        }
       }
     }
     return bestSession;
@@ -150,6 +163,12 @@ class AlgorithmsState {
     picked.addAll(sortedCandidates.take(needed));
     return picked;
   }
+
+  bool isPositionSwap(AlgorithmsState next) =>
+      identical(benchMales, next.benchMales) &&
+      identical(benchFemales, next.benchFemales) &&
+      (!identical(selectedMales, next.selectedMales) ||
+          !identical(selectedFemales, next.selectedFemales));
 
   AlgorithmsState copyWithSwap() {
     final isMale = _random.nextBool();
