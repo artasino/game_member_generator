@@ -41,6 +41,7 @@ class SessionNotifier extends ChangeNotifier {
 
   List<Session> _sessions = [];
   final List<List<Session>> _undoStack = [];
+  Future<void> _pendingHistoryMutation = Future.value();
 
   /// 保存されている全セッション（試合履歴）のリスト
   List<Session> get sessions => _sessions;
@@ -99,11 +100,10 @@ class SessionNotifier extends ChangeNotifier {
     return result;
   }
 
-  Future<void> onPlayersUpdated() async {
-    _invalidateStatsCaches();
+  Future<void> onPlayersUpdated() => _serializeHistoryMutation(() async {
     await _updateStats();
     notifyListeners();
-  }
+  });
 
   Future<void> _updateStats() async {
     final allPlayers = await _playerRepository.getAll();
@@ -196,12 +196,16 @@ class SessionNotifier extends ChangeNotifier {
     AutoMatchRecommendation? recommendation,
     Set<String> specifiedRestIds = const {},
   }) async {
+    if (_isGenerating) return;
     _isGenerating = true;
     notifyListeners();
 
     try {
       await _initialRefresh;
-      final poolForGeneration = getPlayerStatsPoolForRecalculation(sessionIndex);
+      final history = _sessions;
+      final poolForGeneration = getPlayerStatsPoolForRecalculation(
+        sessionIndex,
+      );
       final generated = await _generationPlanner.recalculate(
         settings,
         poolForGeneration,
@@ -213,16 +217,11 @@ class SessionNotifier extends ChangeNotifier {
         generated.games,
         restingPlayers: generated.restingPlayers,
       );
-      _pushUndoState();
-      await sessionRepository.update(updatedSession);
-
-      final index =
-          _sessions.indexWhere((session) => session.index == sessionIndex);
-      if (index != -1) {
-        _sessions[index] = updatedSession;
-      }
+      await _serializeHistoryMutation(() async {
+        if (!identical(history, _sessions)) return;
+        await _updateStoredSession(updatedSession);
+      });
     } finally {
-      await _updateStats();
       _isGenerating = false;
       notifyListeners();
     }
@@ -282,6 +281,7 @@ class SessionNotifier extends ChangeNotifier {
       return await _saveGeneratedSession(
         selected.settings,
         selected.result,
+        isCurrent: isCurrent,
         childcareIds: selected.childcareIds,
         declinedConfiguration: declinedConfiguration,
       );
@@ -291,12 +291,14 @@ class SessionNotifier extends ChangeNotifier {
     }
   }
 
-  Future<int> _saveGeneratedSession(
+  Future<int?> _saveGeneratedSession(
     CourtSettings settings,
     MatchGenerationResult generated, {
+    required bool Function() isCurrent,
     Set<String> childcareIds = const {},
     String? declinedConfiguration,
-  }) async {
+  }) => _serializeHistoryMutation(() async {
+    if (!isCurrent()) return null;
     await courtSettingsRepository.update(settings);
     final nextIndex = _sessions.length + 1;
     final newSession = Session(
@@ -306,76 +308,103 @@ class SessionNotifier extends ChangeNotifier {
       childcarePlayerIds: childcareIds,
     );
 
-    _pushUndoState();
-    await sessionRepository.add(newSession);
+    await _commitHistory([
+      ..._sessions,
+      newSession,
+    ], persist: () => sessionRepository.add(newSession));
     _declinedRotationConfiguration = declinedConfiguration;
-    await _refresh();
     return nextIndex;
-  }
+  });
 
-  Future<void> swapPlayers(Session session, Player p1, Player p2) async {
-    final newGames = session.games
-        .map((game) => game.swapPlayers(p1, p2))
-        .toList(growable: false);
+  Future<void> swapPlayers(Session session, Player p1, Player p2) =>
+      _serializeHistoryMutation(() async {
+        final index = _sessions.indexWhere((s) => s.index == session.index);
+        if (index == -1 || !identical(session, _sessions[index])) return;
+        final newGames = session.games
+            .map((game) => game.swapPlayers(p1, p2))
+            .toList(growable: false);
 
-    final newResting = session.restingPlayers.map((player) {
-      if (player.id == p1.id) return p2;
-      if (player.id == p2.id) return p1;
-      return player;
-    }).toList(growable: false);
+        final newResting = session.restingPlayers
+            .map((player) {
+              if (player.id == p1.id) return p2;
+              if (player.id == p2.id) return p1;
+              return player;
+            })
+            .toList(growable: false);
 
-    await updateSession(
-      session.copyWith(games: newGames, restingPlayers: newResting),
-    );
-  }
+        final updated = session.copyWith(
+          games: newGames,
+          restingPlayers: newResting,
+        );
+        final next = List<Session>.of(_sessions)..[index] = updated;
+        await _commitHistory(
+          next,
+          persist: () => sessionRepository.update(updated),
+        );
+      });
 
-  Future<void> updateSession(Session session) async {
+  Future<void> updateSession(Session session) =>
+      _serializeHistoryMutation(() => _updateStoredSession(session));
+
+  Future<void> _updateStoredSession(Session session) async {
     final index = _sessions.indexWhere((s) => s.index == session.index);
-    if (index != -1) {
-      _pushUndoState();
-      _sessions[index] = session;
-      await sessionRepository.update(session);
-      await _updateStats();
-      notifyListeners();
-    }
+    if (index == -1) return;
+    final next = List<Session>.of(_sessions)..[index] = session;
+    await _commitHistory(next, persist: () => sessionRepository.update(session));
   }
 
-  Future<void> clearHistory() async {
+  Future<void> clearHistory() => _serializeHistoryMutation(() async {
     if (_sessions.isEmpty) return;
-    _pushUndoState();
-    _invalidateStatsCaches();
-    await sessionRepository.clear();
+    await _commitHistory([]);
     _declinedRotationConfiguration = null;
-    await _refresh();
-  }
+  });
 
-  Future<void> deleteSession(int sessionIndex) async {
-    if (_sessions.every((session) => session.index != sessionIndex)) return;
-    _pushUndoState();
-    _invalidateStatsCaches();
-    final remaining = _sessions
-        .where((session) => session.index != sessionIndex)
-        .toList(growable: false);
-    final reindexed = remaining
-        .asMap()
-        .entries
-        .map((entry) => entry.value.copyWith(index: entry.key + 1))
-        .toList(growable: false);
+  Future<void> deleteSession(int sessionIndex) =>
+      _serializeHistoryMutation(() async {
+        if (_sessions.every((session) => session.index != sessionIndex)) return;
+        final remaining = _sessions.where((s) => s.index != sessionIndex);
+        final reindexed = [
+          for (final (index, session) in remaining.indexed)
+            session.copyWith(index: index + 1),
+        ];
+        await _commitHistory(reindexed);
+      });
 
-    await sessionRepository.clear();
-    for (final session in reindexed) {
-      await sessionRepository.add(session);
-    }
-
-    await _refresh();
-  }
-
-  Future<void> revertToPreviousState() async {
+  Future<void> revertToPreviousState() => _serializeHistoryMutation(() async {
     if (_undoStack.isEmpty) return;
+    await _commitHistory(_undoStack.last, undo: true);
+  });
+
+  Future<T> _serializeHistoryMutation<T>(Future<T> Function() mutate) {
+    final result = _pendingHistoryMutation.then((_) async {
+      await _initialRefresh;
+      return mutate();
+    });
+    _pendingHistoryMutation = result.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace __) {},
+    );
+    return result;
+  }
+
+  Future<void> _commitHistory(
+    List<Session> next, {
+    Future<void> Function()? persist,
+    bool undo = false,
+  }) async {
+    final players = await _playerRepository.getAll();
+    final pool = _buildPoolForSessions(players, next);
+    await (persist?.call() ?? sessionRepository.replaceAll(next));
+    if (undo) {
+      _undoStack.removeLast();
+    } else {
+      _pushUndoState();
+    }
+    _sessions = next;
+    _allPlayersCache = players;
+    _cachedPool = pool;
     _invalidateStatsCaches();
-    final previous = _undoStack.removeLast();
-    await _replaceAllSessions(previous);
-    await _refresh();
+    notifyListeners();
   }
 
   void _invalidateStatsCaches() {
@@ -398,13 +427,6 @@ class SessionNotifier extends ChangeNotifier {
               restingPlayers: List.of(s.restingPlayers),
             ))
         .toList(growable: false);
-  }
-
-  Future<void> _replaceAllSessions(List<Session> nextSessions) async {
-    await sessionRepository.clear();
-    for (final session in nextSessions) {
-      await sessionRepository.add(session);
-    }
   }
 
   Future<CourtSettings> getCurrentSettings() async {

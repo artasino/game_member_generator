@@ -53,6 +53,22 @@ class SqliteSessionHistoryRepository implements SessionHistoryRepository {
   }
 
   @override
+  Future<void> replaceAll(List<Session> sessions) async {
+    final db = await _dbHelper.database;
+    await db.transaction((transaction) async {
+      final batch = transaction.batch();
+      batch.delete(_tableName);
+      for (final session in sessions) {
+        batch.insert(_tableName, {
+          'id': session.index,
+          'content': jsonEncode(session.toJson()),
+        });
+      }
+      await batch.commit(noResult: true);
+    });
+  }
+
+  @override
   Future<void> delete(int sessionIndex) async {
     final db = await _dbHelper.database;
     await db.delete(
