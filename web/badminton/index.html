@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>バドミントンの組み合わせ・乱数表を自動生成 | Game Member Generator</title>
-  <meta name="description" content="バドミントンのダブルス練習会で、男子・女子・混合のコート割、ペア、対戦相手、休憩メンバーをラウンドごとに決められます。">
+  <title>バドミントンのダブルス組み合わせアプリ | Game Member Generator</title>
+  <meta name="description" content="バドミントンのダブルス練習会で使える組み合わせアプリ。ブラウザで開き、参加人数とコート数に合わせてペア・対戦相手・休憩を自動で決めます。">
   <link rel="canonical" href="https://game-member-generator.web.app/badminton/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="ja_JP">
-  <meta property="og:title" content="バドミントンの組み合わせ・乱数表を自動生成 | Game Member Generator">
-  <meta property="og:description" content="バドミントンのダブルス練習会で、男子・女子・混合のコート割、ペア、対戦相手、休憩メンバーをラウンドごとに決められます。">
+  <meta property="og:title" content="バドミントンのダブルス組み合わせアプリ | Game Member Generator">
+  <meta property="og:description" content="バドミントンのダブルス練習会で使える組み合わせアプリ。ブラウザで開き、参加人数とコート数に合わせてペア・対戦相手・休憩を自動で決めます。">
   <meta property="og:url" content="https://game-member-generator.web.app/badminton/">
   <meta property="og:image" content="https://game-member-generator.web.app/guide/match-example.webp">
   <meta property="og:image:alt" content="Game Member Generatorの試合画面">
@@ -26,13 +26,9 @@
   <main class="container">
     <div class="hero">
       <div>
-        <h1>バドミントンの組み合わせ・乱数表を自動生成</h1>
-        <p class="intro">バドミントンの練習会で、コートごとのペア・対戦相手・休憩メンバーを、前の試合までの履歴を使って1ラウンドずつ決めます。</p>
+        <h1>バドミントンのダブルス組み合わせアプリ</h1>
+        <p class="intro">ブラウザで開いて、参加者とコート数を設定するだけ。バドミントンのダブルス練習会で、ペア・対戦相手・休憩メンバーを前の試合までの履歴をもとに決めます。</p>
         <a class="button" href="/">アプリを開く</a>
-        <aside class="family" aria-labelledby="family">
-          <h2 id="family">夫婦で交代しながら子守りができる</h2>
-          <p>メンバー編集の「同時出場制限」で相手を選ぶと、組み合わせを作るときに、夫婦が別々のコートでも同じラウンドに入らないようにできます。たとえば先に子どもを見る側が決まっているなら、試合の設定で「休む側を選ぶ」または選外候補の名前を押して、今回休む人を指定できます。対象のペアが複数いるときは、条件に応じて子守り担当の偏りも抑えます。</p>
-        </aside>
       </div>
       <figure>
         <img src="/guide/match-example.webp" alt="サンプル参加者で生成したコート別の組み合わせと休憩メンバー" width="430" height="620">
@@ -48,11 +44,35 @@
         </dl>
     </section>
     <section aria-labelledby="example">
-      <h2 id="example">複数面のバドミントン練習会で使う</h2>
-      <p>12人で2面を使う練習会では、8人が出場し、4人が休憩します。男子・女子ダブルスを優先する「男女別」、ミックスを優先する「混合」、出場・休憩の履歴をもとに種目を選ぶ「最適」から方針を選べます。練習途中にコートが1面になったら、次のラウンドで設定を変えられます。</p>
-      <p><a href="/guide/#example">最初の試合を作る手順を見る</a></p>
-      <a class="button" href="/">アプリを開く</a>
+      <h2 id="example">12人・2面でダブルスを回す例</h2>
+      <p>男子6人・女子6人で「男女別」を選び、男子ダブルスと女子ダブルスを1面ずつ使う例です。1回目は8人が出場し、4人が休憩します。2回目は休憩した人を入れながら、ペアも組み替えます。</p>
+      <table class="match-example">
+        <caption>試合回しのイメージ（A〜Lは仮の参加者）</caption>
+        <thead>
+          <tr><th scope="col">割り当て</th><th scope="col">1回目</th><th scope="col">2回目</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">1面・男子</th><td>A・B 対 C・D</td><td>A・E 対 C・F</td></tr>
+          <tr><th scope="row">2面・女子</th><td>G・H 対 I・J</td><td>G・K 対 I・L</td></tr>
+          <tr><th scope="row">休憩</th><td>E・F・K・L</td><td>B・D・H・J</td></tr>
+        </tbody>
+      </table>
+      <p>固定の乱数表と同じようにコートごとの組み合わせを確認でき、途中で2面から1面になった場合は、次の試合から面数を変えられます。実際の組み合わせは参加者、選んだ種目、出場や休憩の履歴で変わります。</p>
     </section>
+    <section aria-labelledby="steps">
+      <h2 id="steps">最初の組み合わせを作る</h2>
+      <ol>
+        <li>アプリをブラウザで開き、メンバー画面で参加者を設定します。</li>
+        <li>試合履歴からコート数と「男女別」「混合」「最適」などの方針を選びます。</li>
+        <li>試合を作成し、コート別のペアと休憩メンバーを確認します。</li>
+      </ol>
+      <p><a href="/guide/#example">画面付きの試合生成手順を見る</a></p>
+      <a class="button" href="/">ブラウザでアプリを開く</a>
+    </section>
+    <aside class="family" aria-labelledby="family">
+      <h2 id="family">夫婦で交代しながら子守りができる</h2>
+      <p>メンバー編集の「同時出場制限」で相手を選ぶと、組み合わせを作るときに、夫婦が別々のコートでも同じラウンドに入らないようにできます。たとえば先に子どもを見る側が決まっているなら、試合の設定で「休む側を選ぶ」または選外候補の名前を押して、今回休む人を指定できます。対象のペアが複数いるときは、条件に応じて子守り担当の偏りも抑えます。</p>
+    </aside>
   </main>
 </body>
 </html>

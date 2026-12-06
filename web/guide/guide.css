@@ -43,6 +43,21 @@ section .button { margin-block-start: 1rem; }
 .features dt { font-weight: 750; }
 .features dd { margin-block-start: .35rem; }
 
+.match-example {
+  width: 100%;
+  margin-block: 1rem;
+  border-collapse: collapse;
+  background: #fff;
+  font-size: .95rem;
+}
+.match-example caption { text-align: start; margin-block-end: .3rem; }
+.match-example th, .match-example td {
+  padding: .45rem .6rem;
+  border: 1px solid #d8e3eb;
+  text-align: start;
+}
+.match-example th { background: #eaf2f8; }
+
 @media (max-width: 44rem) {
   .hero, .features { grid-template-columns: 1fr; }
 }

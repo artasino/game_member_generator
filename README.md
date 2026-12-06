@@ -3,7 +3,7 @@
 バドミントン・テニス・卓球などの練習会で、コートごとの組み合わせと休憩メンバーを決めるFlutterアプリです。参加者の登録から試合進行、当日の費用計算まで扱えます。
 
 - [ブラウザで使う](https://game-member-generator.web.app/)
-- 組み合わせ生成の紹介ページ [使い方](https://game-member-generator.web.app/guide/) · [バドミントン](https://game-member-generator.web.app/badminton/) · [テニス](https://game-member-generator.web.app/tennis/)
+- 組み合わせ生成の紹介ページ [使い方](https://game-member-generator.web.app/guide/) · [バドミントンのダブルス組み合わせアプリ](https://game-member-generator.web.app/badminton/) · [テニス](https://game-member-generator.web.app/tennis/)
 - [Windows版をダウンロードする](https://github.com/artasino/game_member_generator/releases/latest)
 - [練習会の運営マニュアルを読む](docs/manual.md)
 
