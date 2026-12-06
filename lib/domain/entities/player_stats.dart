@@ -14,6 +14,9 @@ class PlayerStats {
   /// このプレイヤーが誰と何回ペア（味方）を組んだか (key: Player.id, value: 回数)
   final Map<String, int> partnerCounts;
 
+  /// 前回は2、2ラウンド前は1を加えたペア履歴。
+  final Map<String, int> recentPartnerWeights;
+
   /// このプレイヤーが誰と何回対戦（敵）したか (key: Player.id, value: 回数)
   final Map<String, int> opponentCounts;
 
@@ -38,6 +41,7 @@ class PlayerStats {
     required this.typeCounts,
     required this.partnerCounts,
     required this.opponentCounts,
+    this.recentPartnerWeights = const {},
     this.restTogetherCounts = const {},
     this.restedLastTime = false,
     this.sessionsSinceLastRest = 99,

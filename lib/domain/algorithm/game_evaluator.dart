@@ -136,6 +136,49 @@ class GameEvaluator {
     return penalty;
   }
 
+  /// After court selection, refine pairs within the existing court.
+  Game preferRecentPartnerVariety(
+    Game game,
+    Map<String, PlayerWithStats> selected,
+  ) {
+    if (game.type == MatchType.fixedDoubles) return game;
+    final a = selected[game.teamA.player1.id]!;
+    final b = selected[game.teamA.player2.id]!;
+    final c = selected[game.teamB.player1.id]!;
+    final d = selected[game.teamB.player2.id]!;
+    final currentRecent = _recentPairWeight(a, b) + _recentPairWeight(c, d);
+    if (currentRecent == 0) return game;
+
+    final currentCost = _calculatePairCountPenalty(a, b, c, d) +
+        _calculateOpponentCountPenalty(a, b, c, d);
+    var bestWeightedCost = currentCost + currentRecent * PenaltyWeights.pairRepeat;
+    var best = game;
+    for (final (p, q, r) in [(c, b, d), (d, b, c)]) {
+      if (game.type == MatchType.mixedDoubles &&
+          (a.player.gender == p.player.gender ||
+              q.player.gender == r.player.gender)) {
+        continue;
+      }
+
+      final recent = _recentPairWeight(a, p) + _recentPairWeight(q, r);
+      if (recent >= currentRecent) continue;
+
+      final cost = _calculatePairCountPenalty(a, p, q, r) +
+          _calculateOpponentCountPenalty(a, p, q, r);
+      // Allow at most one extra historical pair repetition's worth of cost.
+      if (cost > currentCost + PenaltyWeights.pairRepeat) continue;
+      final weightedCost = cost + recent * PenaltyWeights.pairRepeat;
+      if (weightedCost < bestWeightedCost) {
+        bestWeightedCost = weightedCost;
+        best = Game(game.type, Team(a.player, p.player), Team(q.player, r.player));
+      }
+    }
+    return best;
+  }
+
+  int _recentPairWeight(PlayerWithStats player, PlayerWithStats partner) =>
+      player.stats.recentPartnerWeights[partner.player.id] ?? 0;
+
   /// 4人の中で最適なチーム分け（3パターン）を決定
   GameScore getBestGameForFour(MatchType type, List<PlayerWithStats> p) {
     if (p.length < 4) {

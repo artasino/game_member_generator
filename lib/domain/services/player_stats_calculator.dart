@@ -25,6 +25,23 @@ class PlayerStatsCalculator {
       _collectRestStats(session: session, accumulator: accumulator);
     }
 
+    final recentPartnerWeights = <String, Map<String, int>>{};
+    for (final (offset, session) in sessions.reversed.take(2).indexed) {
+      final weight = 2 - offset;
+      for (final game in session.games) {
+        for (final team in [game.teamA, game.teamB]) {
+          for (final (player, partner) in [
+            (team.player1, team.player2),
+            (team.player2, team.player1),
+          ]) {
+            final weights = recentPartnerWeights.putIfAbsent(player.id, () => {});
+            weights.update(partner.id, (value) => value + weight,
+                ifAbsent: () => weight);
+          }
+        }
+      }
+    }
+
     final sessionsSinceLastRest =
         _countSessionsSinceLastRest(allPlayers: allPlayers, sessions: sessions);
     final consecutiveRests =
@@ -66,6 +83,7 @@ class PlayerStatsCalculator {
               typeCounts: accumulator.typeCounts[player.id] ?? {},
               partnerCounts: accumulator.partnerCounts[player.id] ?? {},
               opponentCounts: accumulator.opponentCounts[player.id] ?? {},
+              recentPartnerWeights: recentPartnerWeights[player.id] ?? {},
               restTogetherCounts:
                   accumulator.restTogetherCounts[player.id] ?? {},
               restedLastTime: sessions.isNotEmpty &&
