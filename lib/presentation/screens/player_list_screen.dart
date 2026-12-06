@@ -1063,6 +1063,9 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
     bool isEarlyDeparture = player?.isEarlyDeparture ?? false;
     String? currentExcludedPartnerId = player?.excludedPartnerId;
     String? nameError;
+    bool isLate = player?.lateArrivalRound != null;
+    var arrivalText = player?.lateArrivalRound?.toString() ?? '';
+    String? arrivalError;
     bool saving = false;
 
     showDialog(
@@ -1173,6 +1176,30 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                       },
                     ),
                     const Divider(height: 32),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('遅刻'),
+                      value: isLate,
+                      onChanged: (value) => setState(() {
+                        isLate = value;
+                        arrivalError = null;
+                      }),
+                    ),
+                    if (isLate)
+                      TextFormField(
+                        initialValue: arrivalText,
+                        decoration: InputDecoration(
+                          labelText: '何試合目から参加',
+                          errorText: arrivalError,
+                        ),
+                        keyboardType: TextInputType.number,
+                        onChanged: (value) {
+                          arrivalText = value;
+                          if (arrivalError != null) {
+                            setState(() => arrivalError = null);
+                          }
+                        },
+                      ),
                     Row(
                       children: [
                         Expanded(
@@ -1240,6 +1267,27 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                     final yomigana = yomiganaController.text.trim();
                     if (name.isEmpty || yomigana.isEmpty) return;
 
+                    final arrivalRound =
+                        isLate ? int.tryParse(arrivalText.trim()) : null;
+                    if (isLate && (arrivalRound == null || arrivalRound < 1)) {
+                      setState(() => arrivalError = '1以上の試合番号を入力してください。');
+                      return;
+                    }
+                    if (player != null && arrivalRound != null &&
+                        arrivalRound != player.lateArrivalRound) {
+                      for (final session in _sessionNotifier.sessions) {
+                        if (session.index >= arrivalRound) break;
+                        if (session.games.any((game) => [
+                              game.teamA.player1.id, game.teamA.player2.id,
+                              game.teamB.player1.id, game.teamB.player2.id,
+                            ].contains(player.id))) {
+                          setState(() =>
+                              arrivalError = 'MATCH ${session.index}に出場済みです。');
+                          return;
+                        }
+                      }
+                    }
+
                     saving = true;
                     try {
                       String finalPlayerId;
@@ -1251,6 +1299,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                           gender: selectedGender,
                           isMustRest: isMustRest,
                           isEarlyDeparture: isEarlyDeparture,
+                          lateArrivalRound: arrivalRound,
                         ));
                       } else {
                         finalPlayerId =
@@ -1262,6 +1311,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                           gender: selectedGender,
                           isMustRest: isMustRest,
                           isEarlyDeparture: isEarlyDeparture,
+                          lateArrivalRound: arrivalRound,
                         ));
                       }
 

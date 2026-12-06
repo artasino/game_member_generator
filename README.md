@@ -3,6 +3,7 @@
 バドミントン・テニス・卓球などの練習会で、コートごとの組み合わせと休憩メンバーを決めるFlutterアプリです。参加者の登録から試合進行、当日の費用計算まで扱えます。
 
 - [ブラウザで使う](https://game-member-generator.web.app/)
+- 組み合わせ生成の紹介ページ [使い方](https://game-member-generator.web.app/guide/) · [バドミントン](https://game-member-generator.web.app/badminton/) · [テニス](https://game-member-generator.web.app/tennis/)
 - [Windows版をダウンロードする](https://github.com/artasino/game_member_generator/releases/latest)
 - [練習会の運営マニュアルを読む](docs/manual.md)
 
@@ -39,3 +40,14 @@ flutter run -d chrome
 Web版のバージョンは公開タグから取得します。Web版のビルド時に、対象バージョンまでの公開済みGitHubリリースノートから変更概要を取り込みます。リリースノートは「変更概要」見出しの下に、利用者向けの変更を日本語の箇条書きで記載します。Web版では **その他 → バージョン** で確認できます。
 
 Firebase Hostingへの公開には、プロジェクト `game-member-generator` にデプロイできるサービスアカウントのJSONを、GitHub Actionsのシークレット `FIREBASE_SERVICE_ACCOUNT_GAME_MEMBER_GENERATOR` に設定します。
+
+## 検索向け紹介ページの公開確認
+
+紹介ページは `web/guide/`、`web/badminton/`、`web/tennis/` にあります。Firebase HostingではFlutterのビルド成果物 `build/web` と一緒に配信されます。公開後、各ページと `/robots.txt`、`/sitemap.xml` がHTTP 200を返し、各ページをJavaScriptなしで読めることと「アプリを開く」から既存のルートURLへ移動できることを確認します。
+
+1. [Google Search Console](https://search.google.com/search-console/) で、URLプレフィックス `https://game-member-generator.web.app/` のプロパティを追加します。
+2. 所有権が未確認の場合は、Search Consoleの指示に従います。HTMLタグ方式では、発行されたメタタグを `web/index.html` の `<head>` に追加し、既存のリリース手順で公開してから「確認」を押します。
+3. 「サイトマップ」で `sitemap.xml` を送信します。「URL検査」で紹介ページの正規URLを検査し、必要に応じてインデックス登録をリクエストします。
+4. データが蓄積されたら、「検索パフォーマンス」でページと検索語句を絞り込み、表示回数、クリック数、平均掲載順位を確認します。
+
+Search Consoleでの所有権確認、サイトマップ送信、URL検査は本番公開後に、プロパティの権限を持つアカウントで行います。

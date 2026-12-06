@@ -24,8 +24,8 @@ class PlayerWithStats extends Equatable {
       return stats.sessionsSinceLastRest > other.stats.sessionsSinceLastRest;
     }
     // 2. 累計試合数が多い方を優先的に休ませる
-    if (stats.totalMatches != other.stats.totalMatches) {
-      return stats.totalMatches > other.stats.totalMatches;
+    if (stats.appearanceBalance != other.stats.appearanceBalance) {
+      return stats.appearanceBalance > other.stats.appearanceBalance;
     }
     // 3. 同条件なら決定論的なランダム（IDのハッシュ）で判定
     return id.hashCode > other.id.hashCode;

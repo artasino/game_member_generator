@@ -239,7 +239,7 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
   }
 
   Widget _buildGenderStatsHeader() {
-    final pool = widget.notifier.playerStatsPool;
+    final pool = _recommendationPool.arrived;
     final selectedTypes = isAutoRecommendMode ? currentRecommendTypes : types;
 
     final maleMatchCount = selectedTypes.requiredPlayerCount(isMale: true);
@@ -397,6 +397,8 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
       ) =>
         '$alternativeと比べ、$streak試合連続で休む人が'
             '$comparedCount人から$recommendedCount人に減ります。',
+      AutoMatchArrivalReason() =>
+        '$alternativeと比べ、今回から参加する選手が多く出場できます。',
       AutoMatchAverageReason() =>
         '$alternativeと比べ、試合後の男女の平均出場回数の差が小さくなります。',
     };

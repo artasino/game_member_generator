@@ -68,4 +68,41 @@ void main() {
     expect(find.text('メンバー登録'), findsNothing);
     expect(await repositories.playerRepository.getAll(), hasLength(3));
   });
+
+  testWidgets('late arrival requires a valid first match number', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final repositories = await createRepositories();
+    await tester.pumpWidget(AppScope(
+      repositories: repositories,
+      child: const MaterialApp(home: PlayerListScreen()),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('新規追加'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1人ずつ登録'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, '名前'), '田中');
+    await tester.enterText(find.widgetWithText(TextField, 'よみがな'), 'たなか');
+
+    final lateSwitch = find.widgetWithText(SwitchListTile, '遅刻');
+    await tester.ensureVisible(lateSwitch);
+    await tester.tap(lateSwitch);
+    await tester.pumpAndSettle();
+    final arrivalField = find.widgetWithText(TextFormField, '何試合目から参加');
+    await tester.ensureVisible(arrivalField);
+    await tester.enterText(arrivalField, '0');
+    final register = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text('登録'),
+    );
+    await tester.tap(register);
+    await tester.pumpAndSettle();
+    expect(find.text('1以上の試合番号を入力してください。'), findsOneWidget);
+    await tester.enterText(arrivalField, '5');
+    await tester.tap(register);
+    await tester.pumpAndSettle();
+
+    expect((await repositories.playerRepository.getAll()).single.lateArrivalRound, 5);
+    expect(find.text('MATCH 5から参加'), findsWidgets);
+  });
 }

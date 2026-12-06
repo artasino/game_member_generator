@@ -38,6 +38,7 @@ class MatchRequirementService {
     final allAvailable = pool.all
         .where((p) =>
             p.player.isActive &&
+            !p.stats.awaitingArrival &&
             !p.player.isMustRest &&
             !p.player.isEarlyDeparture)
         .toList();
@@ -137,6 +138,7 @@ class MatchRequirementService {
     final available = pool.all
         .where((p) =>
             p.player.isActive &&
+            !p.stats.awaitingArrival &&
             !p.player.isMustRest &&
             !p.player.isEarlyDeparture)
         .toList();

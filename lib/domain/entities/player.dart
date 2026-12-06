@@ -4,7 +4,7 @@ import 'gender.dart';
 
 /// プレイヤーの情報を保持するクラス
 class Player extends Equatable {
-  static const Object _excludedPartnerIdSentinel = Object();
+  static const Object _unchanged = Object();
 
   final String id;
   final String name;
@@ -13,6 +13,7 @@ class Player extends Equatable {
   final bool isActive;
   final bool isMustRest;
   final bool isEarlyDeparture;
+  final int? lateArrivalRound;
 
   /// the flag for excluded partner(they can't be in session together, e.g. for childcare)
   final String? excludedPartnerId;
@@ -25,8 +26,11 @@ class Player extends Equatable {
     this.isActive = true,
     this.isMustRest = false,
     this.isEarlyDeparture = false,
+    this.lateArrivalRound,
     this.excludedPartnerId,
   });
+
+  bool hasArrivedBy(int round) => (lateArrivalRound ?? 1) <= round;
 
   Player copyWith({
     String? id,
@@ -36,7 +40,8 @@ class Player extends Equatable {
     bool? isActive,
     bool? isMustRest,
     bool? isEarlyDeparture,
-    Object? excludedPartnerId = _excludedPartnerIdSentinel,
+    Object? lateArrivalRound = _unchanged,
+    Object? excludedPartnerId = _unchanged,
   }) {
     return Player(
       id: id ?? this.id,
@@ -46,8 +51,11 @@ class Player extends Equatable {
       isActive: isActive ?? this.isActive,
       isMustRest: isMustRest ?? this.isMustRest,
       isEarlyDeparture: isEarlyDeparture ?? this.isEarlyDeparture,
+      lateArrivalRound: identical(lateArrivalRound, _unchanged)
+          ? this.lateArrivalRound
+          : lateArrivalRound as int?,
       excludedPartnerId:
-          identical(excludedPartnerId, _excludedPartnerIdSentinel)
+          identical(excludedPartnerId, _unchanged)
               ? this.excludedPartnerId
               : excludedPartnerId as String?,
     );
@@ -63,6 +71,7 @@ class Player extends Equatable {
       'isMustRest': isMustRest ? 1 : 0,
       'isEarlyDeparture': isEarlyDeparture ? 1 : 0,
       'excludedPartnerId': excludedPartnerId,
+      'lateArrivalRound': lateArrivalRound,
     };
   }
 
@@ -95,6 +104,7 @@ class Player extends Equatable {
         ? parsedGenderIndex
         : 0;
 
+    final arrivalRound = int.tryParse('${json['lateArrivalRound']}');
     return Player(
       id: json['id'],
       name: json['name'],
@@ -104,6 +114,7 @@ class Player extends Equatable {
       isMustRest: parseBool(isMustRestValue, defaultValue: false),
       isEarlyDeparture: parseBool(isEarlyDepartureValue, defaultValue: false),
       excludedPartnerId: json['excludedPartnerId'],
+      lateArrivalRound: arrivalRound != null && arrivalRound > 0 ? arrivalRound : null,
     );
   }
 
@@ -115,6 +126,7 @@ class Player extends Equatable {
         isActive,
         isMustRest,
         isEarlyDeparture,
+        lateArrivalRound,
         excludedPartnerId
       ];
 }

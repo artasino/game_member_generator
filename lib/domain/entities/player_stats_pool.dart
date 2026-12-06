@@ -72,26 +72,32 @@ class PlayerStatsPool {
     return _players.firstWhere((p) => p.player.id == id);
   }
 
-  /// 休み希望者(isMustRest)および早退者(isEarlyDeparture)を除外したプールを返す
+  PlayerStatsPool get arrived => filterByIds({
+        for (final p in _players)
+          if (!p.stats.awaitingArrival) p.id,
+      });
+
+  /// 次の試合で出場可能な選手を返す。
   PlayerStatsPool filterAvailable() {
     return PlayerStatsPool(
       _players
-          .where((p) => !p.player.isMustRest && !p.player.isEarlyDeparture)
+          .where((p) => !p.stats.awaitingArrival &&
+              !p.player.isMustRest && !p.player.isEarlyDeparture)
           .toList(),
       previousMaleSelections: previousMaleSelections,
       previousFemaleSelections: previousFemaleSelections,
     );
   }
 
-  /// 試合数ごとのグループ（バケット）に分割して返す
-  /// Key: 出場回数, Value: その回数出場したプレイヤーのプール
+  /// 期待出場回数との差ごとに選手を分ける。
+  /// Key: 実出場回数と期待出場回数の差
   Map<int, PlayerStatsPool> get buckets {
     final Map<int, List<PlayerWithStats>> groups = {};
     for (final p in _players) {
-      final count = p.stats.totalMatches;
+      final count = p.stats.appearanceBalance;
       groups.putIfAbsent(count, () => []).add(p);
     }
-    // 回数（Key）でソートされたMapを作成
+    // 期待出場回数に対して不足している順に並べる。
     final sortedKeys = groups.keys.toList()..sort();
     return {
       for (var k in sortedKeys)

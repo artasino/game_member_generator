@@ -16,6 +16,10 @@ sealed class AutoMatchReason {
       : comparedTypes = List.unmodifiable(comparedTypes);
 }
 
+final class AutoMatchArrivalReason extends AutoMatchReason {
+  AutoMatchArrivalReason(super.comparedTypes);
+}
+
 final class AutoMatchRestReason extends AutoMatchReason {
   final int streak;
   final int comparedCount;
@@ -47,6 +51,7 @@ class AutoMatchRecommendation {
   final Set<String> forcedRestIds;
   final List<int> consecutiveRestStreaks;
   final List<String> restrictedRestPlayerNames;
+  final int arrivalCount;
   final int maleCount;
   final int femaleCount;
   final double? projectedMaleAverage;
@@ -70,6 +75,7 @@ class AutoMatchRecommendation {
         restrictedRestPlayerNames = List.unmodifiable(
           _restrictedRestNames(pool, option.selection.ids.toSet(), forcedRestIds),
         ),
+        arrivalCount = option.selection.arrivalCount,
         maleCount = attendance.participants.men,
         femaleCount = attendance.participants.women,
         projectedMaleAverage = attendance.participants.men == 0
@@ -245,7 +251,7 @@ class _Attendance {
   factory _Attendance(PlayerStatsPool pool, int slots,
       [Set<String> forcedRestIds = const {}]) {
     final participants =
-        pool.active.all.where((p) => !p.player.isEarlyDeparture).toList();
+        pool.arrived.active.all.where((p) => !p.player.isEarlyDeparture).toList();
     final averageParticipants =
         participants.where((p) => !forcedRestIds.contains(p.id));
     final men = averageParticipants.where((p) => p.player.gender == Gender.male);
@@ -277,6 +283,8 @@ class _Attendance {
   }
 
   int compare(_AttendanceOption a, _AttendanceOption b) {
+    final arrivals = b.selection.arrivalCount.compareTo(a.selection.arrivalCount);
+    if (arrivals != 0) return arrivals;
     final rests = a.selection.compareRests(b.selection);
     if (rests != 0) return rests;
     return _averageGap(a.counts).compareTo(_averageGap(b.counts));
@@ -287,6 +295,9 @@ class _Attendance {
     _AttendanceOption compared,
     List<MatchType> comparedTypes,
   ) {
+    if (recommended.selection.arrivalCount > compared.selection.arrivalCount) {
+      return AutoMatchArrivalReason(comparedTypes);
+    }
     final rests = recommended.selection.restStreaks;
     final otherRests = compared.selection.restStreaks;
     if (recommended.selection.compareRests(compared.selection) < 0) {
@@ -357,7 +368,7 @@ class _Attendance {
     var states = {
       (men: 0, women: 0, blocked: ''): (
         blocked: <int>[],
-        selection: const _Selection([], [], 0),
+        selection: const _Selection([], [], 0, 0),
       ),
     };
 
@@ -410,9 +421,11 @@ typedef _AttendanceOption = ({_Counts counts, _Selection selection});
 class _Selection {
   final List<String> ids;
   final List<int> restStreaks;
-  final int totalMatches;
+  final int appearanceBalance;
+  final int arrivalCount;
 
-  const _Selection(this.ids, this.restStreaks, this.totalMatches);
+  const _Selection(this.ids, this.restStreaks, this.appearanceBalance,
+      this.arrivalCount);
 
   _Selection rest(PlayerWithStats player) {
     final streak = player.stats.consecutiveRests + 1;
@@ -420,18 +433,26 @@ class _Selection {
     return _Selection(
       ids,
       [...restStreaks, streak]..sort((a, b) => b.compareTo(a)),
-      totalMatches,
+      appearanceBalance,
+      arrivalCount,
     );
   }
 
-  _Selection play(PlayerWithStats player) => _Selection([...ids, player.id],
-      restStreaks, totalMatches + player.stats.totalMatches);
+  _Selection play(PlayerWithStats player) => _Selection(
+      [...ids, player.id],
+      restStreaks,
+      appearanceBalance + player.stats.appearanceBalance,
+      arrivalCount + (player.stats.firstArrivalRound ? 1 : 0));
 
   int compareRests(_Selection other) =>
       compareConsecutiveRestStreaks(restStreaks, other.restStreaks);
 
   int compareTo(_Selection other) {
+    final arrivals = other.arrivalCount.compareTo(arrivalCount);
+    if (arrivals != 0) return arrivals;
     final rests = compareRests(other);
-    return rests == 0 ? totalMatches.compareTo(other.totalMatches) : rests;
+    return rests == 0
+        ? appearanceBalance.compareTo(other.appearanceBalance)
+        : rests;
   }
 }

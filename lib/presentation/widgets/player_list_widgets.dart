@@ -149,6 +149,11 @@ class PlayerChip extends StatelessWidget {
                         token: token,
                         onOpenMenu: onOpenMenu,
                       ),
+                      if (player.isActive && player.lateArrivalRound != null)
+                        Text(
+                          'MATCH ${player.lateArrivalRound}から参加',
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
                       if (showStats) ...[
                         const SizedBox(height: AppSpacing.xs + 2),
                         _PlayerChipStats(
