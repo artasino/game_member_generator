@@ -56,7 +56,11 @@ class MatchGenerationPlanner {
     AutoMatchRecommendation? recommendation, {
     Set<String> forcedRestIds = const {},
   }) {
-    if (!settings.isAutoRecommendMode && forcedRestIds.isEmpty) return null;
+    final hasNewArrivals = pool.active.filterAvailable().all.any(
+      (p) => p.stats.firstArrivalRound,
+    );
+    if (!settings.isAutoRecommendMode && forcedRestIds.isEmpty &&
+        !hasNewArrivals) return null;
     if (settings.isAutoRecommendMode &&
         recommendation != null &&
         recommendation.forcedRestIds.containsAll(forcedRestIds) &&

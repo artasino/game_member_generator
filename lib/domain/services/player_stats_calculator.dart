@@ -20,9 +20,33 @@ class PlayerStatsCalculator {
       accumulator: accumulator,
     );
 
+    final startById = {for (final p in allPlayers) p.id: p.lateArrivalRound};
+    final expected = <String, int>{};
+    final nextRound = sessions.isEmpty ? 1 : sessions.last.index + 1;
+
     for (final session in sessions) {
       _collectGameStats(session: session, accumulator: accumulator);
-      _collectRestStats(session: session, accumulator: accumulator);
+      final resting = session.restingPlayers
+          .where((p) => (startById[p.id] ?? 1) <= session.index)
+          .toList();
+      _collectRestStats(restingPlayers: resting, accumulator: accumulator);
+      final playing = {
+        for (final game in session.games)
+          ...[game.teamA.player1.id, game.teamA.player2.id,
+              game.teamB.player1.id, game.teamB.player2.id],
+      };
+      final eligible = {
+        ...playing,
+        for (final p in resting)
+          if (!p.isMustRest && !p.isEarlyDeparture &&
+              !session.childcarePlayerIds.contains(p.id)) p.id,
+      };
+      if (eligible.isNotEmpty) {
+        final share = (1000 * playing.length / eligible.length).round();
+        for (final id in eligible) {
+          expected.update(id, (value) => value + share, ifAbsent: () => share);
+        }
+      }
     }
 
     final recentPartnerWeights = <String, Map<String, int>>{};
@@ -79,6 +103,9 @@ class PlayerStatsCalculator {
             player: player,
             stats: PlayerStats(
               totalMatches: accumulator.totalMatches[player.id] ?? 0,
+              expectedAppearancesThousandths: expected[player.id] ?? 0,
+              awaitingArrival: !player.hasArrivedBy(nextRound),
+              firstArrivalRound: player.lateArrivalRound == nextRound,
               totalRests: accumulator.totalRests[player.id] ?? 0,
               typeCounts: accumulator.typeCounts[player.id] ?? {},
               partnerCounts: accumulator.partnerCounts[player.id] ?? {},
@@ -87,6 +114,7 @@ class PlayerStatsCalculator {
               restTogetherCounts:
                   accumulator.restTogetherCounts[player.id] ?? {},
               restedLastTime: sessions.isNotEmpty &&
+                  player.hasArrivedBy(sessions.last.index) &&
                   sessions.last.restingPlayers.any((p) => p.id == player.id),
               sessionsSinceLastRest: sessionsSinceLastRest[player.id] ?? 0,
               consecutiveRests: consecutiveRests[player.id] ?? 0,
@@ -195,10 +223,9 @@ class PlayerStatsCalculator {
   }
 
   void _collectRestStats({
-    required Session session,
+    required List<Player> restingPlayers,
     required _StatsAccumulator accumulator,
   }) {
-    final restingPlayers = session.restingPlayers;
     for (int i = 0; i < restingPlayers.length; i++) {
       final p1 = restingPlayers[i];
       if (!accumulator.totalRests.containsKey(p1.id)) continue;
@@ -226,6 +253,7 @@ class PlayerStatsCalculator {
     for (final player in allPlayers) {
       var count = 0;
       for (final session in sessions.reversed) {
+        if (!player.hasArrivedBy(session.index)) break;
         final rested = session.restingPlayers.any((p) => p.id == player.id);
         if (rested) {
           break;
@@ -247,6 +275,7 @@ class PlayerStatsCalculator {
     for (final player in allPlayers) {
       var count = 0;
       for (final session in sessions.reversed) {
+        if (!player.hasArrivedBy(session.index)) break;
         final rested = session.restingPlayers.any((p) => p.id == player.id);
         if (!rested) {
           break;

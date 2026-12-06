@@ -34,7 +34,7 @@ class RestRotationPlanner {
             );
             return restOrder != 0
                 ? restOrder
-                : a.stats.totalMatches.compareTo(b.stats.totalMatches);
+                : a.stats.appearanceBalance.compareTo(b.stats.appearanceBalance);
           });
     final slots = matchTypes.length * 4;
     if (slots == 0 || slots >= players.length) {
@@ -141,6 +141,11 @@ class RestRotationPlanner {
           (repeats(ids.intersection(females), recentFemales) ? 1 : 0);
     }
 
+    final arrivalIds = {
+      for (final p in players)
+        if (p.stats.firstArrivalRound) p.id,
+    };
+    final arrivalCount = baselineIds.intersection(arrivalIds).length;
     final baselineRepetition = repetition(baselineIds);
     if (baseline.longestRest < 2 && baselineRepetition == 0) {
       return (normal: null, exception: null);
@@ -153,6 +158,10 @@ class RestRotationPlanner {
     var budget = _searchBudget;
 
     void consider(_Candidate result) {
+      // The starting selection maximizes first arrivals for these court types.
+      // Keep that priority in the normal plan and in any optional alternative.
+      if (arrivalIds.isNotEmpty &&
+          result.ids.intersection(arrivalIds).length < arrivalCount) return;
       final score = repetition(result.ids);
       final previous = bestByRepetition[score];
       if (previous == null ||
@@ -267,7 +276,7 @@ class _Candidate {
   final Set<String> ids;
   final List<int> restStreaks;
   final List<int> projectedRests;
-  final int totalMatches;
+  final int appearanceBalance;
 
   _Candidate(
     Iterable<PlayerWithStats> selected,
@@ -275,7 +284,7 @@ class _Candidate {
     this.projectedRests,
   )   : ids = selected.map((p) => p.id).toSet(),
         restStreaks = _restStreaks(bench),
-        totalMatches = selected.fold(0, (sum, p) => sum + p.stats.totalMatches);
+        appearanceBalance = selected.fold(0, (sum, p) => sum + p.stats.appearanceBalance);
 
   int get longestRest => restStreaks.firstOrNull ?? 1;
 
@@ -296,7 +305,7 @@ class _Candidate {
     if (rotation != 0) return rotation;
     final nextRound = _compareRest(projectedRests, other.projectedRests);
     if (nextRound != 0) return nextRound;
-    return totalMatches.compareTo(other.totalMatches);
+    return appearanceBalance.compareTo(other.appearanceBalance);
   }
 }
 
