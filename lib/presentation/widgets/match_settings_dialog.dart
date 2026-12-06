@@ -320,6 +320,7 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
   }
 
   Widget _buildAutoSettingsSection() {
+    final reason = _recommendation?.reason;
     return Column(children: [
       _buildCourtCountDropdown(),
       const SizedBox(height: 12),
@@ -342,7 +343,34 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
         },
         checkRequirement: _checkRequirementWithAddType,
       ),
+      if (reason != null) ...[
+        const SizedBox(height: 8),
+        Text(
+          _recommendationReasonText(reason),
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
     ]);
+  }
+
+  String _recommendationReasonText(AutoMatchReason reason) {
+    final courtsByType = <MatchType, int>{};
+    for (final type in reason.comparedTypes) {
+      courtsByType.update(type, (count) => count + 1, ifAbsent: () => 1);
+    }
+    final alternative = courtsByType.entries
+        .map((entry) => '${entry.key.displayName} ${entry.value}面')
+        .join('・');
+    return switch (reason) {
+      AutoMatchRestReason(
+        :final streak, :final comparedCount, :final recommendedCount
+      ) =>
+        '$alternativeと比べ、$streak試合連続で休む人が'
+            '$comparedCount人から$recommendedCount人に減ります。',
+      AutoMatchAverageReason() =>
+        '$alternativeと比べ、試合後の男女の平均出場回数の差が小さくなります。',
+    };
   }
 
   Widget _buildPartnerRestButton(RequirementResult result) {

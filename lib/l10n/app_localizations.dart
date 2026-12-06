@@ -566,6 +566,42 @@ abstract class AppLocalizations {
   /// **'不具合の報告や機能改善の要望はこちら'**
   String get otherInquirySubtitle;
 
+  /// No description provided for @webInstallTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'iPhoneにWebアプリを追加'**
+  String get webInstallTitle;
+
+  /// No description provided for @webInstallSubtitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'Safari・Chromeからホーム画面に追加する手順'**
+  String get webInstallSubtitle;
+
+  /// No description provided for @webInstallOpen.
+  ///
+  /// In ja, this message translates to:
+  /// **'通信できる場所で、SafariまたはChromeでGame Member GeneratorのWeb版を開きます。'**
+  String get webInstallOpen;
+
+  /// No description provided for @webInstallShare.
+  ///
+  /// In ja, this message translates to:
+  /// **'Safariは「共有」を開きます。共有ボタンが見当たらない場合は「…」から「共有」を選びます。Chromeはアドレスバーの横の「共有」をタップします。'**
+  String get webInstallShare;
+
+  /// No description provided for @webInstallAdd.
+  ///
+  /// In ja, this message translates to:
+  /// **'共有メニューを下にスクロールして「ホーム画面に追加」を選びます。「ウェブアプリとして開く」が表示されたらオンにして、右上の「追加」をタップします。'**
+  String get webInstallAdd;
+
+  /// No description provided for @webInstallOffline.
+  ///
+  /// In ja, this message translates to:
+  /// **'ホーム画面の「Game Member」アイコンから起動します。圏外で使う前に、通信できる状態で一度開き、機内モードでも同じアイコンから起動できることを確認します。'**
+  String get webInstallOffline;
+
   /// No description provided for @otherVersion.
   ///
   /// In ja, this message translates to:

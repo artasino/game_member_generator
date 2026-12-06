@@ -15,6 +15,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import 'manual_screen.dart';
 import 'shuttle_temperature_screen.dart';
+import 'web_app_install_screen.dart';
 
 enum InquiryCategory { bug, request, other }
 
@@ -386,7 +387,6 @@ class _OtherScreenState extends State<OtherScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final updateSummary = _currentReleaseNote?.changes.firstOrNull;
 
     return Scaffold(
       appBar: AppBar(
@@ -418,6 +418,21 @@ class _OtherScreenState extends State<OtherScreen> {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const ManualScreen(),
+                    ),
+                  );
+                },
+              ),
+              const Divider(height: 0),
+              _buildSemanticTile(
+                leading: const Icon(Icons.add_to_home_screen_outlined),
+                title: l10n.webInstallTitle,
+                subtitle: l10n.webInstallSubtitle,
+                semanticLabel: l10n.webInstallTitle,
+                semanticHint: l10n.otherOpenScreenSemanticHint,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const WebAppInstallScreen(),
                     ),
                   );
                 },
@@ -460,10 +475,8 @@ class _OtherScreenState extends State<OtherScreen> {
               _buildSemanticTile(
                 leading: const Icon(Icons.tag_outlined),
                 title: l10n.otherVersion,
-                subtitle: [
-                  l10n.otherVersionBuild(_versionText, AppConfig.buildDate),
-                  if (updateSummary != null) updateSummary,
-                ].join('\n'),
+                subtitle:
+                    l10n.otherVersionBuild(_versionText, AppConfig.buildDate),
                 semanticLabel: l10n.otherVersionSemantic(_versionText),
                 semanticHint: l10n.otherReleaseDetailsSemanticHint,
                 onTap: _showVersionChanges,

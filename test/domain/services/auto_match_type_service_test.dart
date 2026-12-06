@@ -68,6 +68,10 @@ void main() {
     final types = recommendation.matchTypes;
     expect(types, [MatchType.mixedDoubles]);
     expect(recommendation.playerIds, contains('f0'));
+    final reason = recommendation.reason! as AutoMatchRestReason;
+    expect(reason.comparedTypes, [MatchType.maleDoubles]);
+    expect((reason.streak, reason.comparedCount, reason.recommendedCount),
+        (3, 1, 0));
   });
 
   test('prevents one three-round rest even if two players rest twice', () {
@@ -106,8 +110,11 @@ void main() {
       player('f1', Gender.female, played: 3),
     ]);
 
-    expect(service.recommend(pool, 1, AutoCourtPolicy.balance)?.matchTypes,
-        [MatchType.maleDoubles]);
+    final recommendation = service.recommend(pool, 1, AutoCourtPolicy.balance)!;
+    expect(recommendation.matchTypes, [MatchType.maleDoubles]);
+    final reason = recommendation.reason! as AutoMatchAverageReason;
+    expect(reason.comparedTypes, [MatchType.mixedDoubles]);
+    expect(reason.comparedGap, greaterThan(reason.recommendedGap));
   });
 
   test('one-round rest counts in the average while departure does not', () {
