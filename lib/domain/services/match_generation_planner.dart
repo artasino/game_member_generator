@@ -56,13 +56,12 @@ class MatchGenerationPlanner {
     AutoMatchRecommendation? recommendation, {
     Set<String> forcedRestIds = const {},
   }) {
-    if (!settings.isAutoRecommendMode && forcedRestIds.isEmpty) return null;
-    if (settings.isAutoRecommendMode &&
-        recommendation != null &&
+    if (recommendation != null &&
         recommendation.forcedRestIds.containsAll(forcedRestIds) &&
         recommendation.matches(pool, settings.matchTypes)) {
       return recommendation.playerIds;
     }
+    if (!settings.isAutoRecommendMode && forcedRestIds.isEmpty) return null;
     final ids = _matchTypes
         .evaluate(pool, settings.matchTypes, forcedRestIds: forcedRestIds)
         ?.playerIds;

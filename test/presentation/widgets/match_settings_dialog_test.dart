@@ -252,4 +252,69 @@ void main() {
     expect(tester.widget<Text>(warning).data, '同時出場制限による選外候補:\n女性0');
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a feasible alternative can be applied and started', (tester) async {
+    final players = MockPlayerRepository()
+      ..players = [
+        for (var i = 0; i < 4; i++)
+          Player(
+            id: '$i',
+            name: '選手$i',
+            yomigana: '',
+            gender: i == 3 ? Gender.female : Gender.male,
+          ),
+      ];
+    final history = MockSessionHistoryRepository();
+    final notifier = SessionNotifier(
+      playerRepository: players,
+      sessionRepository: history,
+      courtSettingsRepository: MockCourtSettingsRepository()
+        ..settings = const CourtSettings([MatchType.maleDoubles]),
+      matchMakingService: MatchMakingService(
+        BalancedMatchAlgorithm(
+          courtAssignmentAlgorithm: StochasticCourtAssignmentAlgorithm(
+            gameEvaluator: GameEvaluator(),
+            seed: 42,
+          ),
+        ),
+        players,
+      ),
+    );
+    addTearDown(notifier.dispose);
+    MatchSettingsSelection? selection;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              selection = await showDialog<MatchSettingsSelection>(
+                context: context,
+                builder: (_) => MatchSettingsDialog(
+                  notifier: notifier,
+                  isRecalc: false,
+                ),
+              );
+            },
+            child: const Text('種目設定'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('種目設定'));
+    await tester.pumpAndSettle();
+
+    final alternative = find.textContaining('1面の代替案を適用');
+    await tester.ensureVisible(alternative);
+    await tester.tap(alternative);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('スタート'));
+    await tester.pumpAndSettle();
+
+    expect(selection?.settings.matchTypes, [MatchType.fixedDoubles]);
+    await tester.runAsync(() => notifier.generateSessionWithSettings(
+          selection!.settings,
+          recommendation: selection!.recommendation,
+        ));
+    expect(history.sessions.single.games.single.type, MatchType.fixedDoubles);
+  });
 }

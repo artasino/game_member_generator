@@ -20,6 +20,7 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
   List<MatchType> types = [];
   List<MatchType> currentRecommendTypes = [];
   AutoMatchRecommendation? _recommendation;
+  AutoMatchRecommendation? _alternativeSettings;
   final _partnerRestChoices = <String, String>{};
 
   List<(Player, Player)> get _availablePartnerPairs {
@@ -92,18 +93,27 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
     final selectedTypes = isAutoRecommendMode ? currentRecommendTypes : types;
     final pool = _recommendationPool;
     final previous = _recommendation;
-    final recommendation = !isAutoRecommendMode
-        ? null
-        : previous != null && previous.matches(pool, selectedTypes)
-            ? previous
-            : _autoMatchTypeService.evaluate(
+    final recommendedTypesAreCurrent = previous != null &&
+        previous.matches(pool, selectedTypes) &&
+        (isAutoRecommendMode ||
+            setEquals(previous.forcedRestIds, _specifiedRestIds));
+    final recommendation = recommendedTypesAreCurrent
+        ? previous
+        : isAutoRecommendMode
+            ? _autoMatchTypeService.evaluate(
                 pool, selectedTypes, forcedRestIds: _specifiedRestIds,
-              );
+              )
+            : null;
     final res = _checkRequirements(selectedTypes, recommendation);
 
     setState(() {
       _recommendation = recommendation;
       _requirementResult = res;
+      _alternativeSettings = !isAutoRecommendMode && !res.canGenerate
+          ? _autoMatchTypeService.suggestAlternative(
+              pool, selectedTypes, forcedRestIds: _specifiedRestIds,
+            )
+          : null;
     });
   }
 
@@ -277,6 +287,7 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
       selected: {isAutoRecommendMode},
       onSelectionChanged: (val) => setState(() {
         isAutoRecommendMode = val.first;
+        _recommendation = null;
         if (isAutoRecommendMode) {
           _refreshAutoRecommendedTypes();
         }
@@ -290,15 +301,33 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
     if (selectedTypes.isEmpty) return const SizedBox.shrink();
 
     if (!res.canGenerate) {
+      final alternative = _alternativeSettings;
       return Padding(
         padding: const EdgeInsets.only(top: 20),
-        child: Text(
-          res.errorMessage ?? '',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-              color: theme.colorScheme.error,
-              fontWeight: FontWeight.bold,
-              fontSize: 13),
+        child: Column(
+          children: [
+            Text(
+              res.errorMessage ?? '',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: theme.colorScheme.error,
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+              ),
+            ),
+            if (alternative != null)
+              TextButton(
+                onPressed: () {
+                  types = List.of(alternative.matchTypes);
+                  _recommendation = alternative;
+                  _updateRequirement();
+                },
+                child: Text(
+                  '${alternative.matchTypes.length}面の代替案を適用 '
+                  '（${alternative.matchTypes.map((type) => type.displayName).join('・')}）',
+                ),
+              ),
+          ],
         ),
       );
     }
