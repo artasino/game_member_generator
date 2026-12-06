@@ -65,9 +65,19 @@ class SharedPreferencesSessionHistoryRepository
     await _saveAll(sessions);
   }
 
+  @override
+  Future<void> replaceAll(List<Session> sessions) => _saveAll(sessions);
+
   Future<void> _saveAll(List<Session> sessions) async {
     final prefs = await _prefs;
     final jsonString = jsonEncode(sessions.map((s) => s.toJson()).toList());
-    await prefs.setString(_sessionsKey, jsonString);
+    try {
+      if (!await prefs.setString(_sessionsKey, jsonString)) {
+        throw StateError('Failed to save session history');
+      }
+    } catch (_) {
+      await prefs.reload();
+      rethrow;
+    }
   }
 }

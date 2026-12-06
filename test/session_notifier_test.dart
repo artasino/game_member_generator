@@ -21,6 +21,7 @@ import 'package:game_member_generator/presentation/notifiers/session_notifier.da
 // モッククラスの定義
 class MockSessionHistoryRepository implements SessionHistoryRepository {
   List<Session> sessions = [];
+  bool failWrites = false;
 
   @override
   Future<List<Session>> getAll() async => sessions;
@@ -30,12 +31,19 @@ class MockSessionHistoryRepository implements SessionHistoryRepository {
 
   @override
   Future<void> update(Session session) async {
+    if (failWrites) throw StateError('write failed');
     final index = sessions.indexWhere((s) => s.index == session.index);
     if (index != -1) sessions[index] = session;
   }
 
   @override
   Future<void> clear() async => sessions.clear();
+
+  @override
+  Future<void> replaceAll(List<Session> next) async {
+    if (failWrites) throw StateError('write failed');
+    sessions = List.of(next);
+  }
 
   @override
   Future<void> delete(int sessionIndex) async {
@@ -133,6 +141,37 @@ void main() {
       courtSettingsRepository: courtRepo,
       matchMakingService: service,
     );
+  });
+
+  test('a failed history write preserves the round and undo state', () async {
+    final original = Session(1, []);
+    await sessionRepo.add(original);
+    final history = SessionNotifier(
+      playerRepository: playerRepo,
+      sessionRepository: sessionRepo,
+      courtSettingsRepository: courtRepo,
+      matchMakingService: MatchMakingService(FixedMatchAlgorithm(), playerRepo),
+    );
+    addTearDown(history.dispose);
+    await history.getCurrentSettings();
+
+    sessionRepo.failWrites = true;
+    await expectLater(history.updateSession(Session(1, [])), throwsStateError);
+    expect(history.sessions.single, same(original));
+    expect(sessionRepo.sessions.single, same(original));
+    expect(history.canUndo, isFalse);
+
+    sessionRepo.failWrites = false;
+    await history.updateSession(Session(1, []));
+    sessionRepo.failWrites = true;
+    await expectLater(history.revertToPreviousState(), throwsStateError);
+    expect(history.sessions.single, same(sessionRepo.sessions.single));
+    expect(history.canUndo, isTrue);
+
+    sessionRepo.failWrites = false;
+    await history.revertToPreviousState();
+    expect(history.sessions.single.toJson(), original.toJson());
+    expect(history.canUndo, isFalse);
   });
 
   for (final (accept, changePlayers) in [
