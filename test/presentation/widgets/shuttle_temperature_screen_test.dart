@@ -50,12 +50,12 @@ void main() {
     await tester.tap(appGuide);
     await tester.pumpAndSettle();
     expect(find.textContaining('ウェブアプリとして開く'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
     final version = find.text('バージョン');
     await tester.ensureVisible(version);
-    final releaseNote = find.text('テスト用の変更概要');
+    final releaseNote = find.textContaining('テスト用の変更概要');
     expect(releaseNote, findsNothing);
     await tester.tap(version);
     await tester.pumpAndSettle();
