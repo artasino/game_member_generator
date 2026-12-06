@@ -69,7 +69,8 @@ class PlayerExchangeService {
             'isActive',
             'isMustRest',
             'isEarlyDeparture',
-            'excludedPartnerId'
+            'excludedPartnerId',
+            'lateArrivalRound'
           ]
         ];
         for (var p in players) {
@@ -82,6 +83,7 @@ class PlayerExchangeService {
             p.isMustRest ? 1 : 0,
             p.isEarlyDeparture ? 1 : 0,
             p.excludedPartnerId ?? '',
+            p.lateArrivalRound ?? '',
           ]);
         }
         content = CsvCodec().encode(rows);
@@ -227,6 +229,7 @@ class PlayerExchangeService {
         final isEarlyDeparture =
             row.length > 7 && (int.tryParse(row[6].toString()) ?? 0) == 1;
         final excludedPartnerIdIdx = row.length > 7 ? 7 : 6;
+        final arrivalRound = row.length > 8 ? int.tryParse(row[8].toString()) : null;
         return Player(
           id: row[0].toString(),
           name: row[1].toString(),
@@ -235,6 +238,7 @@ class PlayerExchangeService {
           isActive: (int.tryParse(row[4].toString()) ?? 1) == 1,
           isMustRest: (int.tryParse(row[5].toString()) ?? 0) == 1,
           isEarlyDeparture: isEarlyDeparture,
+          lateArrivalRound: arrivalRound != null && arrivalRound > 0 ? arrivalRound : null,
           excludedPartnerId: row.length > excludedPartnerIdIdx &&
                   row[excludedPartnerIdIdx].toString().isNotEmpty
               ? row[excludedPartnerIdIdx].toString()

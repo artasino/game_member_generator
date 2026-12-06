@@ -233,7 +233,7 @@ abstract class AppLocalizations {
   /// No description provided for @manualLateBody.
   ///
   /// In ja, this message translates to:
-  /// **'到着したら「メンバー」で対象者のメニューを開き、「本日の参加に追加」を選びます。次に作る試合から出場候補に入ります。'**
+  /// **'参加にしたまま、対象者のメンバー編集で「遅刻」をオンにし、何試合目から参加するか入力します。開始前は出場にも休憩にも入らず、開始の試合では種目と同時出場制限を守れる範囲で優先されます。次の試合からは参加後の出場機会を基準にします。到着がずれたら次の試合を作る前に番号を修正し、次回の練習前に遅刻設定を見直してください。'**
   String get manualLateBody;
 
   /// No description provided for @manualBreakTitle.

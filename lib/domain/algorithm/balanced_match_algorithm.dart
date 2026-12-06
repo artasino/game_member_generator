@@ -53,7 +53,7 @@ class BalancedMatchAlgorithm implements MatchAlgorithm {
       // 男女混合の待機者リスト（試合数順）
       final remainingPlayers = [...malePool.all, ...femalePool.all];
       remainingPlayers
-          .sort((a, b) => a.stats.totalMatches.compareTo(b.stats.totalMatches));
+          .sort((a, b) => a.stats.appearanceBalance.compareTo(b.stats.appearanceBalance));
 
       // 固定枠（仮）を除外
       // ※ 厳密には制限ペア等で変わるが、ここでは「男女比」を決めるための概算

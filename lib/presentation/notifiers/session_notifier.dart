@@ -142,7 +142,8 @@ class SessionNotifier extends ChangeNotifier {
         _sessions.length + 1,
         games,
         restingPlayers: _allPlayersCache
-            .where((p) => p.isActive && !playingIds.contains(p.id))
+            .where((p) => p.isActive && p.hasArrivedBy(_sessions.length + 1) &&
+                !playingIds.contains(p.id))
             .toList(),
       ),
     ];

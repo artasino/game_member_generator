@@ -37,7 +37,13 @@ class MatchMakingService {
     required PlayerStatsPool playerStats,
     Set<String>? selectedPlayerIds,
   }) async {
-    final activePlayers = await _playerRepository.getActive();
+    final pendingIds = {
+      for (final p in playerStats.all)
+        if (p.stats.awaitingArrival) p.id,
+    };
+    final activePlayers = (await _playerRepository.getActive())
+        .where((player) => !pendingIds.contains(player.id))
+        .toList(growable: false);
     final activeIds = activePlayers.map((player) => player.id).toSet();
     var activePool = playerStats.filterByIds(activeIds);
     var requiredIds = selectedPlayerIds;
@@ -199,6 +205,7 @@ class _MatchGenerationInputDto {
   static Map<String, Object?> _playerStatsToDto(PlayerStats stats) {
     return {
       'totalMatches': stats.totalMatches,
+      'expectedAppearancesThousandths': stats.expectedAppearancesThousandths,
       'totalRests': stats.totalRests,
       'typeCounts': {
         for (final entry in stats.typeCounts.entries) entry.key.index.toString(): entry.value,
@@ -218,6 +225,7 @@ class _MatchGenerationInputDto {
     final typeCountsDto = dto['typeCounts']! as Map<String, Object?>;
     return PlayerStats(
       totalMatches: dto['totalMatches']! as int,
+      expectedAppearancesThousandths: dto['expectedAppearancesThousandths']! as int,
       totalRests: dto['totalRests']! as int,
       typeCounts: {
         for (final entry in typeCountsDto.entries)

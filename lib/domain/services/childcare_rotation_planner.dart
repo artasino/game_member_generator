@@ -129,6 +129,8 @@ class ChildcareRotationPlanner {
         a.recommendation.matchTypes.length,
       );
       if (courts != 0) return courts;
+      final arrivals = b.recommendation.arrivalCount.compareTo(a.recommendation.arrivalCount);
+      if (arrivals != 0) return arrivals;
       final rest = compareConsecutiveRestStreaks(
         a.recommendation.consecutiveRestStreaks,
         b.recommendation.consecutiveRestStreaks,
@@ -163,6 +165,9 @@ class ChildcareRotationPlanner {
           option.childcareIds.intersection(previous).length !=
               normal.childcareIds.intersection(previous).length + 1 ||
           normal.repetition - option.repetition < _minimumImprovement) {
+        continue;
+      }
+      if (option.recommendation.arrivalCount < normal.recommendation.arrivalCount) {
         continue;
       }
       final nextIds = option.recommendation.playerIds;
