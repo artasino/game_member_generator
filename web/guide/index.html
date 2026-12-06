@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>練習会の組み合わせを自動生成 | Game Member Generator</title>
+  <meta name="description" content="バドミントンやテニスの練習会で、次の試合の出場者・ペア・対戦相手・休憩をまとめて決められるWebアプリです。">
+  <link rel="canonical" href="https://game-member-generator.web.app/guide/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="練習会の組み合わせを自動生成 | Game Member Generator">
+  <meta property="og:description" content="バドミントンやテニスの練習会で、次の試合の出場者・ペア・対戦相手・休憩をまとめて決められるWebアプリです。">
+  <meta property="og:url" content="https://game-member-generator.web.app/guide/">
+  <meta property="og:image" content="https://game-member-generator.web.app/guide/match-example.webp">
+  <meta property="og:image:alt" content="Game Member Generatorの試合画面">
+  <link rel="icon" href="/app-icon.png">
+  <link rel="stylesheet" href="/guide/guide.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container topbar">
+      <a class="brand" href="/guide/">Game Member Generator</a>
+      <nav aria-label="紹介ページ"><a href="/guide/" aria-current="page">使い方</a><a href="/badminton/">バドミントン</a><a href="/tennis/">テニス</a></nav>
+    </div>
+  </header>
+  <main class="container">
+    <div class="hero">
+      <div>
+        <h1>練習会の組み合わせを自動生成</h1>
+        <p class="intro">バドミントンやテニスの練習会で、次の試合の出場者・ペア・対戦相手・休憩をまとめて決められるWebアプリです。</p>
+        <a class="button" href="/">アプリを開く</a>
+        <aside class="family" aria-labelledby="family">
+          <h2 id="family">夫婦で交代しながら子守りができる</h2>
+          <p>夫婦を「同時出場制限」に登録すると、別のコートでも同じラウンドに割り当てられません。その試合でどちらが休むかも指定できます。対象のペアが複数いる場合は、条件に応じて同じ人に子守り担当が続く偏りも抑えます。</p>
+        </aside>
+      </div>
+      <figure>
+        <img src="/guide/match-example.webp" alt="サンプル参加者で生成したコート別の組み合わせと休憩メンバー" width="430" height="620">
+        <figcaption>男子・女子ダブルスと休憩メンバーの表示例</figcaption>
+      </figure>
+    </div>
+    <section aria-labelledby="features">
+        <h2 id="features">出場と組み合わせの偏りを抑える</h2>
+        <dl class="features">
+          <div><dt>男ダブ・女ダブ・ミックスを自動調整</dt><dd>参加者と使えるコート数、男女それぞれの出場履歴をもとに、選んだ方針に沿って種目を提案します。</dd></div>
+          <div><dt>連続休みをできるだけ回避</dt><dd>出場回数や休憩の履歴を使い、同じ人が続けて休む状況をできるだけ減らします。</dd></div>
+          <div><dt>ペアや対戦相手の偏りを軽減</dt><dd>過去に誰と組んだか、誰と対戦したかを考慮して、同じ組み合わせの繰り返しを減らします。</dd></div>
+        </dl>
+    </section>
+    <section aria-labelledby="example">
+      <h2 id="example">練習会の流れに合わせて組み合わせを作る</h2>
+      <p>参加者を登録し、使えるコート数を選んで最初の試合を生成します。次のラウンドからは、それまでの出場・休憩や対戦の履歴を使います。一時休みや早退があったら、参加者の状態を更新して次のラウンドに進めます。</p>
+      <p>当日の参加者を登録して、最初の組み合わせから試せます。</p>
+      <a class="button" href="/">アプリを開く</a>
+    </section>
+  </main>
+</body>
+</html>
