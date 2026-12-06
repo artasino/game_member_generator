@@ -41,6 +41,34 @@ void main() {
   const service = AutoMatchTypeService();
   final men = List.generate(4, (i) => player('m$i', Gender.male));
 
+  test('suggests FD on the same court when the requested gender is short', () {
+    final pool = PlayerStatsPool([
+      ...men.take(3),
+      player('f0', Gender.female),
+    ]);
+    final alternative = service.suggestAlternative(
+      pool, [MatchType.maleDoubles],
+    )!;
+    expect(alternative.matchTypes, [MatchType.fixedDoubles]);
+    expect(alternative.playerIds, {'m0', 'm1', 'm2', 'f0'});
+  });
+
+  test('suggests fewer courts and keeps simultaneous restrictions', () {
+    final pool = PlayerStatsPool([
+      ...men,
+      player('f0', Gender.female, excluded: 'm0'),
+      for (var i = 1; i < 4; i++) player('f$i', Gender.female),
+    ]);
+    final alternative = service.suggestAlternative(
+      pool,
+      [MatchType.maleDoubles, MatchType.femaleDoubles],
+      forcedRestIds: {'m0'},
+    )!;
+    expect(alternative.matchTypes, hasLength(1));
+    expect(alternative.playerIds, hasLength(4));
+    expect(alternative.playerIds, isNot(contains('m0')));
+  });
+
   test('balanced policy prefers fewer mixed courts when outcomes tie', () {
     final pool = PlayerStatsPool([
       ...men,

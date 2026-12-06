@@ -197,6 +197,28 @@ class AutoMatchTypeService {
     return null;
   }
 
+  /// Suggests a feasible change for an unavailable manual court setup.
+  AutoMatchRecommendation? suggestAlternative(
+    PlayerStatsPool pool,
+    List<MatchType> types, {
+    Set<String> forcedRestIds = const {},
+  }) {
+    if (types.isEmpty) return null;
+    for (var index = 0; index < types.length; index++) {
+      if (types[index] == MatchType.fixedDoubles) continue;
+      final alternative = List<MatchType>.of(types)
+        ..[index] = MatchType.fixedDoubles;
+      final result = evaluate(pool, alternative, forcedRestIds: forcedRestIds);
+      if (result != null) return result;
+    }
+    return recommend(
+      pool,
+      types.length,
+      AutoCourtPolicy.balance,
+      forcedRestIds: forcedRestIds,
+    );
+  }
+
   AutoMatchRecommendation? evaluate(
     PlayerStatsPool pool,
     List<MatchType> types, {
