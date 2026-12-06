@@ -9,6 +9,37 @@ import 'rest_rotation_planner.dart';
 
 typedef _Counts = ({int men, int women});
 
+sealed class AutoMatchReason {
+  final List<MatchType> comparedTypes;
+
+  AutoMatchReason(List<MatchType> comparedTypes)
+      : comparedTypes = List.unmodifiable(comparedTypes);
+}
+
+final class AutoMatchRestReason extends AutoMatchReason {
+  final int streak;
+  final int comparedCount;
+  final int recommendedCount;
+
+  AutoMatchRestReason(
+    super.comparedTypes, {
+    required this.streak,
+    required this.comparedCount,
+    required this.recommendedCount,
+  });
+}
+
+final class AutoMatchAverageReason extends AutoMatchReason {
+  final double comparedGap;
+  final double recommendedGap;
+
+  AutoMatchAverageReason(
+    super.comparedTypes, {
+    required this.comparedGap,
+    required this.recommendedGap,
+  });
+}
+
 /// The attendance and projected statistics for one recommended court setup.
 class AutoMatchRecommendation {
   final List<MatchType> matchTypes;
@@ -21,6 +52,7 @@ class AutoMatchRecommendation {
   final double? projectedMaleAverage;
   final double? projectedFemaleAverage;
   final double? projectedAverageGap;
+  final AutoMatchReason? reason;
   final PlayerStatsPool _pool;
 
   AutoMatchRecommendation._({
@@ -28,6 +60,7 @@ class AutoMatchRecommendation {
     required _AttendanceOption option,
     required _Attendance attendance,
     required PlayerStatsPool pool,
+    this.reason,
     Set<String> forcedRestIds = const {},
   })  : matchTypes = List.unmodifiable(matchTypes),
         playerIds = Set.unmodifiable(option.selection.ids),
@@ -91,6 +124,8 @@ class AutoMatchTypeService {
     for (var courts = courtCount; courts > 0; courts--) {
       List<MatchType> bestTypes = [];
       _AttendanceOption? best;
+      _AttendanceOption? runnerUp;
+      List<MatchType> runnerUpTypes = [];
       var bestPreferred = -1;
       var bestMixedCount = 0;
       for (var md = 0; md <= courts; md++) {
@@ -117,16 +152,25 @@ class AutoMatchTypeService {
             final fewerMixedOnTie = policy == AutoCourtPolicy.balance &&
                 order == 0 &&
                 xd < bestMixedCount;
+            final types = [
+              ...List.filled(wd, MatchType.femaleDoubles),
+              ...List.filled(xd, MatchType.mixedDoubles),
+              ...List.filled(md, MatchType.maleDoubles),
+              ...List.filled(fd, MatchType.fixedDoubles),
+            ];
             if (preferred > bestPreferred || order < 0 || fewerMixedOnTie) {
+              // Only compare alternatives that use the same number of
+              // courts and respect the selected policy to the same degree.
+              runnerUp = preferred == bestPreferred ? best : null;
+              runnerUpTypes = bestTypes;
               best = option;
               bestPreferred = preferred;
               bestMixedCount = xd;
-              bestTypes = [
-                ...List.filled(wd, MatchType.femaleDoubles),
-                ...List.filled(xd, MatchType.mixedDoubles),
-                ...List.filled(md, MatchType.maleDoubles),
-                ...List.filled(fd, MatchType.fixedDoubles),
-              ];
+              bestTypes = types;
+            } else if (runnerUp == null ||
+                attendance.compare(option, runnerUp) < 0) {
+              runnerUp = option;
+              runnerUpTypes = types;
             }
           }
         }
@@ -135,6 +179,9 @@ class AutoMatchTypeService {
         return AutoMatchRecommendation._(
           matchTypes: bestTypes,
           option: best,
+          reason: runnerUp == null
+              ? null
+              : attendance.explain(best, runnerUp, runnerUpTypes),
           attendance: attendance,
           pool: pool,
           forcedRestIds: forcedRestIds,
@@ -211,6 +258,38 @@ class _Attendance {
     final rests = a.selection.compareRests(b.selection);
     if (rests != 0) return rests;
     return _averageGap(a.counts).compareTo(_averageGap(b.counts));
+  }
+
+  AutoMatchReason? explain(
+    _AttendanceOption recommended,
+    _AttendanceOption compared,
+    List<MatchType> comparedTypes,
+  ) {
+    final rests = recommended.selection.restStreaks;
+    final otherRests = compared.selection.restStreaks;
+    if (recommended.selection.compareRests(compared.selection) < 0) {
+      for (final streak in otherRests.toSet()) {
+        final before = otherRests.where((value) => value == streak).length;
+        final after = rests.where((value) => value == streak).length;
+        if (before != after) {
+          return AutoMatchRestReason(
+            comparedTypes,
+            streak: streak,
+            comparedCount: before,
+            recommendedCount: after,
+          );
+        }
+      }
+    }
+    final gap = _averageGap(recommended.counts);
+    final otherGap = _averageGap(compared.counts);
+    if (gap >= otherGap) return null;
+    final divisor = participants.men * participants.women;
+    return AutoMatchAverageReason(
+      comparedTypes,
+      comparedGap: otherGap / divisor,
+      recommendedGap: gap / divisor,
+    );
   }
 
   int _averageGap(_Counts assigned) {
