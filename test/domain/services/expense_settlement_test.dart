@@ -38,6 +38,7 @@ void main() {
 
     expect(result.totalCollection, 0);
     expect(result.unallocatedAmount, 301);
+    expect(result.unallocatedEntries, [entry]);
     expect(result.payerTotals, {'男子': 301});
   });
 
@@ -52,5 +53,6 @@ void main() {
     expect((result.maleSuggested, result.femaleSuggested), (0, 301));
     expect(result.totalCollection, 350);
     expect(result.unallocatedAmount, 0);
+    expect(result.unallocatedEntries, isEmpty);
   });
 }
