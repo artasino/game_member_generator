@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_member_generator/l10n/app_localizations.dart';
 import 'package:game_member_generator/presentation/screens/other_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 void main() {
-  testWidgets('the shuttle guide opens below the manual and shows all ranges',
+  testWidgets('support guides open and release notes appear on tap',
       (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
@@ -14,10 +15,21 @@ void main() {
     PackageInfo.setMockInitialValues(
       appName: 'Game Member Generator',
       packageName: 'game_member_generator',
-      version: '1.0.0',
+      version: '2.3.0',
       buildNumber: '1',
       buildSignature: '',
     );
+
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMessageHandler('flutter/assets', (message) async {
+      if (const StringCodec().decodeMessage(message) == 'assets/changelog.json') {
+        return const StringCodec().encodeMessage(
+          '[{"version":"2.3.0","date":"2026/11/25","changes":["テスト用の変更概要"]}]',
+        );
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMessageHandler('flutter/assets', null));
 
     await tester.pumpWidget(const MaterialApp(
       locale: Locale('ja'),
@@ -33,9 +45,28 @@ void main() {
     expect(support, lessThan(encouragement));
     expect(encouragement, lessThan(appInfo));
 
+    final appGuide = find.text('iPhoneにWebアプリを追加');
+    await tester.ensureVisible(appGuide);
+    await tester.tap(appGuide);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('ウェブアプリとして開く'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    final version = find.text('バージョン');
+    await tester.ensureVisible(version);
+    final releaseNote = find.text('テスト用の変更概要');
+    expect(releaseNote, findsNothing);
+    await tester.tap(version);
+    await tester.pumpAndSettle();
+    expect(releaseNote, findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
     final entry = find.text('温度とシャトル早見表');
     expect(tester.getTopLeft(entry).dy,
         greaterThan(tester.getTopLeft(find.text('マニュアル')).dy));
+    await tester.ensureVisible(entry);
     await tester.tap(entry);
     await tester.pumpAndSettle();
 

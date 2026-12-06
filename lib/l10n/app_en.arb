@@ -1,4 +1,10 @@
 {
+  "webInstallTitle": "Add the web app to your iPhone",
+  "webInstallSubtitle": "Add it to your Home Screen from Safari or Chrome",
+  "webInstallOpen": "While online, open the Game Member Generator web app in Safari or Chrome.",
+  "webInstallShare": "In Safari, open Share. If you do not see Share, tap … then Share. In Chrome, tap Share next to the address bar.",
+  "webInstallAdd": "Scroll down and choose Add to Home Screen. If Open as Web App is shown, turn it on, then tap Add.",
+  "webInstallOffline": "Open Game Member from your Home Screen while online. Before going offline, turn on Airplane Mode and check that it opens from the same icon.",
   "shuttleGuideTitle": "Shuttle temperature guide",
   "shuttleGuideSubtitle": "Look up shuttle numbers by playing temperature",
   "shuttleGuideScope": "Yonex feather shuttles",
