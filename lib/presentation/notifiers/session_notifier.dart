@@ -41,7 +41,7 @@ class SessionNotifier extends ChangeNotifier {
 
   List<Session> _sessions = [];
   final List<List<Session>> _undoStack = [];
-  Future<void> _pendingHistoryMutation = Future.value();
+  Future<void>? _pendingHistoryMutation;
 
   /// 保存されている全セッション（試合履歴）のリスト
   List<Session> get sessions => _sessions;
@@ -61,7 +61,7 @@ class SessionNotifier extends ChangeNotifier {
   // 生成中フラグ
   bool _isGenerating = false;
   String? _declinedRotationConfiguration;
-  late final Future<void> _initialRefresh;
+  Future<void>? _initialRefresh;
 
   bool get isGenerating => _isGenerating;
 
@@ -79,7 +79,9 @@ class SessionNotifier extends ChangeNotifier {
             requirementService ?? const MatchRequirementService(),
         _generationPlanner =
             MatchGenerationPlanner(matchMakingService.generateMatchSession) {
-    _initialRefresh = _refresh();
+    _initialRefresh = _refresh().then((_) {
+      _initialRefresh = null;
+    });
   }
 
   /// 現在のアクティブプレイヤーで、指定された試合形式が組めるかチェックする
@@ -376,14 +378,25 @@ class SessionNotifier extends ChangeNotifier {
   });
 
   Future<T> _serializeHistoryMutation<T>(Future<T> Function() mutate) {
-    final result = _pendingHistoryMutation.then((_) async {
+    final pending = _pendingHistoryMutation;
+
+    Future<T> run() async {
+      if (pending != null) await pending;
       await _initialRefresh;
       return mutate();
-    });
-    _pendingHistoryMutation = result.then<void>(
+    }
+
+    final result = run();
+    final completion = result.then<void>(
       (_) {},
       onError: (Object _, StackTrace __) {},
     );
+    _pendingHistoryMutation = completion;
+    completion.whenComplete(() {
+      if (identical(_pendingHistoryMutation, completion)) {
+        _pendingHistoryMutation = null;
+      }
+    });
     return result;
   }
 
