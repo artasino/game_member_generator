@@ -10,6 +10,7 @@ typedef ExpenseSettlement = ({
   int totalCollection,
   double balance,
   double unallocatedAmount,
+  List<ExpenseEntry> unallocatedEntries,
   Map<String, double> payerTotals,
 });
 
@@ -28,11 +29,11 @@ ExpenseSettlement calculateExpenseSettlement({
 
   double maleShare = 0;
   double femaleShare = 0;
-  double unallocatedAmount = 0;
+  final unallocatedEntries = <ExpenseEntry>[];
 
   if (!useGenderSplit) {
     final perPerson = totalCount > 0 ? totalAmount / totalCount : 0.0;
-    if (totalCount == 0) unallocatedAmount = totalAmount;
+    if (totalCount == 0) unallocatedEntries.addAll(entries);
     maleShare = perPerson;
     femaleShare = perPerson;
   } else {
@@ -45,19 +46,19 @@ ExpenseSettlement calculateExpenseSettlement({
             maleShare += share;
             femaleShare += share;
           } else {
-            unallocatedAmount += amount;
+            unallocatedEntries.add(entry);
           }
         case SplitTarget.male:
           if (maleCount > 0) {
             maleShare += amount / maleCount;
           } else {
-            unallocatedAmount += amount;
+            unallocatedEntries.add(entry);
           }
         case SplitTarget.female:
           if (femaleCount > 0) {
             femaleShare += amount / femaleCount;
           } else {
-            unallocatedAmount += amount;
+            unallocatedEntries.add(entry);
           }
       }
     }
@@ -85,7 +86,8 @@ ExpenseSettlement calculateExpenseSettlement({
     femaleCollection: fCol,
     totalCollection: totalCollection,
     balance: balance,
-    unallocatedAmount: unallocatedAmount,
+    unallocatedAmount: unallocatedEntries.fold(0.0, (sum, entry) => sum + entry.total),
+    unallocatedEntries: List.unmodifiable(unallocatedEntries),
     payerTotals: Map.unmodifiable(payerTotals),
   );
 }

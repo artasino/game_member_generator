@@ -581,8 +581,8 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
   }
 
   Future<void> _showSettlementSheet(
-      double totalAmount, List<Player> activePlayers) {
-    return showModalBottomSheet(
+      double totalAmount, List<Player> activePlayers) async {
+    final entryToEdit = await showModalBottomSheet<ExpenseEntry>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -610,6 +610,10 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
         },
       ),
     );
+    if (!mounted || entryToEdit == null) return;
+    final index = _entries.indexOf(entryToEdit);
+    if (index < 0) return;
+    await _showExpenseDetailEditor(entryToEdit, activePlayers, index: index);
   }
 
   Future<bool?> _showExpenseDetailEditor(
@@ -938,6 +942,35 @@ class _SettlementSheetState extends State<_SettlementSheet> {
             settlement.totalCollection,
             settlement.balance,
           ),
+          if (settlement.unallocatedEntries.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Card(
+              color: theme.colorScheme.errorContainer,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Text(
+                      '未配分の費用 ¥${settlement.unallocatedAmount.toStringAsFixed(0)}',
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+                  for (final entry in settlement.unallocatedEntries)
+                    ListTile(
+                      title: Text('${entry.name} ¥${entry.total.toStringAsFixed(0)}'),
+                      subtitle: Text(
+                        !widget.useGenderSplit || entry.target == SplitTarget.all
+                            ? '参加者がいません'
+                            : '${entry.target.label}の参加者がいません',
+                      ),
+                      trailing: const Icon(Icons.edit_outlined),
+                      onTap: () => Navigator.pop(context, entry),
+                    ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 32),
           Text('集金額の設定',
               style: theme.textTheme.titleMedium
