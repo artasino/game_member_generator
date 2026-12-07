@@ -293,7 +293,7 @@ abstract class AppLocalizations {
   /// No description provided for @manualPrepareItem1.
   ///
   /// In ja, this message translates to:
-  /// **'「メンバー」の右上の＋から登録します。カードをタップして当日の参加を切り替え、⋯メニューまたは長押しで編集します。CSV・JSONの読み込みと書き出しは右上のメニューにあります。'**
+  /// **'「メンバー」の右上の＋から登録します。カードをタップして当日の参加を切り替え、⋯または長押しでメニューを開きます。「今日の参加から外す」は直後に取り消せます。登録を消すときは「メンバー情報を編集 → メンバー登録を削除」で氏名を確認します。CSV・JSONの読み込みと書き出しは右上のメニューにあります。'**
   String get manualPrepareItem1;
 
   /// No description provided for @manualPrepareItem2.

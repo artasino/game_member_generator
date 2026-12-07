@@ -818,9 +818,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
             onTap: () {
               _showActivateDeactivateDialog(context, p.player);
             },
-            onLongPress: () {
-              _showAddEditDialog(context, player: p.player);
-            },
+            onLongPress: () => _showPlayerQuickMenu(context, p.player),
             onOpenMenu: () => _showPlayerQuickMenu(context, p.player),
             showCheckbox: showCheckbox,
             showStats: showStats,
@@ -878,22 +876,14 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                 leading: Icon(
                     player.isActive ? Icons.person_remove : Icons.person_add),
                 title: Text(
-                    player.isActive ? '本日の参加から外す' : '本日の参加に追加'),
+                    player.isActive ? '今日の参加から外す' : '本日の参加に追加'),
                 onTap: () {
                   Navigator.pop(sheetContext);
-                  _showActivateDeactivateDialog(context, player);
-                },
-              ),
-              ListTile(
-                leading: Icon(Icons.delete_outline,
-                    color: Theme.of(context).colorScheme.error),
-                title: Text(
-                  'メンバーを削除',
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _showDeleteConfirm(context, player);
+                  if (player.isActive) {
+                    _removeFromToday(player);
+                  } else {
+                    _showActivateDeactivateDialog(context, player);
+                  }
                 },
               ),
               const SizedBox(height: 8),
@@ -904,29 +894,37 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
     );
   }
 
-  void _showDeleteConfirm(BuildContext context, Player player) {
-    showDialog(
+  Future<void> _removeFromToday(Player player) async {
+    final changed = await _playerNotifier.setActiveBulk([player.id], false);
+    if (!mounted || changed == 0) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('${player.name}さんを今日の参加から外しました'),
+        action: SnackBarAction(
+          label: '元に戻す',
+          onPressed: () => _playerNotifier.setActiveBulk([player.id], true),
+        ),
+      ));
+  }
+
+  Future<bool?> _showDeleteConfirm(BuildContext context, Player player) {
+    return showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text(
-          'メンバー削除',
-          style: TextStyle(fontWeight: FontWeight.w900),
-        ),
-        content: Text('「${player.name}」を削除しますか？'),
+        title: const Text('メンバー登録を削除'),
+        content: Text('${player.name}さんのメンバー登録を削除しますか？'),
         actions: [
           AppActionButton(
             label: 'キャンセル',
-            onPressed: () => Navigator.pop(dialogContext),
+            onPressed: () => Navigator.pop(dialogContext, false),
             isPrimary: false,
           ),
           AppActionButton(
             label: '削除',
-            onPressed: () {
-              _playerNotifier.removePlayer(player.id);
-              Navigator.pop(dialogContext);
-            },
+            onPressed: () => Navigator.pop(dialogContext, true),
             isPrimary: true,
-            color: Theme.of(context).colorScheme.error,
+            color: Theme.of(dialogContext).colorScheme.error,
           ),
         ],
       ),
@@ -1032,7 +1030,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
           title: const Text("参加メンバー設定",
               style: TextStyle(fontWeight: FontWeight.w900)),
           content:
-              Text(isToActivate ? '今日の参加メンバーに登録しますか？' : '今日の参加メンバーから削除しますか？'),
+              Text(isToActivate ? '今日の参加メンバーに登録しますか？' : '今日の参加メンバーから外しますか？'),
           actions: [
             AppActionButton(
               label: 'キャンセル',
@@ -1042,8 +1040,13 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
             AppActionButton(
               label: 'OK',
               onPressed: () async {
-                await _playerNotifier.toggleActive(player);
-                if (context.mounted) Navigator.pop(context);
+                if (isToActivate) {
+                  await _playerNotifier.setActiveBulk([player.id], true);
+                  if (context.mounted) Navigator.pop(context);
+                } else {
+                  Navigator.pop(context);
+                  await _removeFromToday(player);
+                }
               },
               isPrimary: true,
             ),
@@ -1239,6 +1242,29 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                         ),
                       ],
                     ),
+                    if (player != null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          icon: const Icon(Icons.delete_outline),
+                          label: const Text('メンバー登録を削除'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: Theme.of(context).colorScheme.error,
+                          ),
+                          onPressed: () async {
+                            if (saving) return;
+                            saving = true;
+                            try {
+                              final confirmed = await _showDeleteConfirm(context, player);
+                              if (confirmed != true || !context.mounted) return;
+                              await _playerNotifier.removePlayer(player.id);
+                              if (context.mounted) Navigator.pop(context);
+                            } finally {
+                              saving = false;
+                            }
+                          },
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -1248,17 +1274,6 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                   onPressed: () => Navigator.pop(context),
                   isPrimary: false,
                 ),
-                if (isEdit) ...[
-                  AppActionButton(
-                    label: '削除',
-                    onPressed: () {
-                      _playerNotifier.removePlayer(player.id);
-                      Navigator.pop(context);
-                    },
-                    isPrimary: false,
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                ],
                 AppActionButton(
                   label: isEdit ? '更新' : '登録',
                   onPressed: () async {

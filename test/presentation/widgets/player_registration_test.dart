@@ -105,4 +105,43 @@ void main() {
     expect((await repositories.playerRepository.getAll()).single.lateArrivalRound, 5);
     expect(find.text('MATCH 5から参加'), findsWidgets);
   });
+
+  testWidgets('daily removal can be undone and registration deletion confirms',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final repositories = await createRepositories();
+    await repositories.playerRepository.add(const Player(
+      id: 'member', name: '田中', yomigana: 'たなか', gender: Gender.male,
+    ));
+    await tester.pumpWidget(AppScope(
+      repositories: repositories,
+      child: const MaterialApp(home: PlayerListScreen()),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.text('田中').first);
+    await tester.pumpAndSettle();
+    expect(find.text('メンバーを削除'), findsNothing);
+    expect(find.text('メンバー登録を削除'), findsNothing);
+    await tester.tap(find.text('今日の参加から外す'));
+    await tester.pumpAndSettle();
+    expect((await repositories.playerRepository.getAll()).single.isActive, isFalse);
+    await tester.tap(find.text('元に戻す'));
+    await tester.pumpAndSettle();
+    expect((await repositories.playerRepository.getAll()).single.isActive, isTrue);
+
+    await tester.longPress(find.text('田中').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('メンバー情報を編集'));
+    await tester.pumpAndSettle();
+    final delete = find.widgetWithText(TextButton, 'メンバー登録を削除');
+    await tester.ensureVisible(delete);
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    expect(find.text('田中さんのメンバー登録を削除しますか？'), findsOneWidget);
+    expect(await repositories.playerRepository.getAll(), hasLength(1));
+    await tester.tap(find.text('削除'));
+    await tester.pumpAndSettle();
+    expect(await repositories.playerRepository.getAll(), isEmpty);
+  });
 }
