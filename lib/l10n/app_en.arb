@@ -32,7 +32,7 @@
   "manualInjuryTitle": "A player is injured after the round is announced",
   "manualInjuryBody": "Choose 選手を入れ替える from the top-right menu in Match History or press and hold the injured player’s name, then choose a replacement from the rest list. The swap applies to the displayed round. Use 一時休み or 早退 if the player also needs to sit out future rounds.",
   "manualPrepareTitle": "Set up participants",
-  "manualPrepareItem1": "Tap + in Members to register a player. Tap a player card to change participation for today, or use its menu or long-press to edit. The top-right menu offers CSV and JSON import and export.",
+  "manualPrepareItem1": "Tap + in Members to register a player. Tap a player card to change participation for today, or open its menu by tapping ⋯ or long-pressing. You can undo removing a player from today. To delete a registration, open the member editor and confirm the name. The top-right menu offers CSV and JSON import and export.",
   "manualPrepareItem2": "For childcare or similar needs, edit a player and select their partner under the simultaneous play restriction. Automatic generation keeps them from playing in the same round.",
   "manualPrepareItem3": "In the player’s menu, choose 一時休み for a one-round break or 早退 to sit out all remaining rounds.",
   "manualGenerateTitle": "Generate a round",
