@@ -19,6 +19,10 @@ class MatchHistoryLayoutTokens {
   static const double singleColumnCardHeightBudget = 144;
   static const double twoColumnBreakpoint = 760;
   static const double threeColumnBreakpoint = 1120;
+  static const double threeCourtBreakpoint = 1000;
+  // Includes the header, two names, the pair count, padding and margins.
+  static const double threeCourtHeightBudget = 165;
+  static const double maxThreeCourtNameFontSize = 30;
   static const double compactPlayerTagWidth = 180;
   static const double tightPlayerTagWidth = 145;
   static const int longNameWarningLength = 8;
@@ -103,9 +107,25 @@ class GamesArea extends StatelessWidget {
             ((availableHeight - (rows - 1) * runSpacing) / baseCardsHeight)
                 .clamp(0.85, 1.0)
         : scale;
+    final horizontalThreeCourts = count == 3 && cross == 3;
+    final threeCourtHeight = MatchHistoryLayoutTokens.threeCourtHeightBudget *
+        cardScale;
+    final verticalSpacing = horizontalThreeCourts && availableHeight > 0
+        ? (1 - (threeCourtHeight - availableHeight) / (24 * cardScale))
+            .clamp(0.5, 1.0)
+        : 1.0;
     final nameFontSize = singleColumn && count > 0
         ? _singleColumnNameFontSize(rows, runSpacing, cardScale, textEnlarged)
-        : null;
+        : horizontalThreeCourts && !textEnlarged &&
+                availableHeight > threeCourtHeight
+            ? (MatchHistoryLayoutTokens.standardNameFontSize * cardScale +
+                    (availableHeight - threeCourtHeight) / 3)
+                .clamp(
+                  0.0,
+                  MatchHistoryLayoutTokens.maxThreeCourtNameFontSize *
+                      cardScale,
+                )
+            : null;
     final maxCardWidth = portraitStack
         ? MatchHistoryLayoutTokens.maxPortraitCardWidth
         : singleColumn
@@ -139,6 +159,7 @@ class GamesArea extends StatelessWidget {
             showPairInfo: showPairInfo,
             singleColumn: singleColumn,
             nameFontSize: nameFontSize,
+            verticalSpacing: verticalSpacing,
           ),
         );
       }).toList(),
@@ -207,7 +228,10 @@ class GamesArea extends StatelessWidget {
     if (gameCount <= 1 || screenWidth <= 0) return 1;
 
     if (screenWidth < MatchHistoryLayoutTokens.twoColumnBreakpoint) return 1;
-    if (screenWidth < MatchHistoryLayoutTokens.threeColumnBreakpoint) {
+    final threeColumnBreakpoint = gameCount == 3
+        ? MatchHistoryLayoutTokens.threeCourtBreakpoint
+        : MatchHistoryLayoutTokens.threeColumnBreakpoint;
+    if (screenWidth < threeColumnBreakpoint) {
       return min(gameCount, 2);
     }
 
@@ -280,6 +304,7 @@ class GameCard extends StatelessWidget {
   final bool showPairInfo;
   final bool singleColumn;
   final double? nameFontSize;
+  final double verticalSpacing;
 
   const GameCard({
     super.key,
@@ -295,6 +320,7 @@ class GameCard extends StatelessWidget {
     this.showPairInfo = true,
     this.singleColumn = false,
     this.nameFontSize,
+    this.verticalSpacing = 1,
   });
 
   @override
@@ -327,8 +353,11 @@ class GameCard extends StatelessWidget {
         children: [
           _buildHeader(),
           Padding(
-            padding: EdgeInsets.all(
-                MatchHistoryLayoutTokens.cardBodyPadding * scale),
+            padding: EdgeInsets.symmetric(
+              horizontal: MatchHistoryLayoutTokens.cardBodyPadding * scale,
+              vertical: MatchHistoryLayoutTokens.cardBodyPadding *
+                  scale * verticalSpacing,
+            ),
             child: Row(
               children: [
                 if (showSidePairInfo)
@@ -347,12 +376,14 @@ class GameCard extends StatelessWidget {
                     onPlayerLongPress: onPlayerLongPress,
                     showPairInfo: showPairInfo && !isPortrait,
                     nameFontSize: nameFontSize,
+                    verticalSpacing: verticalSpacing,
                   ),
                 ),
                 _VSDivider(
                   scale: scale,
                   fourPlayerCount: fourPlayerCount,
                   compact: singleColumn,
+                  verticalSpacing: verticalSpacing,
                 ),
                 Expanded(
                   child: TeamColumn(
@@ -364,6 +395,7 @@ class GameCard extends StatelessWidget {
                     onPlayerLongPress: onPlayerLongPress,
                     showPairInfo: showPairInfo && !isPortrait,
                     nameFontSize: nameFontSize,
+                    verticalSpacing: verticalSpacing,
                   ),
                 ),
                 if (showSidePairInfo)
@@ -384,7 +416,8 @@ class GameCard extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: 12 * scale,
-        vertical: MatchHistoryLayoutTokens.cardHeaderVerticalPadding * scale,
+        vertical: MatchHistoryLayoutTokens.cardHeaderVerticalPadding *
+            scale * verticalSpacing,
       ),
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: AppColors.outline)),
@@ -450,11 +483,13 @@ class _VSDivider extends StatelessWidget {
   final double scale;
   final int fourPlayerCount;
   final bool compact;
+  final double verticalSpacing;
 
   const _VSDivider({
     required this.scale,
     this.fourPlayerCount = 0,
     required this.compact,
+    required this.verticalSpacing,
   });
 
   @override
@@ -507,7 +542,8 @@ class _VSDivider extends StatelessWidget {
           SizedBox(height: 2 * scale),
           Container(
             width: 1.5,
-            height: MatchHistoryLayoutTokens.vsDividerHeightBase * scale,
+            height: MatchHistoryLayoutTokens.vsDividerHeightBase *
+                scale * verticalSpacing,
             color: theme.colorScheme.outlineVariant,
           ),
         ],
@@ -525,6 +561,7 @@ class TeamColumn extends StatelessWidget {
   final Function(Player) onPlayerLongPress;
   final bool showPairInfo;
   final double? nameFontSize;
+  final double verticalSpacing;
 
   const TeamColumn({
     super.key,
@@ -536,6 +573,7 @@ class TeamColumn extends StatelessWidget {
     required this.onPlayerLongPress,
     required this.showPairInfo,
     this.nameFontSize,
+    this.verticalSpacing = 1,
   });
 
   @override
@@ -549,13 +587,13 @@ class TeamColumn extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _buildPlayerTag(team.player1, availableWidth),
-                SizedBox(height: 4 * scale),
+                SizedBox(height: 4 * scale * verticalSpacing),
                 _buildPlayerTag(team.player2, availableWidth),
               ],
             ),
           ),
           if (showPairInfo && pairCount > 0) ...[
-            SizedBox(height: 4 * scale),
+            SizedBox(height: 4 * scale * verticalSpacing),
             PairInfoLabel(count: pairCount, scale: scale * 0.9),
           ],
         ],
