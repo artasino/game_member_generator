@@ -106,6 +106,50 @@ void main() {
     expect(find.text('MATCH 5から参加'), findsWidgets);
   });
 
+  testWidgets('long press can set and clear late arrival', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final repositories = await createRepositories();
+    await repositories.playerRepository.add(const Player(
+      id: 'member',
+      name: '田中',
+      yomigana: 'たなか',
+      gender: Gender.male,
+      isActive: true,
+    ));
+    await tester.pumpWidget(AppScope(
+      repositories: repositories,
+      child: const MaterialApp(home: PlayerListScreen()),
+    ));
+    await tester.pumpAndSettle();
+
+    Future<void> openLateArrival() async {
+      await tester.longPress(find.text('田中').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('遅刻'));
+      await tester.pumpAndSettle();
+    }
+
+    await openLateArrival();
+    final field = find.widgetWithText(TextFormField, '何試合目から参加');
+    expect(tester.widget<TextFormField>(field).initialValue, '1');
+    await tester.enterText(field, '0');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.text('1以上の試合番号を入力してください。'), findsOneWidget);
+    await tester.enterText(field, '3');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect((await repositories.playerRepository.getAll()).single.lateArrivalRound, 3);
+
+    await openLateArrival();
+    expect(tester.widget<TextFormField>(field).initialValue, '3');
+    await tester.tap(find.text('遅刻を解除'));
+    await tester.pumpAndSettle();
+    final member = (await repositories.playerRepository.getAll()).single;
+    expect(member.lateArrivalRound, isNull);
+    expect(member.isActive, isTrue);
+  });
+
   testWidgets('daily removal can be undone and registration deletion confirms',
       (tester) async {
     SharedPreferences.setMockInitialValues({});

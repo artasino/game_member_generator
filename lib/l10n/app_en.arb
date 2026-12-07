@@ -22,7 +22,7 @@
   "manualQuickAfter": "After play: Enter expenses with 出費を追加 and review the amounts to collect in 支払調整.",
   "manualSituationsTitle": "What to do in common situations",
   "manualLateTitle": "A player arrives late",
-  "manualLateBody": "Keep the player marked as attending. In their member editor, turn on Late arrival (遅刻) and enter the first match number. Before then, they are excluded from play and rest. On that match they get priority within the format and participation restrictions. Later matches compare appearances against opportunities since arrival. Update the number if arrival changes, and review the setting before the next practice.",
+  "manualLateBody": "For a player marked as attending, long-press their card or tap ⋯, select Late arrival (遅刻), and enter the first match number. Use the same menu to edit or clear it. Before then, they are excluded from play and rest. On that match they get priority within the format and participation restrictions. Later matches compare appearances against opportunities since arrival. Update the number if arrival changes, and review the setting before the next practice.",
   "manualBreakTitle": "A player needs a one-round break",
   "manualBreakBody": "Turn on 一時休み in the player’s menu. After the round they sat out, turn it off before generating another round. Their match count still contributes to the average used to select formats automatically.",
   "manualLeaveTitle": "A player leaves early",
