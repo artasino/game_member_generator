@@ -180,6 +180,72 @@ void main() {
     expect(tester.getRect(find.byType(GameCard).last).bottom, lessThan(600));
     expect(tester.takeException(), isNull);
   });
+  testWidgets('three courts across adapt to height and respect text scaling',
+      (tester) async {
+    const size = Size(1133, 744);
+    await tester.binding.setSurfaceSize(size);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final pool = PlayerStatsCalculator().buildPool(
+      allPlayers: players,
+      sessions: [session],
+    );
+
+    Future<void> display(double height, {double textScale = 1}) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: MediaQuery(
+            data: MediaQueryData(
+              size: size,
+              textScaler: TextScaler.linear(textScale),
+            ),
+            child: SizedBox(
+              height: height,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: GamesArea(
+                  session: session,
+                  pool: pool,
+                  scale: 1.25,
+                  screenWidth: size.width - 32,
+                  availableHeight: height,
+                  onPlayerTap: (_) {},
+                  onPlayerLongPress: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    final cards = find.byType(GameCard);
+    final shortName = find.text(players[1].name);
+    final longName = find.text(players.first.name);
+    double fontSize() => tester.widget<Text>(shortName).style!.fontSize!;
+
+    await display(162);
+    final shortCard = tester.getRect(cards.first);
+    final compactFontSize = fontSize();
+    expect(tester.getRect(cards.last).top, shortCard.top);
+    expect(tester.getRect(cards.last).bottom, lessThanOrEqualTo(162));
+    expect(tester.widget<GameCard>(cards.first).verticalSpacing, lessThan(1));
+
+    await display(300);
+    expect(fontSize(), greaterThan(compactFontSize));
+    expect(tester.getRect(cards.first).height, greaterThan(shortCard.height));
+    expect(tester.getRect(cards.last).bottom, lessThanOrEqualTo(300));
+
+    await display(300, textScale: 1.5);
+    expect(tester.widget<GameCard>(cards.first).nameFontSize, isNull);
+    expect(fontSize(), compactFontSize);
+    expect(
+      tester.getRect(longName).right,
+      lessThan(tester.getRect(cards.first).right),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('four courts adapt to a wide, tall or short viewport',
       (tester) async {
     final extraPlayers = List.generate(
