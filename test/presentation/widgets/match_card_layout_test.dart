@@ -224,11 +224,12 @@ void main() {
     final longName = find.text(players.first.name);
     double fontSize() => tester.widget<Text>(shortName).style!.fontSize!;
 
-    await display(162);
+    const compactHeight = 198.0;
+    await display(compactHeight);
     final shortCard = tester.getRect(cards.first);
     final compactFontSize = fontSize();
     expect(tester.getRect(cards.last).top, shortCard.top);
-    expect(tester.getRect(cards.last).bottom, lessThanOrEqualTo(162));
+    expect(tester.getRect(cards.last).bottom, lessThanOrEqualTo(compactHeight));
     expect(tester.widget<GameCard>(cards.first).verticalSpacing, lessThan(1));
 
     await display(300);

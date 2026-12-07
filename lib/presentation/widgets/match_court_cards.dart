@@ -21,7 +21,7 @@ class MatchHistoryLayoutTokens {
   static const double threeColumnBreakpoint = 1120;
   static const double threeCourtBreakpoint = 1000;
   // Includes the header, two names, the pair count, padding and margins.
-  static const double threeCourtHeightBudget = 150;
+  static const double threeCourtHeightBudget = 165;
   static const double maxThreeCourtNameFontSize = 30;
   static const double compactPlayerTagWidth = 180;
   static const double tightPlayerTagWidth = 145;
@@ -111,7 +111,8 @@ class GamesArea extends StatelessWidget {
     final threeCourtHeight = MatchHistoryLayoutTokens.threeCourtHeightBudget *
         cardScale;
     final verticalSpacing = horizontalThreeCourts && availableHeight > 0
-        ? (availableHeight / threeCourtHeight).clamp(0.5, 1.0)
+        ? (1 - (threeCourtHeight - availableHeight) / (24 * cardScale))
+            .clamp(0.5, 1.0)
         : 1.0;
     final nameFontSize = singleColumn && count > 0
         ? _singleColumnNameFontSize(rows, runSpacing, cardScale, textEnlarged)
