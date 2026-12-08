@@ -683,25 +683,35 @@ class PlayerTag extends StatelessWidget {
         decoration: BoxDecoration(
           color: isSelected
               ? AppColors.selected
-              : genderColor.withValues(alpha: 0.1),
+              : genderColor.withValues(alpha: _previewBgAlpha),
           borderRadius: BorderRadius.circular(8 * scale),
           border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.outline,
-            width: isSelected ? 2 : 1,
+            color: isSelected
+                ? AppColors.primary
+                : (_previewBorderWidth > 1 ? genderColor : AppColors.outline),
+            width: isSelected
+                ? max(2.0, _previewBorderWidth + 1) * scale
+                : _previewBorderWidth * scale,
           ),
         ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            player.name,
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: fontSize,
-              height: preferredFontSize == null ? null : 1.5,
-              fontWeight: FontWeight.w600,
-              color: AppColors.text,
-            ),
+        child: _FittedName(
+          name: player.name,
+          style: TextStyle(
+            fontSize: fontSize,
+            height: preferredFontSize == null ? null : 1.5,
+            fontWeight: FontWeight.w600,
+            color: AppColors.text,
           ),
+          minFontSize: _previewMinRatio >= 1
+              ? 0
+              : max(fontSize * _previewMinRatio, 14.0),
+          availableWidth: maxWidth -
+              horizontalPadding * 2 -
+              (isSelected
+                      ? max(2.0, _previewBorderWidth + 1)
+                      : _previewBorderWidth) *
+                  scale *
+                  2,
         ),
       ),
     );
@@ -713,6 +723,63 @@ class PlayerTag extends StatelessWidget {
       return 0.85;
     }
     return 1.0;
+  }
+}
+
+final _previewStyle = Uri.base.queryParameters['tag'] ?? 'a';
+final _previewBgAlpha = _previewStyle == 'c'
+    ? 0.28
+    : _previewStyle == 'b'
+        ? 0.18
+        : 0.1;
+final double _previewBorderWidth = _previewStyle == 'c'
+    ? 3
+    : _previewStyle == 'b'
+        ? 2
+        : 1;
+final double _previewMinRatio =
+    double.parse(Uri.base.queryParameters['minr'] ?? '1');
+
+/// 選手名を枠の幅に合わせて縮める。[minFontSize] より小さくはせず、
+/// それでも収まらない分は省略記号で切る。
+class _FittedName extends StatelessWidget {
+  final String name;
+  final TextStyle style;
+  final double minFontSize;
+  final double availableWidth;
+
+  const _FittedName({
+    required this.name,
+    required this.style,
+    required this.minFontSize,
+    required this.availableWidth,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Text(
+      name,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
+    final baseSize = style.fontSize!;
+    if (minFontSize <= 0 || minFontSize >= baseSize) {
+      return FittedBox(fit: BoxFit.scaleDown, child: text);
+    }
+    // 元の大きさで描いた名前を、最大 baseSize / minFontSize 倍まで縮める。
+    // その幅にも収まらない分は Text が省略記号で切る。
+    // 札の幅を揃える処理が内在サイズを使うため、LayoutBuilder は使わない。
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: max(0.0, availableWidth) * baseSize / minFontSize,
+        ),
+        child: text,
+      ),
+    );
   }
 }
 
