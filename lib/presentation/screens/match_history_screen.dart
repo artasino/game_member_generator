@@ -48,6 +48,7 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
   int? _currentIndex;
   Player? _selectedPlayer;
   bool _coachMarkCheckStarted = false;
+  bool _isVisible = false;
   bool _isActionCoolingDown = false;
   Timer? _cooldownTimer;
 
@@ -57,16 +58,29 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_providersBound) return;
-    _sessionNotifier = AppScope.of(context).sessionNotifier;
+    // タブ切り替えで裏に回っている間は false になる。
+    _isVisible = Visibility.of(context);
+    if (!_providersBound) {
+      _sessionNotifier = AppScope.of(context).sessionNotifier;
+      _sessionNotifier.addListener(_maybeShowCoachMark);
+      _providersBound = true;
+    }
+    _maybeShowCoachMark();
+  }
+
+  /// 入れ替え操作の案内は、試合画面を開いていて試合が1つ以上あるときに出す。
+  /// 起動直後は試合画面が裏で読み込まれるため、表示中かどうかも確認する。
+  void _maybeShowCoachMark() {
+    if (_coachMarkCheckStarted ||
+        !_isVisible ||
+        _sessionNotifier.sessions.isEmpty) {
+      return;
+    }
+    _coachMarkCheckStarted = true;
     _showCoachMarkIfNeeded();
-    _providersBound = true;
   }
 
   Future<void> _showCoachMarkIfNeeded() async {
-    if (_coachMarkCheckStarted) return;
-    _coachMarkCheckStarted = true;
-
     final prefs = await SharedPreferences.getInstance();
     final hasShown = prefs.getBool(_coachMarkKey) ?? false;
     if (hasShown || !mounted) return;
@@ -103,6 +117,9 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
 
   @override
   void dispose() {
+    if (_providersBound) {
+      _sessionNotifier.removeListener(_maybeShowCoachMark);
+    }
     _cooldownTimer?.cancel();
     super.dispose();
   }
