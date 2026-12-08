@@ -68,31 +68,39 @@ class GameEvaluator {
     flexPlayers.shuffle(Random(42));
     int flexOffset = 0;
 
-    for (var type in matchTypes) {
-      final GameScore gameScore;
-      if (type == MatchType.maleDoubles) {
-        final players = selectedMales.skip(maleOffset).take(4).toList();
-        gameScore = getBestGameForFour(type, players);
-        maleOffset += 4;
-      } else if (type == MatchType.femaleDoubles) {
-        final players = selectedFemales.skip(femaleOffset).take(4).toList();
-        gameScore = getBestGameForFour(type, players);
-        femaleOffset += 4;
-      } else if (type == MatchType.mixedDoubles) {
-        final ms = selectedMales.skip(maleOffset).take(2).toList();
-        final fs = selectedFemales.skip(femaleOffset).take(2).toList();
-        gameScore = getBestMixedGame(type, ms, fs);
-        maleOffset += 2;
-        femaleOffset += 2;
-      } else if (type == MatchType.fixedDoubles) {
-        // FD: シャッフル済みの柔軟枠から4人取る
-        final players = flexPlayers.skip(flexOffset).take(4).toList();
-        gameScore = getBestGameForFour(type, players);
+    final courtsByType = <MatchType, List<List<PlayerWithStats>>>{};
+    for (final type in matchTypes) {
+      final List<PlayerWithStats> roster;
+      if (type == MatchType.fixedDoubles) {
+        roster = flexPlayers.skip(flexOffset).take(4).toList();
         flexOffset += 4;
-        // FD自体にペナルティを課して、他の形式（MD/WD/XD）が組めるならそちらを優先するようにする
-        score += PenaltyWeights.typeImbalance * 2;
       } else {
-        gameScore = GameScore(0, bestGames.first); // fallback
+        roster = [
+          ...selectedMales.skip(maleOffset).take(type.requiredMaleCount),
+          ...selectedFemales.skip(femaleOffset).take(type.requiredFemaleCount),
+        ];
+        maleOffset += type.requiredMaleCount;
+        femaleOffset += type.requiredFemaleCount;
+      }
+      (courtsByType[type] ??= []).add(roster);
+    }
+    final rosters = {
+      for (final entry in courtsByType.entries)
+        entry.key: _keepFixedPairsOnSameCourt(entry.key, entry.value).iterator,
+    };
+    for (final type in matchTypes) {
+      final courts = rosters[type]!..moveNext();
+      final roster = courts.current;
+      final GameScore gameScore;
+      if (type == MatchType.mixedDoubles) {
+        gameScore = getBestMixedGame(
+          type, roster.take(2).toList(), roster.skip(2).toList(),
+        );
+      } else {
+        gameScore = getBestGameForFour(type, roster);
+      }
+      if (type == MatchType.fixedDoubles) {
+        score += PenaltyWeights.typeImbalance * 2;
       }
       score += gameScore.score;
       bestGames.add(gameScore.game);
@@ -100,6 +108,90 @@ class GameEvaluator {
 
     return SessionScore(score, bestGames);
   }
+
+  String? _fixedPartnerId(PlayerWithStats player, MatchType type) =>
+      switch (type) {
+        MatchType.maleDoubles || MatchType.femaleDoubles =>
+          player.player.sameGenderPartnerId,
+        MatchType.mixedDoubles => player.player.mixedPartnerId,
+        MatchType.fixedDoubles => null,
+      };
+
+  bool _isFixedPair(PlayerWithStats a, PlayerWithStats b, MatchType type) =>
+      a.id != b.id &&
+      ((a.player.gender != b.player.gender) == (type == MatchType.mixedDoubles)) &&
+      _fixedPartnerId(a, type) == b.id &&
+      _fixedPartnerId(b, type) == a.id;
+
+  List<List<PlayerWithStats>> _keepFixedPairsOnSameCourt(
+    MatchType type,
+    List<List<PlayerWithStats>> courts,
+  ) {
+    if (courts.length < 2 || type == MatchType.fixedDoubles) return courts;
+    final positions = {
+      for (var i = 0; i < courts.length; i++)
+        for (final player in courts[i]) player.id: (player, i),
+    };
+    final pairs = <(PlayerWithStats, PlayerWithStats, int)>[];
+    final pairedIds = <String>{};
+    var needsRepair = false;
+    for (final (player, court) in positions.values) {
+      if (pairedIds.contains(player.id)) continue;
+      final target = positions[_fixedPartnerId(player, type)];
+      if (target == null || !_isFixedPair(player, target.$1, type)) continue;
+      final (partner, partnerCourt) = target;
+      needsRepair |= court != partnerCourt;
+      pairs.add((player, partner, court));
+      pairedIds.addAll([player.id, partner.id]);
+    }
+    if (!needsRepair) return courts;
+
+    // Keep each forced pair together while preserving the roster for this type.
+    final repaired = List.generate(courts.length, (_) => <PlayerWithStats>[]);
+    for (final (a, b, preferredCourt) in pairs) {
+      final court = repaired[preferredCourt].length < 4
+          ? repaired[preferredCourt]
+          : repaired.firstWhere((court) => court.length < 4);
+      court.addAll([a, b]);
+    }
+    final free = positions.values
+        .map((entry) => entry.$1)
+        .where((player) => !pairedIds.contains(player.id));
+    if (type == MatchType.mixedDoubles) {
+      final males = free.where((p) => MatchType.maleDoubles.isAppropriateFor(p.player.gender)).iterator;
+      final females = free.where((p) => MatchType.femaleDoubles.isAppropriateFor(p.player.gender)).iterator;
+      for (final court in repaired) {
+        while (court.length < 4) {
+          males.moveNext();
+          females.moveNext();
+          court.addAll([males.current, females.current]);
+        }
+        // The evaluator expects the two men before the two women.
+        court.sort((a, b) => a.player.gender.index.compareTo(b.player.gender.index));
+      }
+    } else {
+      final remaining = free.iterator;
+      for (final court in repaired) {
+        while (court.length < 4) {
+          remaining.moveNext();
+          court.add(remaining.current);
+        }
+      }
+    }
+    return repaired;
+  }
+
+  bool _respectsFixedPairs(
+    MatchType type,
+    PlayerWithStats a,
+    PlayerWithStats b,
+    PlayerWithStats c,
+    PlayerWithStats d,
+  ) =>
+      !_isFixedPair(a, c, type) &&
+      !_isFixedPair(a, d, type) &&
+      !_isFixedPair(b, c, type) &&
+      !_isFixedPair(b, d, type);
 
   double _calculateIdenticalSelectionPenalty(
     List<PlayerWithStats> selected,
@@ -131,7 +223,7 @@ class GameEvaluator {
       return penalty;
     }
 
-    penalty += _calculatePairCountPenalty(p1, p2, p3, p4);
+    penalty += _calculatePairCountPenalty(type, p1, p2, p3, p4);
     penalty += _calculateOpponentCountPenalty(p1, p2, p3, p4);
     return penalty;
   }
@@ -149,7 +241,7 @@ class GameEvaluator {
     final currentRecent = _recentPairWeight(a, b) + _recentPairWeight(c, d);
     if (currentRecent == 0) return game;
 
-    final currentCost = _calculatePairCountPenalty(a, b, c, d) +
+    final currentCost = _calculatePairCountPenalty(game.type, a, b, c, d) +
         _calculateOpponentCountPenalty(a, b, c, d);
     var bestWeightedCost = currentCost + currentRecent * PenaltyWeights.pairRepeat;
     var best = game;
@@ -160,10 +252,11 @@ class GameEvaluator {
         continue;
       }
 
+      if (!_respectsFixedPairs(game.type, a, p, q, r)) continue;
       final recent = _recentPairWeight(a, p) + _recentPairWeight(q, r);
       if (recent >= currentRecent) continue;
 
-      final cost = _calculatePairCountPenalty(a, p, q, r) +
+      final cost = _calculatePairCountPenalty(game.type, a, p, q, r) +
           _calculateOpponentCountPenalty(a, p, q, r);
       // Allow at most one extra historical pair repetition's worth of cost.
       if (cost > currentCost + PenaltyWeights.pairRepeat) continue;
@@ -211,6 +304,11 @@ class GameEvaluator {
     late Game bestGame;
 
     for (final pattern in patterns) {
+      if (!_respectsFixedPairs(
+        type, pattern[0], pattern[1], pattern[2], pattern[3],
+      )) {
+        continue;
+      }
       double score = _calculateGamePenalty(
           type, pattern[0], pattern[1], pattern[2], pattern[3]);
       if (score < minScore) {
@@ -298,14 +396,16 @@ class GameEvaluator {
     return 0.0;
   }
 
-  double _calculatePairCountPenalty(PlayerWithStats p1, PlayerWithStats p2,
-      PlayerWithStats p3, PlayerWithStats p4) {
-    var penalty = 0.0;
-    penalty +=
-        (p1.stats.partnerCounts[p2.player.id] ?? 0) * PenaltyWeights.pairRepeat;
-    penalty +=
-        (p3.stats.partnerCounts[p4.player.id] ?? 0) * PenaltyWeights.pairRepeat;
-    return penalty;
+  double _calculatePairCountPenalty(
+    MatchType type,
+    PlayerWithStats p1,
+    PlayerWithStats p2,
+    PlayerWithStats p3,
+    PlayerWithStats p4,
+  ) {
+    int count(PlayerWithStats a, PlayerWithStats b) =>
+        _isFixedPair(a, b, type) ? 0 : a.stats.partnerCounts[b.id] ?? 0;
+    return (count(p1, p2) + count(p3, p4)) * PenaltyWeights.pairRepeat;
   }
 
   double _calculateOpponentCountPenalty(PlayerWithStats p1, PlayerWithStats p2,

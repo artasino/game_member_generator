@@ -28,7 +28,7 @@ class DatabaseHelper {
     final path = join(await getDatabasesPath(), 'game_member_generator.db');
     return await openDatabase(
       path,
-      version: 9,
+      version: 10,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE players(
@@ -40,6 +40,8 @@ class DatabaseHelper {
             isMustRest INTEGER DEFAULT 0,
             isEarlyDeparture INTEGER DEFAULT 0,
             lateArrivalRound INTEGER,
+            sameGenderPartnerId TEXT,
+            mixedPartnerId TEXT,
             excludedPartnerId TEXT
           )
         ''');
@@ -137,6 +139,10 @@ class DatabaseHelper {
         }
         if (oldVersion < 9) {
           await db.execute('ALTER TABLE players ADD COLUMN lateArrivalRound INTEGER');
+        }
+        if (oldVersion < 10) {
+          await db.execute('ALTER TABLE players ADD COLUMN sameGenderPartnerId TEXT');
+          await db.execute('ALTER TABLE players ADD COLUMN mixedPartnerId TEXT');
         }
       },
     );
