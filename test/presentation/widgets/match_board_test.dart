@@ -1,0 +1,75 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:game_member_generator/domain/entities/game.dart';
+import 'package:game_member_generator/domain/entities/gender.dart';
+import 'package:game_member_generator/domain/entities/match_type.dart';
+import 'package:game_member_generator/domain/entities/player.dart';
+import 'package:game_member_generator/domain/entities/session.dart';
+import 'package:game_member_generator/domain/entities/team.dart';
+import 'package:game_member_generator/infrastructure/persistence/repository_provider_web.dart';
+import 'package:game_member_generator/presentation/di/app_scope.dart';
+import 'package:game_member_generator/presentation/screens/match_history_screen.dart';
+import 'package:game_member_generator/presentation/widgets/match_history_widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  testWidgets('full-screen board hides the bars and shows larger names',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1000, 600);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    SharedPreferences.setMockInitialValues(
+        {'coach_mark_swap_mode_v1_shown': true});
+    final repositories = await createRepositories();
+    final players = List.generate(
+      14,
+      (i) => Player(
+          id: 'p$i',
+          name: '選手$i',
+          yomigana: '',
+          gender: i.isEven ? Gender.male : Gender.female),
+    );
+    await repositories.playerRepository.addAll(players);
+    await repositories.sessionRepository.add(
+      Session(
+        1,
+        [
+          for (var c = 0; c < 3; c++)
+            Game(
+                MatchType.fixedDoubles,
+                Team(players[4 * c], players[4 * c + 1]),
+                Team(players[4 * c + 2], players[4 * c + 3])),
+        ],
+        restingPlayers: players.sublist(12),
+      ),
+    );
+    await tester.pumpWidget(
+      AppScope(
+        repositories: repositories,
+        child: const MaterialApp(home: MatchHistoryScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    double nameSize() =>
+        tester.widget<GameCard>(find.byType(GameCard).first).metrics.nameSize;
+    final normal = nameSize();
+
+    await tester.tap(find.byTooltip('全画面で表示'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('第1試合'), findsOneWidget);
+    expect(find.byType(RestingContainer), findsNothing);
+    expect(find.text('次の試合'), findsNothing);
+    expect(find.byType(GameCard), findsNWidgets(3));
+    expect(nameSize(), greaterThan(normal * 1.2));
+    final lastCard = find.byType(GameCard).last;
+    expect(tester.getBottomLeft(lastCard).dy, lessThanOrEqualTo(600));
+
+    await tester.tap(find.byTooltip('全画面を閉じる'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('全画面で表示'), findsOneWidget);
+    expect(find.byType(RestingContainer), findsOneWidget);
+  });
+}

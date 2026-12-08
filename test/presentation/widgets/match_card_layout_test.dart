@@ -153,6 +153,58 @@ void main() {
     }
   }
 
+  test('name width counts half-width characters as narrower', () {
+    expect(CourtLayout.nameWidthUnits('佐藤'), 2);
+    expect(CourtLayout.nameWidthUnits('鈴木 健太'), moreOrLessEquals(4.6));
+    expect(CourtLayout.nameWidthUnits('Ken'), moreOrLessEquals(1.8));
+    expect(CourtLayout.nameLengthFor(['佐藤', '高橋']), 2);
+    expect(CourtLayout.nameLengthFor(['佐藤', '佐々木']), 3);
+    expect(CourtLayout.nameLengthFor(['林', 'A']), CourtLayout.minNameLength);
+    expect(
+        CourtLayout.nameLengthFor(['長谷川・アレクサンダー']), CourtLayout.maxNameLength);
+  });
+
+  testWidgets('short names are drawn larger when the width limits the size',
+      (tester) async {
+    Session sessionNamed(String prefix) => Session(1, [
+          for (var c = 0; c < 2; c++)
+            Game(
+              MatchType.fixedDoubles,
+              Team(
+                  Player(
+                      id: '${c}a',
+                      name: '$prefix${c}a',
+                      yomigana: '',
+                      gender: Gender.male),
+                  Player(
+                      id: '${c}b',
+                      name: '$prefix${c}b',
+                      yomigana: '',
+                      gender: Gender.female)),
+              Team(
+                  Player(
+                      id: '${c}c',
+                      name: '$prefix${c}c',
+                      yomigana: '',
+                      gender: Gender.male),
+                  Player(
+                      id: '${c}d',
+                      name: '$prefix${c}d',
+                      yomigana: '',
+                      gender: Gender.female)),
+            ),
+        ]);
+    // 2面のスマホ縦は幅で名前の大きさが決まる。
+    await showCourts(tester,
+        session: sessionNamed('佐藤佐'), area: const Size(358, 600));
+    final long = firstCard(tester).metrics.nameSize;
+    await showCourts(tester,
+        session: sessionNamed(''), area: const Size(358, 600));
+    final short = firstCard(tester).metrics.nameSize;
+    expect(short, greaterThan(long * 1.3));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('names grow with the room available', (tester) async {
     final session = sessionWith(3);
     await showCourts(tester, session: session, area: const Size(788, 400));

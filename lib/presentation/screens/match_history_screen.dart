@@ -14,6 +14,7 @@ import '../di/app_scope.dart';
 import '../notifiers/session_notifier.dart';
 import '../theme/app_theme.dart';
 import '../widgets/match_alternatives_dialog.dart';
+import 'match_board_screen.dart';
 import '../widgets/match_history_widgets.dart';
 
 const _kSessionAnimationDuration = Duration(milliseconds: 180);
@@ -183,6 +184,13 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
             actions: isSwapping
                 ? null
                 : [
+                    if (session != null)
+                      IconButton(
+                        tooltip: '全画面で表示',
+                        icon: const Icon(Icons.fullscreen),
+                        onPressed: () =>
+                            MatchBoardScreen.open(context, session.index),
+                      ),
                     _buildPopupMenu(session),
                   ],
           ),
