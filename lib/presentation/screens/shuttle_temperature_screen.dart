@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../l10n/app_localizations.dart';
-
 class ShuttleTemperatureScreen extends StatelessWidget {
   const ShuttleTemperatureScreen({super.key});
 
@@ -18,27 +16,25 @@ class ShuttleTemperatureScreen extends StatelessWidget {
     if (opened || !context.mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-          content: Text(AppLocalizations.of(context).shuttleGuideSourceFailed)),
+      SnackBar(content: Text('出典ページを開けませんでした。')),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final ranges = [
-      l10n.shuttleGuideAtLeast('33°C'),
+      '33°C以上',
       '27–33°C',
       '22–28°C',
       '17–23°C',
       '12–18°C',
       '7–13°C',
-      l10n.shuttleGuideAtMost('7°C'),
+      '7°C以下',
     ];
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.shuttleGuideTitle)),
+      appBar: AppBar(title: Text('温度とシャトル早見表')),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -46,8 +42,7 @@ class ShuttleTemperatureScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               children: [
-                Text(l10n.shuttleGuideScope,
-                    style: theme.textTheme.titleMedium),
+                Text('ヨネックス水鳥シャトル', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 12),
                 Card(
                   margin: EdgeInsets.zero,
@@ -66,10 +61,8 @@ class ShuttleTemperatureScreen extends StatelessWidget {
                           color: theme.colorScheme.secondaryContainer,
                         ),
                         children: [
-                          _cell(l10n.shuttleGuideNumber,
-                              theme.textTheme.titleSmall),
-                          _cell(l10n.shuttleGuideTemperature,
-                              theme.textTheme.titleSmall),
+                          _cell('温度表示番号', theme.textTheme.titleSmall),
+                          _cell('適正温度', theme.textTheme.titleSmall),
                         ],
                       ),
                       for (final (index, range) in ranges.indexed)
@@ -83,14 +76,16 @@ class ShuttleTemperatureScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text(l10n.shuttleGuideNote, style: theme.textTheme.bodyMedium),
+                Text(
+                    '体育館内の気温を目安に選びます。適正範囲は重なるため、たとえば22℃では3番と4番の両方が該当します。取り扱う番号は製品によって異なります。',
+                    style: theme.textTheme.bodyMedium),
                 const SizedBox(height: 8),
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: TextButton.icon(
                     onPressed: () => _openSource(context),
                     icon: const Icon(Icons.open_in_new, size: 18),
-                    label: Text(l10n.shuttleGuideSource),
+                    label: Text('出典：ヨネックス公式「ニューオフィシャル」'),
                   ),
                 ),
               ],

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:game_member_generator/l10n/app_localizations.dart';
 import 'package:game_member_generator/presentation/screens/other_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -34,8 +34,8 @@ void main() {
 
     await tester.pumpWidget(const MaterialApp(
       locale: Locale('ja'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: [Locale('ja')],
       home: OtherScreen(),
     ));
     await tester.pumpAndSettle();
