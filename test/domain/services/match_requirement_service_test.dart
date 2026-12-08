@@ -71,7 +71,8 @@ void main() {
       expect(result.errorMessage, contains('全体の人数が不足しています'));
     });
 
-    test('FD is unavailable if only three of four players can play together', () {
+    test('FD is unavailable if only three of four players can play together',
+        () {
       final pool = PlayerStatsPool([
         ps('m1', Gender.male, excludedPartnerId: 'm2'),
         ps('m2', Gender.male, excludedPartnerId: 'm1'),
@@ -117,9 +118,11 @@ void main() {
 
     test('calculateEffectiveCounts は双方向の同時出場制限ペアを実質人数から減算する', () {
       final pool = PlayerStatsPool([
-        ps('m1', Gender.male, excludedPartnerId: 'f1', sessionsSinceLastRest: 2),
+        ps('m1', Gender.male,
+            excludedPartnerId: 'f1', sessionsSinceLastRest: 2),
         ps('m2', Gender.male),
-        ps('f1', Gender.female, excludedPartnerId: 'm1', sessionsSinceLastRest: 0),
+        ps('f1', Gender.female,
+            excludedPartnerId: 'm1', sessionsSinceLastRest: 0),
         ps('f2', Gender.female),
       ]);
 

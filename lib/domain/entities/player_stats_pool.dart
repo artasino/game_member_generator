@@ -81,8 +81,10 @@ class PlayerStatsPool {
   PlayerStatsPool filterAvailable() {
     return PlayerStatsPool(
       _players
-          .where((p) => !p.stats.awaitingArrival &&
-              !p.player.isMustRest && !p.player.isEarlyDeparture)
+          .where((p) =>
+              !p.stats.awaitingArrival &&
+              !p.player.isMustRest &&
+              !p.player.isEarlyDeparture)
           .toList(),
       previousMaleSelections: previousMaleSelections,
       previousFemaleSelections: previousFemaleSelections,

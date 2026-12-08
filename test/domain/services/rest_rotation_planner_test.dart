@@ -123,8 +123,7 @@ void main() {
     expect(alternative.longestRest, 2);
   });
 
-  test('13 men and 12 women: the alternative breaks the 8/4 cycle',
-      () {
+  test('13 men and 12 women: the alternative breaks the 8/4 cycle', () {
     final players = [
       for (var i = 0; i < 25; i++)
         Player(

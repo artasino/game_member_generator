@@ -86,7 +86,8 @@ ExpenseSettlement calculateExpenseSettlement({
     femaleCollection: fCol,
     totalCollection: totalCollection,
     balance: balance,
-    unallocatedAmount: unallocatedEntries.fold(0.0, (sum, entry) => sum + entry.total),
+    unallocatedAmount:
+        unallocatedEntries.fold(0.0, (sum, entry) => sum + entry.total),
     unallocatedEntries: List.unmodifiable(unallocatedEntries),
     payerTotals: Map.unmodifiable(payerTotals),
   );

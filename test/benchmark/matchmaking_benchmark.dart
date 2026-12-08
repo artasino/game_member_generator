@@ -1,3 +1,6 @@
+// ベンチマーク結果を標準出力に書き出すため print を使う。
+// ignore_for_file: avoid_print
+
 import 'dart:convert';
 import 'dart:math';
 
@@ -16,30 +19,30 @@ import 'package:game_member_generator/domain/entities/team.dart';
 import 'package:game_member_generator/domain/services/player_stats_calculator.dart';
 
 List<Player> _roster(int men, int women, {required bool restricted}) => [
-  for (final (prefix, gender, count) in [
-    ('m', Gender.male, men),
-    ('f', Gender.female, women),
-  ])
-    for (var i = 0; i < count; i++)
-      Player(
-        id: '$prefix$i',
-        name: '$prefix$i',
-        yomigana: '',
-        gender: gender,
-        excludedPartnerId: restricted && i == 0
-            ? gender == Gender.male
-                  ? 'f0'
-                  : 'm0'
-            : null,
-      ),
-];
+      for (final (prefix, gender, count) in [
+        ('m', Gender.male, men),
+        ('f', Gender.female, women),
+      ])
+        for (var i = 0; i < count; i++)
+          Player(
+            id: '$prefix$i',
+            name: '$prefix$i',
+            yomigana: '',
+            gender: gender,
+            excludedPartnerId: restricted && i == 0
+                ? gender == Gender.male
+                    ? 'f0'
+                    : 'm0'
+                : null,
+          ),
+    ];
 
 List<Player> _players(Game game) => [
-  game.teamA.player1,
-  game.teamA.player2,
-  game.teamB.player1,
-  game.teamB.player2,
-];
+      game.teamA.player1,
+      game.teamA.player2,
+      game.teamB.player1,
+      game.teamB.player2,
+    ];
 
 List<Session> _history(List<Player> roster, List<int> courtCounts) {
   final men = roster.where((p) => p.gender == Gender.male).toList();
@@ -52,9 +55,8 @@ List<Session> _history(List<Player> roster, List<int> courtCounts) {
           (i) => men[(round * 2 + i) % men.length],
         );
         final excluded = selectedMen.map((player) => player.excludedPartnerId);
-        final eligibleWomen = women
-            .where((player) => !excluded.contains(player.id))
-            .toList();
+        final eligibleWomen =
+            women.where((player) => !excluded.contains(player.id)).toList();
         final selectedWomen = List.generate(
           courts * 2,
           (i) => eligibleWomen[(round * 2 + i) % eligibleWomen.length],
@@ -144,9 +146,7 @@ void main() {
             stats.getPlayer(player.id).stats.consecutiveRests + 1,
         ];
         double average(Gender gender) =>
-            stats.all
-                .where((p) => p.player.gender == gender)
-                .fold<int>(
+            stats.all.where((p) => p.player.gender == gender).fold<int>(
                   0,
                   (sum, p) =>
                       sum +
@@ -160,8 +160,7 @@ void main() {
           var opponents = 0;
           for (final game in games) {
             final [a, b, c, d] = _players(game);
-            pairs +=
-                (pool.getPlayer(a.id).stats.partnerCounts[b.id] ?? 0) +
+            pairs += (pool.getPlayer(a.id).stats.partnerCounts[b.id] ?? 0) +
                 (pool.getPlayer(c.id).stats.partnerCounts[d.id] ?? 0);
             for (final teammate in [a, b]) {
               final counts = pool.getPlayer(teammate.id).stats.opponentCounts;
@@ -189,8 +188,8 @@ void main() {
           'iterations': budget,
           'longestRestStreak': streaks.fold(0, max),
           'multipleRestCount': streaks.where((streak) => streak >= 2).length,
-          'genderAverageGap': (average(Gender.male) - average(Gender.female))
-              .abs(),
+          'genderAverageGap':
+              (average(Gender.male) - average(Gender.female)).abs(),
           'pairRepeats': pairs,
           'opponentRepeats': opponents,
           'sameFourRepeats': sameFourRepeats(history),

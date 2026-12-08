@@ -73,7 +73,8 @@ class AutoMatchRecommendation {
         consecutiveRestStreaks =
             List.unmodifiable(option.selection.restStreaks),
         restrictedRestPlayerNames = List.unmodifiable(
-          _restrictedRestNames(pool, option.selection.ids.toSet(), forcedRestIds),
+          _restrictedRestNames(
+              pool, option.selection.ids.toSet(), forcedRestIds),
         ),
         arrivalCount = option.selection.arrivalCount,
         maleCount = attendance.participants.men,
@@ -106,7 +107,8 @@ class AutoMatchRecommendation {
     return available
         .where((p) =>
             !selectedIds.contains(p.id) &&
-            (forcedRestIds.contains(p.id) || partnersOfSelected.contains(p.id) ||
+            (forcedRestIds.contains(p.id) ||
+                partnersOfSelected.contains(p.id) ||
                 selectedIds.contains(p.player.excludedPartnerId)))
         .map((p) => p.name);
   }
@@ -250,18 +252,20 @@ class _Attendance {
 
   factory _Attendance(PlayerStatsPool pool, int slots,
       [Set<String> forcedRestIds = const {}]) {
-    final participants =
-        pool.arrived.active.all.where((p) => !p.player.isEarlyDeparture).toList();
+    final participants = pool.arrived.active.all
+        .where((p) => !p.player.isEarlyDeparture)
+        .toList();
     final averageParticipants =
         participants.where((p) => !forcedRestIds.contains(p.id));
-    final men = averageParticipants.where((p) => p.player.gender == Gender.male);
+    final men =
+        averageParticipants.where((p) => p.player.gender == Gender.male);
     final women =
         averageParticipants.where((p) => p.player.gender == Gender.female);
     return _Attendance._(
       (men: men.length, women: women.length),
       (men: _totalMatches(men), women: _totalMatches(women)),
-      _search(participants.where((p) => !p.player.isMustRest).toList(),
-          slots, forcedRestIds),
+      _search(participants.where((p) => !p.player.isMustRest).toList(), slots,
+          forcedRestIds),
     );
   }
 
@@ -283,7 +287,8 @@ class _Attendance {
   }
 
   int compare(_AttendanceOption a, _AttendanceOption b) {
-    final arrivals = b.selection.arrivalCount.compareTo(a.selection.arrivalCount);
+    final arrivals =
+        b.selection.arrivalCount.compareTo(a.selection.arrivalCount);
     if (arrivals != 0) return arrivals;
     final rests = a.selection.compareRests(b.selection);
     if (rests != 0) return rests;
@@ -395,7 +400,8 @@ class _Attendance {
         final men = entry.key.men;
         final women = entry.key.women;
         add(men, women, blocked, state.selection.rest(player));
-        if (men + women < slots && !state.blocked.contains(i) &&
+        if (men + women < slots &&
+            !state.blocked.contains(i) &&
             !forcedRestIds.contains(player.id)) {
           final male = player.player.gender == Gender.male;
           add(
@@ -424,8 +430,8 @@ class _Selection {
   final int appearanceBalance;
   final int arrivalCount;
 
-  const _Selection(this.ids, this.restStreaks, this.appearanceBalance,
-      this.arrivalCount);
+  const _Selection(
+      this.ids, this.restStreaks, this.appearanceBalance, this.arrivalCount);
 
   _Selection rest(PlayerWithStats player) {
     final streak = player.stats.consecutiveRests + 1;

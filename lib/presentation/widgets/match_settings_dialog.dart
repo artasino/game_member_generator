@@ -38,10 +38,10 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
   }
 
   Set<String> get _specifiedRestIds => {
-    for (final (first, second) in _availablePartnerPairs)
-      if (_partnerRestChoices[first.id] case final choice?)
-        if (choice == first.id || choice == second.id) choice,
-  };
+        for (final (first, second) in _availablePartnerPairs)
+          if (_partnerRestChoices[first.id] case final choice?)
+            if (choice == first.id || choice == second.id) choice,
+      };
 
   bool loading = true;
   bool isAutoRecommendMode = false;
@@ -101,7 +101,9 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
         ? previous
         : isAutoRecommendMode
             ? _autoMatchTypeService.evaluate(
-                pool, selectedTypes, forcedRestIds: _specifiedRestIds,
+                pool,
+                selectedTypes,
+                forcedRestIds: _specifiedRestIds,
               )
             : null;
     final res = _checkRequirements(selectedTypes, recommendation);
@@ -111,7 +113,9 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
       _requirementResult = res;
       _alternativeSettings = !isAutoRecommendMode && !res.canGenerate
           ? _autoMatchTypeService.suggestAlternative(
-              pool, selectedTypes, forcedRestIds: _specifiedRestIds,
+              pool,
+              selectedTypes,
+              forcedRestIds: _specifiedRestIds,
             )
           : null;
     });
@@ -120,11 +124,15 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
   void _refreshAutoRecommendedTypes() {
     _recommendation = widget.isRecalc
         ? _autoMatchTypeService.recommend(
-            _recommendationPool, autoCourtCount, autoCourtPolicy,
+            _recommendationPool,
+            autoCourtCount,
+            autoCourtPolicy,
             forcedRestIds: _specifiedRestIds,
           )
         : widget.notifier.recommendAutoCourts(
-            autoCourtCount, autoCourtPolicy, specifiedRestIds: _specifiedRestIds,
+            autoCourtCount,
+            autoCourtPolicy,
+            specifiedRestIds: _specifiedRestIds,
           );
     currentRecommendTypes = [...?_recommendation?.matchTypes];
   }
@@ -135,8 +143,11 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
     final forcedRestIds = _specifiedRestIds;
     return isAutoRecommendMode || forcedRestIds.isNotEmpty
         ? _autoMatchTypeService.evaluate(
-              _recommendationPool, newTypes, forcedRestIds: forcedRestIds,
-            ) != null
+              _recommendationPool,
+              newTypes,
+              forcedRestIds: forcedRestIds,
+            ) !=
+            null
         : widget.notifier.checkRequirements(newTypes).canGenerate;
   }
 
@@ -151,9 +162,13 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
       );
     }
     final specifiedRestIds = _specifiedRestIds;
-    if (!isAutoRecommendMode && specifiedRestIds.isNotEmpty && matchTypes.isNotEmpty) {
+    if (!isAutoRecommendMode &&
+        specifiedRestIds.isNotEmpty &&
+        matchTypes.isNotEmpty) {
       final evaluated = _autoMatchTypeService.evaluate(
-        _recommendationPool, matchTypes, forcedRestIds: specifiedRestIds,
+        _recommendationPool,
+        matchTypes,
+        forcedRestIds: specifiedRestIds,
       );
       return evaluated == null
           ? const RequirementResult(
@@ -247,7 +262,8 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
 
     final recommendation = _recommendation;
     final maleCount = recommendation?.maleCount ?? pool.activeMales.length;
-    final femaleCount = recommendation?.femaleCount ?? pool.activeFemales.length;
+    final femaleCount =
+        recommendation?.femaleCount ?? pool.activeFemales.length;
     final maleAvg = recommendation == null
         ? pool.activeMales.averageMatches +
             (maleCount > 0 ? maleMatchCount / maleCount : 0)
@@ -332,7 +348,8 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
       );
     }
 
-    if (res.predictedRestPlayerNames.isNotEmpty && _availablePartnerPairs.isEmpty) {
+    if (res.predictedRestPlayerNames.isNotEmpty &&
+        _availablePartnerPairs.isEmpty) {
       return Padding(
         padding: const EdgeInsets.only(top: 20),
         child: Text(
@@ -393,14 +410,14 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
         .join('・');
     return switch (reason) {
       AutoMatchRestReason(
-        :final streak, :final comparedCount, :final recommendedCount
+        :final streak,
+        :final comparedCount,
+        :final recommendedCount
       ) =>
         '$alternativeと比べ、$streak試合連続で休む人が'
             '$comparedCount人から$recommendedCount人に減ります。',
-      AutoMatchArrivalReason() =>
-        '$alternativeと比べ、今回から参加する選手が多く出場できます。',
-      AutoMatchAverageReason() =>
-        '$alternativeと比べ、試合後の男女の平均出場回数の差が小さくなります。',
+      AutoMatchArrivalReason() => '$alternativeと比べ、今回から参加する選手が多く出場できます。',
+      AutoMatchAverageReason() => '$alternativeと比べ、試合後の男女の平均出場回数の差が小さくなります。',
     };
   }
 
@@ -416,9 +433,7 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
       onPressed: _showPartnerRestChoices,
       icon: const Icon(Icons.edit_outlined, size: 16),
       label: Text(
-        names.isEmpty
-            ? '休む側を選ぶ'
-            : '同時出場制限による選外候補:\n${names.join(', ')}',
+        names.isEmpty ? '休む側を選ぶ' : '同時出場制限による選外候補:\n${names.join(', ')}',
         textAlign: TextAlign.center,
       ),
     );
@@ -612,8 +627,7 @@ class _MatchTypeSelector extends StatelessWidget {
       label: Text(type.displayName,
           style: const TextStyle(fontWeight: FontWeight.bold)),
       onPressed: checkRequirement(type) ? () => onAdd(type) : null,
-      avatar:
-          Icon(Icons.add, size: 18, color: _getMatchTypeColor(type)),
+      avatar: Icon(Icons.add, size: 18, color: _getMatchTypeColor(type)),
       side: BorderSide(color: _getMatchTypeColor(type)),
     );
   }

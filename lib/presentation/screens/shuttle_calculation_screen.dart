@@ -199,7 +199,8 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
             ListTile(
               leading: Icon(type.icon, color: type.color),
               title: Text(type == ExpenseType.shuttle ? '消耗品を手入力' : type.label),
-              onTap: () => Navigator.pop(context, (type: type, fromStock: false)),
+              onTap: () =>
+                  Navigator.pop(context, (type: type, fromStock: false)),
             ),
           ListTile(
             leading: const Icon(Icons.inventory_2_outlined),
@@ -229,9 +230,8 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
   }
 
   Future<void> _showNewExpenseEditor(ExpenseEntry draft) async {
-    final activePlayers = _playerNotifier.players
-        .where((player) => player.isActive)
-        .toList();
+    final activePlayers =
+        _playerNotifier.players.where((player) => player.isActive).toList();
     final saved = await _showExpenseDetailEditor(draft, activePlayers);
     if (!mounted || saved != true) return;
     setState(() => _entries.add(draft));
@@ -243,8 +243,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
         _playerNotifier.players.where((p) => p.isActive).toList();
 
     return ListenableBuilder(
-      listenable:
-          Listenable.merge([_playerNotifier, _sessionNotifier]),
+      listenable: Listenable.merge([_playerNotifier, _sessionNotifier]),
       builder: (context, _) {
         final totalAmount = _entries.fold(0.0, (sum, item) => sum + item.total);
 
@@ -453,7 +452,8 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
         side: BorderSide(color: AppColors.outline),
       ),
       child: InkWell(
-        onTap: () => _showExpenseDetailEditor(entry, activePlayers, index: index),
+        onTap: () =>
+            _showExpenseDetailEditor(entry, activePlayers, index: index),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
@@ -604,7 +604,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
         },
         onConfirm: () async {
           final saved = await _saveRecord();
-          if (saved && mounted) {
+          if (saved && context.mounted) {
             Navigator.pop(context);
           }
         },
@@ -651,7 +651,9 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                   children: [
                     Text(
                       isAdding ? '${entry.type.label}を追加' : '出費の編集',
-                      style: Theme.of(context).textTheme.titleLarge
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleLarge
                           ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     if (index != null)
@@ -714,7 +716,9 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                                 : Colors.pink,
                             child: Text(
                               p.name.substring(0, 1),
-                              style: Theme.of(context).textTheme.labelSmall
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelSmall
                                   ?.copyWith(color: Colors.white),
                             ),
                           ),
@@ -795,9 +799,8 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                   _modalTextField(
                     label: '金額',
                     suffix: '円',
-                    initialValue: entry.amount > 0
-                        ? entry.amount.toStringAsFixed(0)
-                        : '',
+                    initialValue:
+                        entry.amount > 0 ? entry.amount.toStringAsFixed(0) : '',
                     onChanged: (v) =>
                         update(() => entry.amount = double.tryParse(v) ?? 0),
                   ),
@@ -832,9 +835,10 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
-                    onPressed: isAdding && (!entry.total.isFinite || entry.total <= 0)
-                        ? null
-                        : () => Navigator.pop(context, true),
+                    onPressed:
+                        isAdding && (!entry.total.isFinite || entry.total <= 0)
+                            ? null
+                            : () => Navigator.pop(context, true),
                     child: Text(isAdding ? '追加' : '完了'),
                   ),
                 ),
@@ -958,9 +962,11 @@ class _SettlementSheetState extends State<_SettlementSheet> {
                   ),
                   for (final entry in settlement.unallocatedEntries)
                     ListTile(
-                      title: Text('${entry.name} ¥${entry.total.toStringAsFixed(0)}'),
+                      title: Text(
+                          '${entry.name} ¥${entry.total.toStringAsFixed(0)}'),
                       subtitle: Text(
-                        !widget.useGenderSplit || entry.target == SplitTarget.all
+                        !widget.useGenderSplit ||
+                                entry.target == SplitTarget.all
                             ? '参加者がいません'
                             : '${entry.target.label}の参加者がいません',
                       ),

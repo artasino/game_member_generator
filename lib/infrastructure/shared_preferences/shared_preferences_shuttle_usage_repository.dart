@@ -38,7 +38,8 @@ class SharedPreferencesShuttleUsageRepository
   @override
   Future<List<ShuttleUsageRecord>> getAll() async {
     final prefs = await SharedPreferences.getInstance();
-    final jsonString = await SharedPreferencesKeyMigrator.readStringWithMigration(
+    final jsonString =
+        await SharedPreferencesKeyMigrator.readStringWithMigration(
       prefs,
       currentKey: _key,
       legacyKeys: _legacyKeys,

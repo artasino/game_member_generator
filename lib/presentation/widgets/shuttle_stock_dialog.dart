@@ -331,14 +331,12 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
                                               child: Text(
                                                 payer.name,
                                                 style: theme
-                                                    .textTheme
-                                                    .labelMedium
+                                                    .textTheme.labelMedium
                                                     ?.copyWith(
-                                                      fontWeight:
-                                                          FontWeight.w500,
-                                                      color: theme.colorScheme
-                                                          .onSurfaceVariant,
-                                                    ),
+                                                  fontWeight: FontWeight.w500,
+                                                  color: theme.colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
                                               ),
                                             ),
                                           ],

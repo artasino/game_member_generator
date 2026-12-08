@@ -29,6 +29,16 @@ jobs:
         if: steps.changes.outputs.run_flutter == 'true'
         run: flutter pub get
 
+      - name: Check formatting
+        if: steps.changes.outputs.run_flutter == 'true'
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      # Flutter本体の非推奨（material.dartの分割など）は情報扱いにとどめ、
+      # 警告とエラーでCIを止める。
+      - name: Analyze
+        if: steps.changes.outputs.run_flutter == 'true'
+        run: flutter analyze --no-fatal-infos
+
       - name: Run tests
         if: steps.changes.outputs.run_flutter == 'true'
         run: flutter test

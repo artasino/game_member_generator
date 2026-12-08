@@ -206,7 +206,8 @@ void main() {
         playerRepository: playerRepo,
         sessionRepository: sessionRepo,
         courtSettingsRepository: courtRepo,
-        matchMakingService: MatchMakingService(FixedMatchAlgorithm(), playerRepo),
+        matchMakingService:
+            MatchMakingService(FixedMatchAlgorithm(), playerRepo),
       );
       addTearDown(rotationNotifier.dispose);
       await rotationNotifier.onPlayersUpdated();
@@ -220,7 +221,8 @@ void main() {
           selectedPreview = accept == true ? alternative : normal;
           final preview = rotationNotifier.previewMatchHistory(selectedPreview);
           final firstPlayer = selectedPreview.first.teamA.player1.id;
-          final recorded = rotationNotifier.playerStatsPool.getPlayer(firstPlayer);
+          final recorded =
+              rotationNotifier.playerStatsPool.getPlayer(firstPlayer);
           expect(preview.history.last.games, orderedEquals(selectedPreview));
           expect(preview.pool.getPlayer(firstPlayer).stats.totalMatches,
               recorded.stats.totalMatches + 1);
@@ -287,8 +289,10 @@ void main() {
         ];
         sessionRepo.sessions.add(Session(
           i + 1,
-          [Game(MatchType.fixedDoubles, Team(playing[0], playing[1]),
-            Team(playing[2], playing[3]))],
+          [
+            Game(MatchType.fixedDoubles, Team(playing[0], playing[1]),
+                Team(playing[2], playing[3]))
+          ],
           restingPlayers: [for (final j in resting) players[j]],
           childcarePlayerIds: i.isEven ? {'p0', 'p2'} : {'p1', 'p3'},
         ));
@@ -315,7 +319,7 @@ void main() {
       late List<Game> selectedPreview;
       final result = await childcareNotifier.generateSessionWithSettings(
         CourtSettings(recommendation.matchTypes,
-          autoCourtCount: 1, isAutoRecommendMode: true),
+            autoCourtCount: 1, isAutoRecommendMode: true),
         recommendation: recommendation,
         confirmChildcareException: (normal, alternative, rests) async {
           confirmations++;
@@ -429,7 +433,8 @@ void main() {
     await notifier.onPlayersUpdated();
     const settings = CourtSettings([MatchType.fixedDoubles]);
 
-    expect(notifier.checkRequirements(settings.matchTypes).canGenerate, isFalse);
+    expect(
+        notifier.checkRequirements(settings.matchTypes).canGenerate, isFalse);
     await expectLater(
       notifier.generateSessionWithSettings(settings),
       throwsA(isA<StateError>()),
@@ -581,10 +586,13 @@ void main() {
         Team(women[2], women[3]),
         Team(women[4], women[5]),
       );
-      final session = Session(1, [
-        originalGame,
-        untouchedCourt,
-      ], restingPlayers: women.take(2).toList());
+      final session = Session(
+          1,
+          [
+            originalGame,
+            untouchedCourt,
+          ],
+          restingPlayers: women.take(2).toList());
       await sessionRepo.add(session);
       final historyNotifier = SessionNotifier(
         playerRepository: playerRepo,
@@ -682,97 +690,97 @@ void main() {
 
     group('SessionNotifier - 同時出場制限を考慮したバリデーション', () {
       test('同時出場制限で人数不足になる構成は生成不可になること', () async {
-      const m1 = Player(
-        id: 'm1',
-        name: 'M1',
-        yomigana: 'm1',
-        gender: Gender.male,
-        excludedPartnerId: 'f1',
-      );
-      const m2 =
-          Player(id: 'm2', name: 'M2', yomigana: 'm2', gender: Gender.male);
-      const f1 = Player(
-        id: 'f1',
-        name: 'F1',
-        yomigana: 'f1',
-        gender: Gender.female,
-        excludedPartnerId: 'm1',
-      );
-      const f2 =
-          Player(id: 'f2', name: 'F2', yomigana: 'f2', gender: Gender.female);
-      const f3 =
-          Player(id: 'f3', name: 'F3', yomigana: 'f3', gender: Gender.female);
-      const f4 =
-          Player(id: 'f4', name: 'F4', yomigana: 'f4', gender: Gender.female);
+        const m1 = Player(
+          id: 'm1',
+          name: 'M1',
+          yomigana: 'm1',
+          gender: Gender.male,
+          excludedPartnerId: 'f1',
+        );
+        const m2 =
+            Player(id: 'm2', name: 'M2', yomigana: 'm2', gender: Gender.male);
+        const f1 = Player(
+          id: 'f1',
+          name: 'F1',
+          yomigana: 'f1',
+          gender: Gender.female,
+          excludedPartnerId: 'm1',
+        );
+        const f2 =
+            Player(id: 'f2', name: 'F2', yomigana: 'f2', gender: Gender.female);
+        const f3 =
+            Player(id: 'f3', name: 'F3', yomigana: 'f3', gender: Gender.female);
+        const f4 =
+            Player(id: 'f4', name: 'F4', yomigana: 'f4', gender: Gender.female);
 
-      playerRepo.players = [m1, m2, f1, f2, f3, f4];
-      await notifier.onPlayersUpdated();
+        playerRepo.players = [m1, m2, f1, f2, f3, f4];
+        await notifier.onPlayersUpdated();
 
-      final mixedOnly = notifier.checkRequirements([MatchType.mixedDoubles]);
+        final mixedOnly = notifier.checkRequirements([MatchType.mixedDoubles]);
         final femaleOnly =
             notifier.checkRequirements([MatchType.femaleDoubles]);
 
         expect(mixedOnly.canGenerate, isFalse);
-      expect(mixedOnly.errorMessage, contains('同時出場制限'));
-      expect(mixedOnly.predictedRestPlayerNames, isNotEmpty);
+        expect(mixedOnly.errorMessage, contains('同時出場制限'));
+        expect(mixedOnly.predictedRestPlayerNames, isNotEmpty);
         expect(femaleOnly.canGenerate, isTrue);
       });
 
-    test('同時出場制限で外れてもアクティブ人数が足りれば生成可能であること', () async {
-      const m1 = Player(
-        id: 'm1',
-        name: 'M1',
-        yomigana: 'm1',
-        gender: Gender.male,
-        excludedPartnerId: 'f1',
-      );
-      const m2 =
-          Player(id: 'm2', name: 'M2', yomigana: 'm2', gender: Gender.male);
-      const m3 =
-          Player(id: 'm3', name: 'M3', yomigana: 'm3', gender: Gender.male);
-      const f1 = Player(
-        id: 'f1',
-        name: 'F1',
-        yomigana: 'f1',
-        gender: Gender.female,
-        excludedPartnerId: 'm1',
-      );
-      const f2 =
-          Player(id: 'f2', name: 'F2', yomigana: 'f2', gender: Gender.female);
-      const f3 =
-          Player(id: 'f3', name: 'F3', yomigana: 'f3', gender: Gender.female);
+      test('同時出場制限で外れてもアクティブ人数が足りれば生成可能であること', () async {
+        const m1 = Player(
+          id: 'm1',
+          name: 'M1',
+          yomigana: 'm1',
+          gender: Gender.male,
+          excludedPartnerId: 'f1',
+        );
+        const m2 =
+            Player(id: 'm2', name: 'M2', yomigana: 'm2', gender: Gender.male);
+        const m3 =
+            Player(id: 'm3', name: 'M3', yomigana: 'm3', gender: Gender.male);
+        const f1 = Player(
+          id: 'f1',
+          name: 'F1',
+          yomigana: 'f1',
+          gender: Gender.female,
+          excludedPartnerId: 'm1',
+        );
+        const f2 =
+            Player(id: 'f2', name: 'F2', yomigana: 'f2', gender: Gender.female);
+        const f3 =
+            Player(id: 'f3', name: 'F3', yomigana: 'f3', gender: Gender.female);
 
-      playerRepo.players = [m1, m2, m3, f1, f2, f3];
-      await notifier.onPlayersUpdated();
+        playerRepo.players = [m1, m2, m3, f1, f2, f3];
+        await notifier.onPlayersUpdated();
 
-      final mixedOnly = notifier.checkRequirements([MatchType.mixedDoubles]);
+        final mixedOnly = notifier.checkRequirements([MatchType.mixedDoubles]);
 
-      expect(mixedOnly.canGenerate, isTrue);
-      expect(mixedOnly.predictedRestPlayerNames, isNotEmpty);
-    });
+        expect(mixedOnly.canGenerate, isTrue);
+        expect(mixedOnly.predictedRestPlayerNames, isNotEmpty);
+      });
 
-    test('非アクティブな人数をカウントしないこと', () async {
-      const m1 =
-          Player(id: 'm1', name: 'M1', yomigana: 'm1', gender: Gender.male);
-      const m2 =
-          Player(id: 'm2', name: 'M2', yomigana: 'm2', gender: Gender.male);
-      const m3 =
-          Player(id: 'm3', name: 'M3', yomigana: 'm3', gender: Gender.male);
-      const m4 = Player(
-        id: 'm4',
-        name: 'M4',
-        yomigana: 'm4',
-        gender: Gender.male,
-        isActive: false,
-      );
+      test('非アクティブな人数をカウントしないこと', () async {
+        const m1 =
+            Player(id: 'm1', name: 'M1', yomigana: 'm1', gender: Gender.male);
+        const m2 =
+            Player(id: 'm2', name: 'M2', yomigana: 'm2', gender: Gender.male);
+        const m3 =
+            Player(id: 'm3', name: 'M3', yomigana: 'm3', gender: Gender.male);
+        const m4 = Player(
+          id: 'm4',
+          name: 'M4',
+          yomigana: 'm4',
+          gender: Gender.male,
+          isActive: false,
+        );
 
-      playerRepo.players = [m1, m2, m3, m4];
-      await notifier.onPlayersUpdated();
+        playerRepo.players = [m1, m2, m3, m4];
+        await notifier.onPlayersUpdated();
 
         final maleOnly = notifier.checkRequirements([MatchType.maleDoubles]);
 
         expect(maleOnly.canGenerate, isFalse);
-      expect(maleOnly.errorMessage, contains('男性が不足します'));
+        expect(maleOnly.errorMessage, contains('男性が不足します'));
       });
 
       test('FD (Fixed Doubles) を含む構成のバリデーションができること', () async {

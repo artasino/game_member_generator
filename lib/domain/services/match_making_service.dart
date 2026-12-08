@@ -48,8 +48,9 @@ class MatchMakingService {
     var activePool = playerStats.filterByIds(activeIds);
     var requiredIds = selectedPlayerIds;
     if (requiredIds == null && matchTypes.contains(MatchType.fixedDoubles)) {
-      requiredIds =
-          const AutoMatchTypeService().evaluate(activePool, matchTypes)?.playerIds;
+      requiredIds = const AutoMatchTypeService()
+          .evaluate(activePool, matchTypes)
+          ?.playerIds;
       if (requiredIds == null) {
         throw StateError('現在の出場条件でFDを含む試合を作成できません。');
       }
@@ -119,7 +120,8 @@ class MatchMakingService {
     );
   }
 
-  Future<List<_GameDto>> _generateGameDtos(_MatchGenerationInputDto matchDto) async {
+  Future<List<_GameDto>> _generateGameDtos(
+      _MatchGenerationInputDto matchDto) async {
     List<_GameDto> runGeneration() {
       final domainMatchTypes = matchDto.matchTypeIndexes
           .map((index) => MatchType.values[index])
@@ -165,7 +167,8 @@ class _MatchGenerationInputDto {
     required PlayerStatsPool playerStats,
   }) {
     return _MatchGenerationInputDto(
-      matchTypeIndexes: matchTypes.map((type) => type.index).toList(growable: false),
+      matchTypeIndexes:
+          matchTypes.map((type) => type.index).toList(growable: false),
       players: playerStats.all
           .map(
             (playerWithStats) => {
@@ -189,7 +192,8 @@ class _MatchGenerationInputDto {
           .map(
             (entry) => PlayerWithStats(
               player: Player.fromJson(entry['player']! as Map<String, dynamic>),
-              stats: _playerStatsFromDto(entry['stats']! as Map<String, Object?>),
+              stats:
+                  _playerStatsFromDto(entry['stats']! as Map<String, Object?>),
             ),
           )
           .toList(growable: false),
@@ -208,7 +212,8 @@ class _MatchGenerationInputDto {
       'expectedAppearancesThousandths': stats.expectedAppearancesThousandths,
       'totalRests': stats.totalRests,
       'typeCounts': {
-        for (final entry in stats.typeCounts.entries) entry.key.index.toString(): entry.value,
+        for (final entry in stats.typeCounts.entries)
+          entry.key.index.toString(): entry.value,
       },
       'partnerCounts': stats.partnerCounts,
       'recentPartnerWeights': stats.recentPartnerWeights,
@@ -225,7 +230,8 @@ class _MatchGenerationInputDto {
     final typeCountsDto = dto['typeCounts']! as Map<String, Object?>;
     return PlayerStats(
       totalMatches: dto['totalMatches']! as int,
-      expectedAppearancesThousandths: dto['expectedAppearancesThousandths']! as int,
+      expectedAppearancesThousandths:
+          dto['expectedAppearancesThousandths']! as int,
       totalRests: dto['totalRests']! as int,
       typeCounts: {
         for (final entry in typeCountsDto.entries)
@@ -235,7 +241,8 @@ class _MatchGenerationInputDto {
       recentPartnerWeights:
           Map<String, int>.from(dto['recentPartnerWeights']! as Map),
       opponentCounts: Map<String, int>.from(dto['opponentCounts']! as Map),
-      restTogetherCounts: Map<String, int>.from(dto['restTogetherCounts']! as Map),
+      restTogetherCounts:
+          Map<String, int>.from(dto['restTogetherCounts']! as Map),
       restedLastTime: dto['restedLastTime']! as bool,
       sessionsSinceLastRest: dto['sessionsSinceLastRest']! as int,
       consecutiveRests: dto['consecutiveRests']! as int,

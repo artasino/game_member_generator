@@ -89,11 +89,14 @@ class SharedPreferencesPlayerRepository implements PlayerRepository {
           if (!idSet.contains(player.id))
             player.copyWith(
               excludedPartnerId: idSet.contains(player.excludedPartnerId)
-                  ? null : player.excludedPartnerId,
+                  ? null
+                  : player.excludedPartnerId,
               sameGenderPartnerId: idSet.contains(player.sameGenderPartnerId)
-                  ? null : player.sameGenderPartnerId,
+                  ? null
+                  : player.sameGenderPartnerId,
               mixedPartnerId: idSet.contains(player.mixedPartnerId)
-                  ? null : player.mixedPartnerId,
+                  ? null
+                  : player.mixedPartnerId,
             ),
       ]);
     });

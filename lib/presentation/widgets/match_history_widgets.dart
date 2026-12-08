@@ -109,7 +109,8 @@ class MatchHistoryHeader extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                             color: isPastRound ? Colors.white : Colors.white70,
-                            decoration: isPastRound ? TextDecoration.underline : null,
+                            decoration:
+                                isPastRound ? TextDecoration.underline : null,
                             decorationColor: Colors.white,
                           ),
                     ),

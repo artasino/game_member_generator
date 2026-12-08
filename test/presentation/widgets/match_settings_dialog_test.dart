@@ -253,7 +253,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a feasible alternative can be applied and started', (tester) async {
+  testWidgets('a feasible alternative can be applied and started',
+      (tester) async {
     final players = MockPlayerRepository()
       ..players = [
         for (var i = 0; i < 4; i++)

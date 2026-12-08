@@ -22,7 +22,8 @@ void main() {
 
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMessageHandler('flutter/assets', (message) async {
-      if (const StringCodec().decodeMessage(message) == 'assets/changelog.json') {
+      if (const StringCodec().decodeMessage(message) ==
+          'assets/changelog.json') {
         return const StringCodec().encodeMessage(
           '[{"version":"2.3.0","date":"2026/11/25","changes":["テスト用の変更概要"]}]',
         );

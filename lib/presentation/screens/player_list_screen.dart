@@ -240,7 +240,8 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final contentWidth = constraints.maxWidth.clamp(0.0, 1100.0).toDouble();
+            final contentWidth =
+                constraints.maxWidth.clamp(0.0, 1100.0).toDouble();
             return Align(
               alignment: Alignment.topCenter,
               child: SizedBox(
@@ -413,7 +414,8 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                                   children: [
                                     if (data.activeFemales.isNotEmpty) ...[
                                       GenderLabel(
-                                        label: '女性 ${data.activeFemales.length}名',
+                                        label:
+                                            '女性 ${data.activeFemales.length}名',
                                         color: AppColors.female,
                                       ),
                                       const SizedBox(height: 8),
@@ -526,7 +528,6 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
     );
   }
 
-
   List<_PlayerSearchIndexEntry> _buildSearchIndex(
     List<PlayerWithStats> allPlayers,
     int poolHash,
@@ -540,7 +541,8 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
           (playerWithStats) => _PlayerSearchIndexEntry(
             playerWithStats: playerWithStats,
             nameIndex: _normalizeSearchText(playerWithStats.player.name),
-            yomiganaIndex: _normalizeSearchText(playerWithStats.player.yomigana),
+            yomiganaIndex:
+                _normalizeSearchText(playerWithStats.player.yomigana),
           ),
         )
         .toList(growable: false);
@@ -576,8 +578,10 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
     if (input.isEmpty) return '';
 
     final widthNormalized = input
-        .replaceAllMapped(RegExp(r'[！-～]'),
-            (match) => String.fromCharCode(match.group(0)!.codeUnitAt(0) - 0xFEE0))
+        .replaceAllMapped(
+            RegExp(r'[！-～]'),
+            (match) =>
+                String.fromCharCode(match.group(0)!.codeUnitAt(0) - 0xFEE0))
         .replaceAll('　', ' ')
         .toLowerCase();
 
@@ -611,24 +615,24 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
         ? (List<PlayerWithStats>.from(allPlayers)
           ..sort((a, b) => a.player.yomigana.compareTo(b.player.yomigana)))
         : (searchIndex
-            .map(
-              (entry) => (
-                playerWithStats: entry.playerWithStats,
-                score: _calculateMatchScore(
-                  normalizedQuery: normalizedQuery,
-                  nameIndex: entry.nameIndex,
-                  yomiganaIndex: entry.yomiganaIndex,
-                ),
-              ),
-            )
-            .where((entry) => entry.score > 0)
-            .toList(growable: false)
-          ..sort((a, b) {
-            final scoreCompare = b.score.compareTo(a.score);
-            if (scoreCompare != 0) return scoreCompare;
-            return a.playerWithStats.player.yomigana
-                .compareTo(b.playerWithStats.player.yomigana);
-          }))
+                .map(
+                  (entry) => (
+                    playerWithStats: entry.playerWithStats,
+                    score: _calculateMatchScore(
+                      normalizedQuery: normalizedQuery,
+                      nameIndex: entry.nameIndex,
+                      yomiganaIndex: entry.yomiganaIndex,
+                    ),
+                  ),
+                )
+                .where((entry) => entry.score > 0)
+                .toList(growable: false)
+              ..sort((a, b) {
+                final scoreCompare = b.score.compareTo(a.score);
+                if (scoreCompare != 0) return scoreCompare;
+                return a.playerWithStats.player.yomigana
+                    .compareTo(b.playerWithStats.player.yomigana);
+              }))
             .map((entry) => entry.playerWithStats)
             .toList(growable: false);
 
@@ -889,8 +893,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                 ListTile(
                   leading: Icon(
                       player.isActive ? Icons.person_remove : Icons.person_add),
-                  title: Text(
-                      player.isActive ? '今日の参加から外す' : '本日の参加に追加'),
+                  title: Text(player.isActive ? '今日の参加から外す' : '本日の参加に追加'),
                   onTap: () {
                     Navigator.pop(sheetContext);
                     if (player.isActive) {
@@ -927,8 +930,8 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
             decoration: const InputDecoration(labelText: '何試合目から参加'),
             keyboardType: TextInputType.number,
             onChanged: (value) => arrivalText = value,
-            validator: (value) =>
-                _validateArrivalRound(player, int.tryParse(value?.trim() ?? '')),
+            validator: (value) => _validateArrivalRound(
+                player, int.tryParse(value?.trim() ?? '')),
           ),
         ),
         actions: [
@@ -947,8 +950,8 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
             label: '保存',
             onPressed: () {
               if (formKey.currentState!.validate()) {
-                Navigator.pop(dialogContext,
-                    (round: int.parse(arrivalText.trim())));
+                Navigator.pop(
+                    dialogContext, (round: int.parse(arrivalText.trim())));
               }
             },
             isPrimary: true,
@@ -1279,8 +1282,10 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                         leading: const Icon(Icons.group_outlined),
                         title: Text(mixed ? '混合の固定ペア' : '同性の固定ペア'),
                         subtitle: Text(_playerNotifier.getPlayerNameById(
-                              (mixed ? mixedPartnerId : sameGenderPartnerId) ?? '',
-                            ) ?? '未設定'),
+                              (mixed ? mixedPartnerId : sameGenderPartnerId) ??
+                                  '',
+                            ) ??
+                            '未設定'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => _showPartnerSelector(
                           context,
@@ -1301,7 +1306,8 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                       ),
                     if (fixedPartnerError != null)
                       Text(fixedPartnerError!,
-                          style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.error)),
                     const Divider(height: 32),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
@@ -1373,13 +1379,15 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                           icon: const Icon(Icons.delete_outline),
                           label: const Text('メンバー登録を削除'),
                           style: TextButton.styleFrom(
-                            foregroundColor: Theme.of(context).colorScheme.error,
+                            foregroundColor:
+                                Theme.of(context).colorScheme.error,
                           ),
                           onPressed: () async {
                             if (saving) return;
                             saving = true;
                             try {
-                              final confirmed = await _showDeleteConfirm(context, player);
+                              final confirmed =
+                                  await _showDeleteConfirm(context, player);
                               if (confirmed != true || !context.mounted) return;
                               await _playerNotifier.removePlayer(player.id);
                               if (context.mounted) Navigator.pop(context);
@@ -1408,8 +1416,9 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
 
                     final arrivalRound =
                         isLate ? int.tryParse(arrivalText.trim()) : null;
-                    final validationError =
-                        isLate ? _validateArrivalRound(player, arrivalRound) : null;
+                    final validationError = isLate
+                        ? _validateArrivalRound(player, arrivalRound)
+                        : null;
                     if (validationError != null) {
                       setState(() => arrivalError = validationError);
                       return;
@@ -1419,12 +1428,14 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                     try {
                       final finalPlayerId = player?.id ??
                           DateTime.now().millisecondsSinceEpoch.toString();
-                      final updatedPlayer = (player ?? Player(
-                        id: finalPlayerId,
-                        name: name,
-                        yomigana: yomigana,
-                        gender: selectedGender,
-                      )).copyWith(
+                      final updatedPlayer = (player ??
+                              Player(
+                                id: finalPlayerId,
+                                name: name,
+                                yomigana: yomigana,
+                                gender: selectedGender,
+                              ))
+                          .copyWith(
                         name: name,
                         yomigana: yomigana,
                         gender: selectedGender,
@@ -1450,8 +1461,8 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                       }
                     } on FixedPartnerUnavailableException {
                       if (context.mounted) {
-                        setState(() => fixedPartnerError =
-                            '固定ペアを設定できません。相手を選び直してください。');
+                        setState(() =>
+                            fixedPartnerError = '固定ペアを設定できません。相手を選び直してください。');
                       }
                       return;
                     } on DuplicatePlayerNameException {

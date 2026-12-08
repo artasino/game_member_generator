@@ -77,7 +77,10 @@ class StochasticCourtAssignmentAlgorithm implements CourtAssignmentAlgorithm {
       }
     }
     final selected = {
-      for (final player in [...bestState.selectedMales, ...bestState.selectedFemales])
+      for (final player in [
+        ...bestState.selectedMales,
+        ...bestState.selectedFemales
+      ])
         player.player.id: player,
     };
     final games = [
@@ -135,9 +138,10 @@ class AlgorithmsState {
     required List<PlayerWithStats> candidateFemales,
     required int requiredFemale,
   }) {
-    final sMales = _pickCourtMembers(mustMales, candidateMales, requiredMale, random);
-    final sFemales =
-        _pickCourtMembers(mustFemales, candidateFemales, requiredFemale, random);
+    final sMales =
+        _pickCourtMembers(mustMales, candidateMales, requiredMale, random);
+    final sFemales = _pickCourtMembers(
+        mustFemales, candidateFemales, requiredFemale, random);
 
     return AlgorithmsState(
       random: random,

@@ -9,7 +9,8 @@ class PlayerStats {
   final bool firstArrivalRound;
 
   /// Lower values have received less than their expected share of court slots.
-  int get appearanceBalance => totalMatches * 1000 - expectedAppearancesThousandths;
+  int get appearanceBalance =>
+      totalMatches * 1000 - expectedAppearancesThousandths;
 
   /// 合計お休み回数
   final int totalRests;

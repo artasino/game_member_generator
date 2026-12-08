@@ -279,9 +279,9 @@ class _PlayerChipStats extends StatelessWidget {
             Text(
               '${player.gender == Gender.male ? "男" : "女"}$sameGenderCount 混$mxCount',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: token.statsTextColor,
-                fontWeight: FontWeight.w500,
-              ),
+                    color: token.statsTextColor,
+                    fontWeight: FontWeight.w500,
+                  ),
             ),
           ],
         ),
@@ -354,19 +354,14 @@ class _PlayerChipVisualToken {
       selectionIcon: isActive ? Icons.check_circle : Icons.circle_outlined,
       selectionIconColor:
           isActive ? genderColor : genderColor.withValues(alpha: 0.48),
-      nameColor: isActive
-          ? AppColors.text
-          : colorScheme.onSurfaceVariant,
-      mustRestIconColor:
-          isActive ? AppColors.onRest : colorScheme.outline,
+      nameColor: isActive ? AppColors.text : colorScheme.onSurfaceVariant,
+      mustRestIconColor: isActive ? AppColors.onRest : colorScheme.outline,
       statsPrimaryBadgeColor:
           isActive ? AppColors.primary : colorScheme.outline,
-      statsRestBadgeColor:
-          isActive ? AppColors.onRest : colorScheme.outline,
-      statsTextColor:
-          isActive
-              ? colorScheme.onSurfaceVariant.withValues(alpha: 0.92)
-              : colorScheme.outline,
+      statsRestBadgeColor: isActive ? AppColors.onRest : colorScheme.outline,
+      statsTextColor: isActive
+          ? colorScheme.onSurfaceVariant.withValues(alpha: 0.92)
+          : colorScheme.outline,
     );
   }
 }

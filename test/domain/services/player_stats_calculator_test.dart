@@ -9,11 +9,16 @@ import 'package:game_member_generator/domain/services/player_stats_calculator.da
 
 void main() {
   group('PlayerStatsCalculator', () {
-    const p1 = Player(id: 'p1', name: 'P1', yomigana: 'p1', gender: Gender.male);
-    const p2 = Player(id: 'p2', name: 'P2', yomigana: 'p2', gender: Gender.male);
-    const p3 = Player(id: 'p3', name: 'P3', yomigana: 'p3', gender: Gender.male);
-    const p4 = Player(id: 'p4', name: 'P4', yomigana: 'p4', gender: Gender.male);
-    const p5 = Player(id: 'p5', name: 'P5', yomigana: 'p5', gender: Gender.male);
+    const p1 =
+        Player(id: 'p1', name: 'P1', yomigana: 'p1', gender: Gender.male);
+    const p2 =
+        Player(id: 'p2', name: 'P2', yomigana: 'p2', gender: Gender.male);
+    const p3 =
+        Player(id: 'p3', name: 'P3', yomigana: 'p3', gender: Gender.male);
+    const p4 =
+        Player(id: 'p4', name: 'P4', yomigana: 'p4', gender: Gender.male);
+    const p5 =
+        Player(id: 'p5', name: 'P5', yomigana: 'p5', gender: Gender.male);
 
     final players = [p1, p2, p3, p4, p5];
 
@@ -35,9 +40,12 @@ void main() {
       ),
     ];
 
-    test('休憩関連の統計値（restedLastTime / sessionsSinceLastRest / consecutiveRests）を計算できる', () {
+    test(
+        '休憩関連の統計値（restedLastTime / sessionsSinceLastRest / consecutiveRests）を計算できる',
+        () {
       final calculator = PlayerStatsCalculator();
-      final pool = calculator.buildPool(allPlayers: players, sessions: sessions);
+      final pool =
+          calculator.buildPool(allPlayers: players, sessions: sessions);
 
       final p1Stats = pool.getPlayer('p1').stats;
       final p2Stats = pool.getPlayer('p2').stats;
@@ -53,7 +61,8 @@ void main() {
 
     test('試合種別・ペア・対戦相手の集計と lastMatchType を計算できる', () {
       final calculator = PlayerStatsCalculator();
-      final pool = calculator.buildPool(allPlayers: players, sessions: sessions);
+      final pool =
+          calculator.buildPool(allPlayers: players, sessions: sessions);
 
       final p2Stats = pool.getPlayer('p2').stats;
 

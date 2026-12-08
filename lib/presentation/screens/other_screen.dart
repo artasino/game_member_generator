@@ -394,7 +394,8 @@ class _OtherScreenState extends State<OtherScreen> {
         centerTitle: true,
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 12, AppSpacing.lg, 20),
+        padding:
+            const EdgeInsets.fromLTRB(AppSpacing.lg, 12, AppSpacing.lg, 20),
         children: [
           _SectionCard(
             title: l10n.otherSupportSectionTitle,

@@ -177,75 +177,77 @@ class PlayerNotifier extends ChangeNotifier {
     await updatePlayer(player.copyWith(isActive: !player.isActive));
   }
 
-  Future<int> setActiveBulk(List<String> ids, bool isActive) => _writeNames(() async {
-    final uniqueIds = ids.toSet();
-    int updated = 0;
-    final playersToUpdate = <Player>[];
-    for (final player in await repository.getAll()) {
-      if (!uniqueIds.contains(player.id) || player.isActive == isActive) {
-        continue;
-      }
-      playersToUpdate.add(player.copyWith(isActive: isActive));
-      updated++;
-    }
-    await repository.updateAll(playersToUpdate);
-    await _refresh();
-    return updated;
-  });
+  Future<int> setActiveBulk(List<String> ids, bool isActive) =>
+      _writeNames(() async {
+        final uniqueIds = ids.toSet();
+        int updated = 0;
+        final playersToUpdate = <Player>[];
+        for (final player in await repository.getAll()) {
+          if (!uniqueIds.contains(player.id) || player.isActive == isActive) {
+            continue;
+          }
+          playersToUpdate.add(player.copyWith(isActive: isActive));
+          updated++;
+        }
+        await repository.updateAll(playersToUpdate);
+        await _refresh();
+        return updated;
+      });
 
   Future<void> removePlayer(String id) => _writeNames(() async {
-    await repository.remove(id);
-    await _refresh();
-  });
+        await repository.remove(id);
+        await _refresh();
+      });
 
   Future<int> removePlayersBulk(List<String> ids) => _writeNames(() async {
-    final uniqueIds = ids.toSet();
-    await repository.removeAll(uniqueIds.toList());
-    await _refresh();
-    return uniqueIds.length;
-  });
+        final uniqueIds = ids.toSet();
+        await repository.removeAll(uniqueIds.toList());
+        await _refresh();
+        return uniqueIds.length;
+      });
 
   Future<void> _updatePlayers(List<Player> updatedList) async {
     await repository.updateAll(updatedList);
     await _refresh();
   }
 
-  Future<void> linkPartner(String playerId, String partnerId) => _writeNames(() async {
-    final player = _players.firstWhereOrNull((p) => p.id == playerId);
-    final partner = _players.firstWhereOrNull((p) => p.id == partnerId);
-    if (player == null || partner == null) return;
+  Future<void> linkPartner(String playerId, String partnerId) =>
+      _writeNames(() async {
+        final player = _players.firstWhereOrNull((p) => p.id == playerId);
+        final partner = _players.firstWhereOrNull((p) => p.id == partnerId);
+        if (player == null || partner == null) return;
 
-    final List<Player> targets = [];
-    final oldPartnerA =
-        _players.firstWhereOrNull((p) => p.excludedPartnerId == player.id);
-    if (oldPartnerA != null && oldPartnerA.id != partnerId) {
-      targets.add(oldPartnerA.copyWith(excludedPartnerId: null));
-    }
-    final oldPartnerB =
-        _players.firstWhereOrNull((p) => p.excludedPartnerId == partner.id);
-    if (oldPartnerB != null && oldPartnerB.id != playerId) {
-      targets.add(oldPartnerB.copyWith(excludedPartnerId: null));
-    }
+        final List<Player> targets = [];
+        final oldPartnerA =
+            _players.firstWhereOrNull((p) => p.excludedPartnerId == player.id);
+        if (oldPartnerA != null && oldPartnerA.id != partnerId) {
+          targets.add(oldPartnerA.copyWith(excludedPartnerId: null));
+        }
+        final oldPartnerB =
+            _players.firstWhereOrNull((p) => p.excludedPartnerId == partner.id);
+        if (oldPartnerB != null && oldPartnerB.id != playerId) {
+          targets.add(oldPartnerB.copyWith(excludedPartnerId: null));
+        }
 
-    targets.add(player.copyWith(excludedPartnerId: partner.id));
-    targets.add(partner.copyWith(excludedPartnerId: player.id));
+        targets.add(player.copyWith(excludedPartnerId: partner.id));
+        targets.add(partner.copyWith(excludedPartnerId: player.id));
 
-    await _updatePlayers(targets);
-  });
+        await _updatePlayers(targets);
+      });
 
   Future<void> unlinkPartner(String playerId) => _writeNames(() async {
-    final player = _players.firstWhereOrNull((p) => p.id == playerId);
-    if (player == null) return;
+        final player = _players.firstWhereOrNull((p) => p.id == playerId);
+        if (player == null) return;
 
-    final List<Player> targets = [player.copyWith(excludedPartnerId: null)];
-    final partner =
-        _players.firstWhereOrNull((p) => p.id == player.excludedPartnerId);
-    if (partner != null) {
-      targets.add(partner.copyWith(excludedPartnerId: null));
-    }
+        final List<Player> targets = [player.copyWith(excludedPartnerId: null)];
+        final partner =
+            _players.firstWhereOrNull((p) => p.id == player.excludedPartnerId);
+        if (partner != null) {
+          targets.add(partner.copyWith(excludedPartnerId: null));
+        }
 
-    await _updatePlayers(targets);
-  });
+        await _updatePlayers(targets);
+      });
 
   // --- Import / Export ---
 
