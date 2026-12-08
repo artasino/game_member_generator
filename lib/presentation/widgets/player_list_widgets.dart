@@ -104,7 +104,6 @@ class PlayerChip extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       onLongPress: onLongPress,
-      onDoubleTap: onLongPress,
       borderRadius: BorderRadius.circular(AppRadius.lg),
       child: Padding(
         padding: showCheckbox
