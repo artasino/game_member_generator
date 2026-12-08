@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_member_generator/infrastructure/persistence/repository_provider_web.dart';
 import 'package:game_member_generator/presentation/di/app_scope.dart';

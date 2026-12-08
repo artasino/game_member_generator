@@ -13,8 +13,8 @@ Color _getMatchTypeColor(MatchType type) {
   return switch (type) {
     MatchType.maleDoubles => AppColors.male,
     MatchType.femaleDoubles => AppColors.female,
-    MatchType.mixedDoubles => Colors.orange.shade900,
-    MatchType.fixedDoubles => Colors.teal.shade700,
+    MatchType.mixedDoubles => AppColors.mixedDoubles,
+    MatchType.fixedDoubles => AppColors.fixedDoubles,
   };
 }
 
@@ -565,7 +565,7 @@ class _CountBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = metrics;
-    final color = count > 1 ? Colors.orange.shade700 : Colors.grey;
+    final color = count > 1 ? AppColors.repeat : AppColors.firstTime;
     return Tooltip(
       message: 'このペアで組んだ回数（この試合を含む）',
       child: Container(
@@ -674,12 +674,12 @@ class _VSDivider extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: repeated
-                      ? Colors.orange.shade700
+                      ? AppColors.repeat
                       : theme.colorScheme.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(m.countSize * 0.35),
                   border: Border.all(
                     color: repeated
-                        ? Colors.orange.shade900
+                        ? AppColors.repeatStrong
                         : theme.colorScheme.outlineVariant,
                     width: CourtCardMetrics.badgeBorder,
                   ),
@@ -773,7 +773,7 @@ class TeamColumn extends StatelessWidget {
                 boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 2)],
               ),
               child: Icon(Icons.coffee_outlined,
-                  size: markSize, color: Colors.brown),
+                  size: markSize, color: AppColors.oneRoundRest),
             ),
           ),
       ],

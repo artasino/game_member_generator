@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../domain/entities/player.dart';
 import '../../domain/entities/shuttle_stock.dart';
 import '../../domain/repository/shuttle_stock_repository.dart';
+import '../theme/app_colors.dart';
 
 class ShuttleStockDialog extends StatefulWidget {
   final ShuttleStockRepository repository;
@@ -67,7 +68,8 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
                   const Spacer(),
                   if (stock != null)
                     IconButton.filledTonal(
-                      icon: const Icon(Icons.delete_outline, color: Colors.red),
+                      icon: const Icon(Icons.delete_outline,
+                          color: AppColors.danger),
                       onPressed: () async {
                         final confirm = await showDialog<bool>(
                           context: context,
@@ -82,7 +84,8 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
                               TextButton(
                                   onPressed: () => Navigator.pop(context, true),
                                   child: const Text('削除',
-                                      style: TextStyle(color: Colors.red))),
+                                      style:
+                                          TextStyle(color: AppColors.danger))),
                             ],
                           ),
                         );

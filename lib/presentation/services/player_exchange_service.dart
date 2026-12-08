@@ -90,7 +90,7 @@ class PlayerExchangeService {
             p.mixedPartnerId ?? '',
           ]);
         }
-        content = CsvCodec().encode(rows);
+        content = Csv().encode(rows);
       }
 
       if (!kIsWeb &&
@@ -116,14 +116,16 @@ class PlayerExchangeService {
         await File(finalPath).writeAsString(content);
       } else {
         final Uint8List bytes = Uint8List.fromList(utf8.encode(content));
-        await Share.shareXFiles(
-          [
-            XFile.fromData(
-              bytes,
-              name: fileName,
-              mimeType: format == 'json' ? 'application/json' : 'text/csv',
-            ),
-          ],
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [
+              XFile.fromData(
+                bytes,
+                name: fileName,
+                mimeType: format == 'json' ? 'application/json' : 'text/csv',
+              ),
+            ],
+          ),
         );
       }
     } catch (error, stackTrace) {
@@ -221,7 +223,7 @@ class PlayerExchangeService {
 
   List<Player>? _parseCsvPlayers(String content) {
     try {
-      final List<List<dynamic>> rows = CsvCodec().decode(content);
+      final List<List<dynamic>> rows = Csv().decode(content);
       if (rows.length <= 1) {
         debugPrint(
           '[PlayerExchangeService] _parseCsvPlayers: CSV has no data rows.',

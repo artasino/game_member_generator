@@ -37,7 +37,7 @@ jobs:
       # 警告とエラーでCIを止める。
       - name: Analyze
         if: steps.changes.outputs.run_flutter == 'true'
-        run: flutter analyze --no-fatal-infos
+        run: flutter analyze
 
       - name: Run tests
         if: steps.changes.outputs.run_flutter == 'true'
