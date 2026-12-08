@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:game_member_generator/presentation/screens/shuttle_calculation_screen.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
-import '../../l10n/app_localizations.dart';
 import '../di/app_scope.dart';
 import 'match_history_screen.dart';
 import 'other_screen.dart';
@@ -63,19 +62,19 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           destinations: [
             NavigationDestination(
               icon: const Icon(Icons.people),
-              label: AppLocalizations.of(context).navMembers,
+              label: 'メンバー',
             ),
             NavigationDestination(
               icon: const Icon(Symbols.badminton),
-              label: AppLocalizations.of(context).navMatchHistory,
+              label: '試合履歴',
             ),
             NavigationDestination(
               icon: const Icon(Icons.currency_yen),
-              label: AppLocalizations.of(context).navExpense,
+              label: '費用計算',
             ),
             NavigationDestination(
               icon: const Icon(Icons.more_horiz),
-              label: AppLocalizations.of(context).navOther,
+              label: 'その他',
             ),
           ],
         ),

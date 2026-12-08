@@ -10,7 +10,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../config/app_config.dart';
 import '../../domain/entities/release_note.dart';
-import '../../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import 'manual_screen.dart';
@@ -41,7 +40,7 @@ class _OtherScreenState extends State<OtherScreen> {
     super.didChangeDependencies();
     if (_isInitialized) return;
     _isInitialized = true;
-    _versionText = AppLocalizations.of(context).otherVersionFallback;
+    _versionText = '取得できませんでした';
     _loadInitialData();
   }
 
@@ -96,16 +95,15 @@ class _OtherScreenState extends State<OtherScreen> {
     });
   }
 
-  String _inquiryLabel(AppLocalizations l10n, InquiryCategory category) {
+  String _inquiryLabel(InquiryCategory category) {
     return switch (category) {
-      InquiryCategory.bug => l10n.otherInquiryBug,
-      InquiryCategory.request => l10n.otherInquiryRequest,
-      InquiryCategory.other => l10n.otherInquiryOther,
+      InquiryCategory.bug => '不具合',
+      InquiryCategory.request => '機能改善要望',
+      InquiryCategory.other => 'その他',
     };
   }
 
   Future<void> _showReleaseHistory() async {
-    final l10n = AppLocalizations.of(context);
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -119,7 +117,7 @@ class _OtherScreenState extends State<OtherScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  l10n.otherUpdateHistory,
+                  'アップデート履歴',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 12),
@@ -143,7 +141,6 @@ class _OtherScreenState extends State<OtherScreen> {
   }
 
   Future<void> _showVersionChanges() async {
-    final l10n = AppLocalizations.of(context);
     final currentNote = _currentReleaseNote;
     if (currentNote == null) {
       if (_loadedReleaseNotes.isNotEmpty) await _showReleaseHistory();
@@ -163,7 +160,7 @@ class _OtherScreenState extends State<OtherScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  l10n.otherVersionChanges,
+                  'このバージョンの変更内容',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 12),
@@ -181,7 +178,7 @@ class _OtherScreenState extends State<OtherScreen> {
                       _showReleaseHistory();
                     },
                     icon: const Icon(Icons.history),
-                    label: Text(l10n.otherViewAllUpdateHistory),
+                    label: Text('すべての履歴を見る'),
                   ),
                 ),
               ],
@@ -193,7 +190,6 @@ class _OtherScreenState extends State<OtherScreen> {
   }
 
   Future<void> _showInquiryOptions() async {
-    final l10n = AppLocalizations.of(context);
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -205,29 +201,29 @@ class _OtherScreenState extends State<OtherScreen> {
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Text(
-                  l10n.otherInquiryTitle,
+                  'ご意見・お問い合わせ',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
               _buildSemanticTile(
                 leading: const Icon(Icons.bug_report_outlined),
-                title: l10n.otherInquiryReportBug,
-                semanticLabel: l10n.otherInquiryReportBug,
-                semanticHint: l10n.otherInquiryBottomSheetHint,
+                title: '不具合を報告する',
+                semanticLabel: '不具合を報告する',
+                semanticHint: 'タップして外部フォームを開きます。',
                 onTap: () => _launchInquiry(InquiryCategory.bug),
               ),
               _buildSemanticTile(
                 leading: const Icon(Icons.lightbulb_outline),
-                title: l10n.otherInquiryRequestFeature,
-                semanticLabel: l10n.otherInquiryRequestFeature,
-                semanticHint: l10n.otherInquiryBottomSheetHint,
+                title: '機能改善を要望する',
+                semanticLabel: '機能改善を要望する',
+                semanticHint: 'タップして外部フォームを開きます。',
                 onTap: () => _launchInquiry(InquiryCategory.request),
               ),
               _buildSemanticTile(
                 leading: const Icon(Icons.chat_outlined),
-                title: l10n.otherInquiryElse,
-                semanticLabel: l10n.otherInquiryElse,
-                semanticHint: l10n.otherInquiryBottomSheetHint,
+                title: 'その他のお問い合わせ',
+                semanticLabel: 'その他のお問い合わせ',
+                semanticHint: 'タップして外部フォームを開きます。',
                 onTap: () => _launchInquiry(InquiryCategory.other),
               ),
               const SizedBox(height: 16),
@@ -240,18 +236,16 @@ class _OtherScreenState extends State<OtherScreen> {
 
   Future<void> _launchInquiry(InquiryCategory category) async {
     Navigator.pop(context);
-
-    final l10n = AppLocalizations.of(context);
     final packageInfo = await PackageInfo.fromPlatform();
-    String osVersion = l10n.otherUnknown;
+    String osVersion = 'Unknown';
     if (kIsWeb) {
-      osVersion = l10n.otherWeb;
+      osVersion = 'Web';
     } else if (Platform.isAndroid) {
       final androidInfo = await DeviceInfoPlugin().androidInfo;
-      osVersion = l10n.otherAndroid(androidInfo.version.release);
+      osVersion = 'Android ${androidInfo.version.release}';
     } else if (Platform.isIOS) {
       final iosInfo = await DeviceInfoPlugin().iosInfo;
-      osVersion = l10n.otherIos(iosInfo.systemVersion);
+      osVersion = 'iOS ${iosInfo.systemVersion}';
     }
 
     const String formBaseUrl =
@@ -259,9 +253,9 @@ class _OtherScreenState extends State<OtherScreen> {
 
     final Uri url = Uri.parse(formBaseUrl).replace(queryParameters: {
       'usp': 'pp_url',
-      'entry.371796673': _inquiryLabel(l10n, category),
+      'entry.371796673': _inquiryLabel(category),
       'entry.1693838828':
-          l10n.otherInquiryTemplate(packageInfo.version, osVersion),
+          '【環境情報】\nApp: v${packageInfo.version}\nOS: $osVersion\n\n【お問い合わせ内容】\n',
     });
 
     if (await canLaunchUrl(url)) {
@@ -269,14 +263,13 @@ class _OtherScreenState extends State<OtherScreen> {
     } else {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.otherOpenFormFailed)),
+          SnackBar(content: Text('フォームを開けませんでした')),
         );
       }
     }
   }
 
   Future<void> _showPrivacyPolicy() async {
-    final l10n = AppLocalizations.of(context);
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -290,7 +283,7 @@ class _OtherScreenState extends State<OtherScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  l10n.otherPrivacyPolicy,
+                  'プライバシーポリシー',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 16),
@@ -300,28 +293,29 @@ class _OtherScreenState extends State<OtherScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          l10n.otherPrivacySection1Title,
+                          '1. 情報の収集',
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
-                        Text(l10n.otherPrivacySection1Body),
+                        Text(
+                            '本アプリでは、お問い合わせ時にメールアドレス、端末情報（OSバージョン、機種名）、およびお問い合わせ内容を収集します。'),
                         const SizedBox(height: 12),
                         Text(
-                          l10n.otherPrivacySection2Title,
+                          '2. 利用目的',
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
-                        Text(l10n.otherPrivacySection2Body),
+                        Text('収集した情報は、不具合の調査、機能改善の検討、およびお問い合わせへの回答のみに利用します。'),
                         const SizedBox(height: 12),
                         Text(
-                          l10n.otherPrivacySection3Title,
+                          '3. 第三者提供',
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
-                        Text(l10n.otherPrivacySection3Body),
+                        Text('法令に基づく場合を除き、取得した個人情報を第三者に提供することはありません。'),
                         const SizedBox(height: 12),
                         Text(
-                          l10n.otherPrivacySection4Title,
+                          '4. データの管理',
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
-                        Text(l10n.otherPrivacySection4Body),
+                        Text('収集したデータは、Google Cloud Firestore にて適切に管理・保存されます。'),
                       ],
                     ),
                   ),
@@ -357,20 +351,19 @@ class _OtherScreenState extends State<OtherScreen> {
   }
 
   Future<void> _openSupportPage() async {
-    final l10n = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(l10n.otherMoveToExternal),
-        content: Text(l10n.otherMoveToExternalDescription),
+        title: Text('外部サイトへ移動'),
+        content: Text('応援ページ（外部サイト）へ移動します。よろしいですか？'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.commonCancel),
+            child: Text('キャンセル'),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.otherMove),
+            child: Text('移動する'),
           ),
         ],
       ),
@@ -386,11 +379,9 @@ class _OtherScreenState extends State<OtherScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.otherScreenTitle),
+        title: Text('その他'),
         centerTitle: true,
       ),
       body: ListView(
@@ -398,23 +389,23 @@ class _OtherScreenState extends State<OtherScreen> {
             const EdgeInsets.fromLTRB(AppSpacing.lg, 12, AppSpacing.lg, 20),
         children: [
           _SectionCard(
-            title: l10n.otherSupportSectionTitle,
+            title: 'サポート',
             children: [
               _buildSemanticTile(
                 leading: const Icon(Icons.feedback_outlined),
-                title: l10n.otherInquiry,
-                subtitle: l10n.otherInquirySubtitle,
-                semanticLabel: l10n.otherInquirySemantic,
-                semanticHint: l10n.otherInquirySemanticHint,
+                title: 'ご意見・お問い合わせ',
+                subtitle: '不具合の報告や機能改善の要望はこちら',
+                semanticLabel: 'ご意見・お問い合わせ。1タップでカテゴリ選択へ進みます。',
+                semanticHint: 'タップしてお問い合わせカテゴリを選択します。',
                 onTap: _showInquiryOptions,
               ),
               const Divider(height: 0),
               _buildSemanticTile(
                 leading: const Icon(Icons.menu_book_outlined),
-                title: l10n.otherManual,
-                subtitle: l10n.otherManualSubtitle,
-                semanticLabel: l10n.otherManualSemantic,
-                semanticHint: l10n.otherOpenScreenSemanticHint,
+                title: 'マニュアル',
+                subtitle: '基本操作と進行手順を確認できます。',
+                semanticLabel: 'マニュアル。アプリの使い方ガイドを開きます。',
+                semanticHint: 'タップして画面を開きます。',
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -426,10 +417,10 @@ class _OtherScreenState extends State<OtherScreen> {
               const Divider(height: 0),
               _buildSemanticTile(
                 leading: const Icon(Icons.add_to_home_screen_outlined),
-                title: l10n.webInstallTitle,
-                subtitle: l10n.webInstallSubtitle,
-                semanticLabel: l10n.webInstallTitle,
-                semanticHint: l10n.otherOpenScreenSemanticHint,
+                title: 'iPhoneにWebアプリを追加',
+                subtitle: 'Safari・Chromeからホーム画面に追加する手順',
+                semanticLabel: 'iPhoneにWebアプリを追加',
+                semanticHint: 'タップして画面を開きます。',
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -441,10 +432,10 @@ class _OtherScreenState extends State<OtherScreen> {
               const Divider(height: 0),
               _buildSemanticTile(
                 leading: const Icon(Icons.thermostat_outlined),
-                title: l10n.shuttleGuideTitle,
-                subtitle: l10n.shuttleGuideSubtitle,
-                semanticLabel: l10n.shuttleGuideTitle,
-                semanticHint: l10n.otherOpenScreenSemanticHint,
+                title: '温度とシャトル早見表',
+                subtitle: '使用時の気温からシャトルの番号を確認',
+                semanticLabel: '温度とシャトル早見表',
+                semanticHint: 'タップして画面を開きます。',
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -457,51 +448,50 @@ class _OtherScreenState extends State<OtherScreen> {
           ),
           const SizedBox(height: 12),
           _SectionCard(
-            title: l10n.otherCommunitySectionTitle,
+            title: '応援',
             children: [
               _buildSemanticTile(
                 leading: const Icon(Icons.volunteer_activism_outlined),
-                title: l10n.otherSupportTitle,
-                subtitle: l10n.otherSupportSubtitle,
-                semanticLabel: l10n.otherCommunitySupportSemantic,
-                semanticHint: l10n.otherExternalLinkSemanticHint,
+                title: '🏸 応援する',
+                subtitle: '開発者が無償で作成しています。\n練習のお供に役立ったら、ぜひ応援をお願いします！',
+                semanticLabel: '応援ページ。外部サイトで開発者を支援します。',
+                semanticHint: 'タップすると外部サイトへ移動確認ダイアログを表示します。',
                 onTap: _openSupportPage,
               ),
             ],
           ),
           const SizedBox(height: 12),
           _SectionCard(
-            title: l10n.otherAppInfoSectionTitle,
+            title: 'アプリ情報',
             children: [
               _buildSemanticTile(
                 leading: const Icon(Icons.tag_outlined),
-                title: l10n.otherVersion,
-                subtitle:
-                    l10n.otherVersionBuild(_versionText, AppConfig.buildDate),
-                semanticLabel: l10n.otherVersionSemantic(_versionText),
-                semanticHint: l10n.otherReleaseDetailsSemanticHint,
+                title: 'バージョン',
+                subtitle: '$_versionText (Build: ${AppConfig.buildDate})',
+                semanticLabel: 'バージョン情報 $_versionText と変更内容を表示します。',
+                semanticHint: 'タップして更新内容の詳細モーダルを開きます。',
                 onTap: _showVersionChanges,
               ),
               const Divider(height: 0),
               _buildSemanticTile(
                 leading: const Icon(Icons.description_outlined),
-                title: l10n.otherPrivacyPolicy,
-                subtitle: l10n.otherPrivacySubtitle,
-                semanticLabel: l10n.otherPrivacySemantic,
-                semanticHint: l10n.otherOpenSheetSemanticHint,
+                title: 'プライバシーポリシー',
+                subtitle: '個人情報の取り扱い方針を確認できます。',
+                semanticLabel: 'プライバシーポリシー。情報の収集と利用方針を表示します。',
+                semanticHint: 'タップしてモーダルを開きます。',
                 onTap: _showPrivacyPolicy,
               ),
               const Divider(height: 0),
               _buildSemanticTile(
                 leading: const Icon(Icons.info_outline),
-                title: l10n.otherLicenseInfo,
-                subtitle: l10n.otherLicenseSubtitle,
-                semanticLabel: l10n.otherLicenseSemantic,
-                semanticHint: l10n.otherOpenScreenSemanticHint,
+                title: 'ライセンス情報',
+                subtitle: '利用ライブラリのライセンス一覧を確認できます。',
+                semanticLabel: 'ライセンス情報。OSSライセンス一覧を開きます。',
+                semanticHint: 'タップして画面を開きます。',
                 onTap: () {
                   showLicensePage(
                     context: context,
-                    applicationName: l10n.appTitle,
+                    applicationName: 'Game Member Generator',
                     applicationVersion: _versionText,
                   );
                 },
