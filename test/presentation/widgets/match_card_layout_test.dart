@@ -7,6 +7,7 @@ import 'package:game_member_generator/domain/entities/player.dart';
 import 'package:game_member_generator/domain/entities/session.dart';
 import 'package:game_member_generator/domain/entities/team.dart';
 import 'package:game_member_generator/domain/services/player_stats_calculator.dart';
+import 'package:game_member_generator/presentation/theme/app_colors.dart';
 import 'package:game_member_generator/presentation/widgets/match_history_widgets.dart';
 
 void main() {
@@ -79,6 +80,7 @@ void main() {
     required Size area,
     double textScale = 1,
     double scale = 1,
+    CourtStyle style = CourtStyle.court,
   }) async {
     final sessions = history ?? [session];
     await tester.binding.setSurfaceSize(Size(area.width, area.height + 100));
@@ -106,6 +108,7 @@ void main() {
                   availableHeight: area.height,
                   onPlayerTap: (_) {},
                   onPlayerLongPress: (_) {},
+                  style: style,
                 ),
               ),
             ),
@@ -128,28 +131,32 @@ void main() {
     Size(1148, 560),
     Size(1334, 500),
   ];
-  for (final area in areas) {
-    for (final courts in [1, 2, 3, 4, 6]) {
-      testWidgets('$courts courts in $area: cards match the planned height',
-          (tester) async {
-        await showCourts(tester, session: sessionWith(courts), area: area);
+  for (final style in CourtStyle.values) {
+    for (final area in areas) {
+      for (final courts in [1, 2, 3, 4, 6]) {
+        testWidgets(
+            '${style.name}: $courts courts in $area: '
+            'cards match the planned height', (tester) async {
+          await showCourts(tester,
+              session: sessionWith(courts), area: area, style: style);
 
-        final metrics = firstCard(tester).metrics;
-        for (var i = 0; i < courts; i++) {
-          expect(tester.getSize(cards.at(i)).height,
-              moreOrLessEquals(metrics.cardHeight, epsilon: 1));
-          expect(tester.getRect(cards.at(i)).right,
-              lessThanOrEqualTo(area.width + 0.5));
-        }
-        final scrolled = metrics.nameSize < CourtLayout.minNameSize - 0.01 ||
-            (metrics.singleColumn &&
-                tester.getRect(cards.last).bottom > area.height);
-        if (!scrolled) {
-          expect(tester.getRect(cards.last).bottom,
-              lessThanOrEqualTo(area.height + 0.5));
-        }
-        expect(tester.takeException(), isNull);
-      });
+          final metrics = firstCard(tester).metrics;
+          for (var i = 0; i < courts; i++) {
+            expect(tester.getSize(cards.at(i)).height,
+                moreOrLessEquals(metrics.cardHeight, epsilon: 1));
+            expect(tester.getRect(cards.at(i)).right,
+                lessThanOrEqualTo(area.width + 0.5));
+          }
+          final scrolled = metrics.nameSize < CourtLayout.minNameSize - 0.01 ||
+              (metrics.singleColumn &&
+                  tester.getRect(cards.last).bottom > area.height);
+          if (!scrolled) {
+            expect(tester.getRect(cards.last).bottom,
+                lessThanOrEqualTo(area.height + 0.5));
+          }
+          expect(tester.takeException(), isNull);
+        });
+      }
     }
   }
 
@@ -172,13 +179,47 @@ void main() {
     expect(firstCard(tester).singleColumn, isFalse);
   });
 
-  testWidgets('phone portrait shows three courts without scrolling',
+  for (final style in CourtStyle.values) {
+    testWidgets(
+        '${style.name}: phone portrait shows three courts '
+        'without scrolling', (tester) async {
+      await showCourts(tester,
+          session: sessionWith(3), area: const Size(358, 380), style: style);
+      expect(tester.getRect(cards.last).bottom, lessThanOrEqualTo(380));
+      expect(firstCard(tester).metrics.nameSize,
+          greaterThanOrEqualTo(CourtLayout.minNameSize));
+    });
+  }
+
+  testWidgets('court style draws the court and hides the VS label',
       (tester) async {
     await showCourts(tester,
-        session: sessionWith(3), area: const Size(358, 380));
-    expect(tester.getRect(cards.last).bottom, lessThanOrEqualTo(380));
-    expect(firstCard(tester).metrics.nameSize,
-        greaterThanOrEqualTo(CourtLayout.minNameSize));
+        session: sessionWith(2), area: const Size(788, 600));
+    expect(find.text('VS'), findsNothing);
+    expect(
+        find.descendant(
+            of: cards.first,
+            matching: find.byWidgetPredicate((w) =>
+                w is DecoratedBox &&
+                (w.decoration as BoxDecoration?)?.color ==
+                    AppColors.courtGreen)),
+        findsOneWidget);
+  });
+
+  testWidgets('classic style keeps the white card with VS', (tester) async {
+    await showCourts(tester,
+        session: sessionWith(2),
+        area: const Size(788, 600),
+        style: CourtStyle.classic);
+    expect(find.text('VS'), findsNWidgets(2));
+    expect(firstCard(tester).metrics.isCourt, isFalse);
+  });
+
+  test('saved style names map back, unknown values fall back to court', () {
+    expect(CourtStyle.fromName('classic'), CourtStyle.classic);
+    expect(CourtStyle.fromName('court'), CourtStyle.court);
+    expect(CourtStyle.fromName(null), CourtStyle.court);
+    expect(CourtStyle.fromName('other'), CourtStyle.court);
   });
 
   testWidgets('enlarged system text keeps the same on-screen name size',

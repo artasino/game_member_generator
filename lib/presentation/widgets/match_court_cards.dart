@@ -21,6 +21,20 @@ Color _getMatchTypeColor(MatchType type) {
 /// カードの見出しと VS の行の高さ（文字の大きさに対する倍率）。
 const double _lineHeight = 1.2;
 
+/// 試合画面のコートの見せ方。
+enum CourtStyle {
+  /// コートを上から見た図に名前の札を置く。
+  court,
+
+  /// 白いカードに名前の札を並べる（従来の表示）。
+  classic;
+
+  /// 保存に使う名前から戻す。分からないときはコート図にする。
+  static CourtStyle fromName(String? name) =>
+      CourtStyle.values.where((s) => s.name == name).firstOrNull ??
+      CourtStyle.court;
+}
+
 /// ペアを組んだ回数を出す場所。
 enum PairInfoPlacement {
   /// 出さない。
@@ -53,13 +67,19 @@ class CourtCardMetrics {
   /// ペアを組んだ回数を出す場所。
   final PairInfoPlacement pairInfo;
 
+  /// コートの見せ方。
+  final CourtStyle style;
+
   const CourtCardMetrics({
     required this.nameSize,
     required this.scale,
     required this.textScale,
     required this.singleColumn,
     this.pairInfo = PairInfoPlacement.side,
+    this.style = CourtStyle.court,
   });
+
+  bool get isCourt => style == CourtStyle.court;
 
   /// [Text] に渡す名前の fontSize。
   double get nameFontSize => nameSize / textScale;
@@ -78,9 +98,12 @@ class CourtCardMetrics {
 
   double get tagBorder => _tagBorderWidth * scale;
   double get tagHorizontalPadding => 8 * scale;
+
+  /// コート図の札の下に引く、性別の色の帯の太さ。
+  double get tagBar => isCourt ? playerTagBar(nameSize, scale) : 0;
   double get tagHeight => max(
         MatchHistoryLayoutTokens.playerTagHeightBase * scale,
-        nameSize * 1.5 + tagBorder * 2,
+        nameSize * 1.5 + tagBorder * 2 + tagBar,
       );
   double get tagGap => max(4 * scale, nameSize * 0.15);
   double get teamHeight => tagHeight * 2 + tagGap;
@@ -110,11 +133,22 @@ class CourtCardMetrics {
       max(labelSize * _lineHeight, badgeHeight) +
       headerVerticalPadding * 2 +
       headerBorder;
-  double get bodyPadding => 8 * scale;
+
+  /// コート図の外側の余白、白い外枠の太さ、外枠の内側の余白。
+  double get fieldMargin => 4 * scale;
+  double get fieldLine => 2 * scale;
+  double get fieldInnerPadding => max(4 * scale, nameSize * 0.25);
+
+  /// 見出しの下から名前の札までの余白（左右も同じ）。
+  double get bodyPadding =>
+      isCourt ? fieldMargin + fieldLine + fieldInnerPadding : 8 * scale;
 
   double get vsHorizontalPadding => 8 * scale;
-  double get vsWidth =>
-      vsHorizontalPadding * 2 + max(labelSize * 1.4, countSize * 1.9);
+
+  /// チームの間（VS またはネット）の幅。
+  double get vsWidth => isCourt
+      ? vsHorizontalPadding * 2 + max(12 * scale, countSize * 1.9)
+      : vsHorizontalPadding * 2 + max(labelSize * 1.4, countSize * 1.9);
   double get vsTextHeight => labelSize * _lineHeight;
 
   /// カード1枚の高さ。
@@ -156,6 +190,7 @@ class CourtLayout {
     required double textScale,
     required double spacing,
     PairInfoPlacement pairInfo = PairInfoPlacement.side,
+    CourtStyle style = CourtStyle.court,
   }) {
     if (count <= 0 || width <= 0) {
       return CourtLayout(
@@ -168,6 +203,7 @@ class CourtLayout {
           textScale: textScale,
           singleColumn: true,
           pairInfo: pairInfo,
+          style: style,
         ),
       );
     }
@@ -186,6 +222,7 @@ class CourtLayout {
             textScale: textScale,
             singleColumn: columns == 1,
             pairInfo: pairInfo,
+            style: style,
           );
       bool fitsWidth(double size) {
         final m = metricsFor(size);
@@ -246,6 +283,7 @@ class CourtLayout {
           textScale: textScale,
           singleColumn: true,
           pairInfo: pairInfo,
+          style: style,
         ),
       );
     }
@@ -264,6 +302,7 @@ class GamesArea extends StatelessWidget {
   final Function(Player) onPlayerTap;
   final Function(Player) onPlayerLongPress;
   final bool showPairInfo;
+  final CourtStyle style;
 
   const GamesArea({
     super.key,
@@ -277,6 +316,7 @@ class GamesArea extends StatelessWidget {
     required this.onPlayerTap,
     required this.onPlayerLongPress,
     this.showPairInfo = true,
+    this.style = CourtStyle.court,
   });
 
   @override
@@ -295,6 +335,7 @@ class GamesArea extends StatelessWidget {
           : MediaQuery.orientationOf(context) == Orientation.portrait
               ? PairInfoPlacement.side
               : PairInfoPlacement.below,
+      style: style,
     );
 
     return Wrap(
@@ -409,29 +450,55 @@ class GameCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           _buildHeader(),
-          Padding(
-            padding: EdgeInsets.all(m.bodyPadding),
-            child: Row(
-              children: [
-                if (m.pairInfo == PairInfoPlacement.side)
-                  _SidePairInfo(
-                    count: _pairCount(game.teamA),
-                    metrics: m,
-                    alignment: Alignment.centerLeft,
-                  ),
-                Expanded(child: _buildTeam(game.teamA)),
-                _VSDivider(metrics: m, fourPlayerCount: fourPlayerCount),
-                Expanded(child: _buildTeam(game.teamB)),
-                if (m.pairInfo == PairInfoPlacement.side)
-                  _SidePairInfo(
-                    count: _pairCount(game.teamB),
-                    metrics: m,
-                    alignment: Alignment.centerRight,
-                  ),
-              ],
-            ),
-          ),
+          _buildBody(Row(
+            children: [
+              if (m.pairInfo == PairInfoPlacement.side)
+                _SidePairInfo(
+                  count: _pairCount(game.teamA),
+                  metrics: m,
+                  alignment: Alignment.centerLeft,
+                ),
+              Expanded(child: _buildTeam(game.teamA)),
+              _VSDivider(metrics: m, fourPlayerCount: fourPlayerCount),
+              Expanded(child: _buildTeam(game.teamB)),
+              if (m.pairInfo == PairInfoPlacement.side)
+                _SidePairInfo(
+                  count: _pairCount(game.teamB),
+                  metrics: m,
+                  alignment: Alignment.centerRight,
+                ),
+            ],
+          )),
         ],
+      ),
+    );
+  }
+
+  /// 名前の札の並びを、従来は余白だけで、コート図では緑のコートで囲む。
+  Widget _buildBody(Widget row) {
+    final m = metrics;
+    if (!m.isCourt) {
+      return Padding(padding: EdgeInsets.all(m.bodyPadding), child: row);
+    }
+    return Padding(
+      padding: EdgeInsets.all(m.fieldMargin),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.courtGreen,
+          border: Border.all(color: AppColors.courtLine, width: m.fieldLine),
+          borderRadius: BorderRadius.circular(4 * scale),
+          boxShadow: const [
+            BoxShadow(color: AppColors.courtGreenDark, spreadRadius: 1.5),
+          ],
+        ),
+        child: CustomPaint(
+          painter: _CourtLinesPainter(metrics: m),
+          child: Padding(
+            // DecoratedBox は枠線の分を内側に空けないので、ここで空ける。
+            padding: EdgeInsets.all(m.fieldLine + m.fieldInnerPadding),
+            child: row,
+          ),
+        ),
       ),
     );
   }
@@ -574,10 +641,11 @@ class _CountBadge extends StatelessWidget {
           vertical: m.countVerticalPadding,
         ),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
+          // コート図の緑の上でも読めるよう、白で塗る。
+          color: m.isCourt ? Colors.white : color.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(m.countSize * 0.4),
           border: Border.all(
-            color: color.withValues(alpha: 0.4),
+            color: color.withValues(alpha: m.isCourt ? 0.8 : 0.4),
             width: CourtCardMetrics.badgeBorder,
           ),
         ),
@@ -649,20 +717,23 @@ class _VSDivider extends StatelessWidget {
     final repeated = fourPlayerCount > 1;
     final badgeHeight =
         fourPlayerCount > 0 ? m.countGap * 2 + m.countHeight : 0.0;
+    final court = m.isCourt;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: m.vsHorizontalPadding),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            'VS',
-            style: TextStyle(
-              fontSize: m.labelFontSize,
-              height: _lineHeight,
-              fontWeight: FontWeight.w900,
-              color: theme.colorScheme.outline.withValues(alpha: 0.4),
+          // コート図ではネットを背景に描くので、VS の文字と線は出さない。
+          if (!court)
+            Text(
+              'VS',
+              style: TextStyle(
+                fontSize: m.labelFontSize,
+                height: _lineHeight,
+                fontWeight: FontWeight.w900,
+                color: theme.colorScheme.outline.withValues(alpha: 0.4),
+              ),
             ),
-          ),
           if (fourPlayerCount > 0) ...[
             SizedBox(height: m.countGap),
             Tooltip(
@@ -675,7 +746,9 @@ class _VSDivider extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: repeated
                       ? AppColors.repeat
-                      : theme.colorScheme.surfaceContainerHigh,
+                      : court
+                          ? Colors.white
+                          : theme.colorScheme.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(m.countSize * 0.35),
                   border: Border.all(
                     color: repeated
@@ -699,11 +772,13 @@ class _VSDivider extends StatelessWidget {
             ),
             SizedBox(height: m.countGap),
           ],
-          Container(
-            width: 1.5,
-            height: max(0.0, m.teamBlockHeight - m.vsTextHeight - badgeHeight),
-            color: theme.colorScheme.outlineVariant,
-          ),
+          if (!court)
+            Container(
+              width: 1.5,
+              height:
+                  max(0.0, m.teamBlockHeight - m.vsTextHeight - badgeHeight),
+              color: theme.colorScheme.outlineVariant,
+            ),
         ],
       ),
     );
@@ -760,6 +835,7 @@ class TeamColumn extends StatelessWidget {
           scale: m.scale,
           maxWidth: maxWidth,
           preferredFontSize: m.nameFontSize,
+          style: m.style,
         ),
         if (player.isMustRest)
           Positioned(
@@ -801,6 +877,7 @@ class PlayerTag extends StatelessWidget {
   final double scale;
   final double maxWidth;
   final double? preferredFontSize;
+  final CourtStyle style;
 
   const PlayerTag({
     super.key,
@@ -811,6 +888,7 @@ class PlayerTag extends StatelessWidget {
     required this.scale,
     required this.maxWidth,
     this.preferredFontSize,
+    this.style = CourtStyle.classic,
   });
 
   @override
@@ -821,6 +899,13 @@ class PlayerTag extends StatelessWidget {
         MatchHistoryLayoutTokens.standardNameFontSize * scale;
     final horizontalPadding = min(8 * scale, maxWidth / 2);
     final borderWidth = _tagBorderWidth * scale;
+    final court = style == CourtStyle.court;
+    final screenFontSize = MediaQuery.textScalerOf(context).scale(fontSize);
+    final bar = court ? playerTagBar(screenFontSize, scale) : 0.0;
+    final minHeight = max(
+      MatchHistoryLayoutTokens.playerTagHeightBase * scale,
+      screenFontSize * 1.5 + borderWidth * 2 + bar,
+    );
 
     return InkWell(
       onTap: onTap,
@@ -829,33 +914,40 @@ class PlayerTag extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         alignment: Alignment.center,
-        padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+        padding: EdgeInsets.only(
+          left: horizontalPadding,
+          right: horizontalPadding,
+          bottom: bar,
+        ),
         constraints: BoxConstraints(
           minWidth: min(max(80 * scale, fontSize * 3), maxWidth),
           maxWidth: maxWidth,
           // 縮めた長い名前の札も、ほかの札と同じ高さにする。
-          minHeight: max(
-            MatchHistoryLayoutTokens.playerTagHeightBase * scale,
-            MediaQuery.textScalerOf(context).scale(fontSize) * 1.5 +
-                borderWidth * 2,
-          ),
+          minHeight: minHeight,
         ),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? AppColors.primary
-              : genderColor.withValues(alpha: _tagBackgroundAlpha),
-          borderRadius: BorderRadius.circular(8 * scale),
-          border: Border.all(
-            color: isSelected ? AppColors.primary : genderColor,
-            width: borderWidth,
-          ),
-        ),
+        decoration: court
+            ? _courtTagDecoration(
+                genderColor: genderColor,
+                borderWidth: borderWidth,
+                bar: bar,
+                height: minHeight,
+              )
+            : BoxDecoration(
+                color: isSelected
+                    ? AppColors.primary
+                    : genderColor.withValues(alpha: _tagBackgroundAlpha),
+                borderRadius: BorderRadius.circular(8 * scale),
+                border: Border.all(
+                  color: isSelected ? AppColors.primary : genderColor,
+                  width: borderWidth,
+                ),
+              ),
         child: _FittedName(
           name: player.name,
           style: TextStyle(
             fontSize: fontSize,
             height: 1.5,
-            fontWeight: FontWeight.w600,
+            fontWeight: court ? FontWeight.w800 : FontWeight.w600,
             color: isSelected ? Colors.white : AppColors.text,
           ),
           minFontSize: max(fontSize * _minNameScale, _minNameFontSize),
@@ -864,6 +956,88 @@ class PlayerTag extends StatelessWidget {
       ),
     );
   }
+
+  /// コート図の札。白地の下に性別の色の帯を引き、緑の上で浮かせる。
+  BoxDecoration _courtTagDecoration({
+    required Color genderColor,
+    required double borderWidth,
+    required double bar,
+    required double height,
+  }) {
+    final fill = isSelected ? AppColors.primary : Colors.white;
+    final color = isSelected ? AppColors.primary : genderColor;
+    // 帯の上端。札の高さは名前の大きさで決まるので、最小の高さで見積もる。
+    final stop =
+        height <= 0 ? 1.0 : (1 - (bar + borderWidth) / height).clamp(0.0, 1.0);
+    return BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [fill, fill, color, color],
+        stops: [0, stop, stop, 1],
+      ),
+      borderRadius: BorderRadius.circular(8 * scale),
+      border: Border.all(color: color, width: borderWidth),
+      boxShadow: const [
+        BoxShadow(
+            color: Color(0x40000000), blurRadius: 4, offset: Offset(0, 2)),
+      ],
+    );
+  }
+}
+
+/// コート図の札の下の帯の太さ（画面上の名前の大きさから決める）。
+double playerTagBar(double nameSize, double scale) =>
+    max(3 * scale, nameSize * 0.1);
+
+/// コート図の線（ネット・センターライン・後ろのサービスライン）を描く。
+class _CourtLinesPainter extends CustomPainter {
+  final CourtCardMetrics metrics;
+
+  const _CourtLinesPainter({required this.metrics});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final m = metrics;
+    final line = Paint()
+      ..color = AppColors.courtLine.withValues(alpha: 0.85)
+      ..strokeWidth = max(2.0, 2 * m.scale);
+    final netX = size.width / 2;
+    final netHalf = m.vsWidth / 2;
+    // センターライン: ペアの2人の札の間。
+    final centerY =
+        m.fieldLine + m.fieldInnerPadding + m.tagHeight + m.tagGap / 2;
+    canvas.drawLine(
+        Offset(0, centerY), Offset(netX - netHalf * 0.4, centerY), line);
+    canvas.drawLine(Offset(netX + netHalf * 0.4, centerY),
+        Offset(size.width, centerY), line);
+    // ダブルスの後ろのサービスライン。
+    final back =
+        m.fieldLine + max(m.fieldInnerPadding * 0.5, size.width * 0.025);
+    canvas.drawLine(Offset(back, 0), Offset(back, size.height), line);
+    canvas.drawLine(Offset(size.width - back, 0),
+        Offset(size.width - back, size.height), line);
+    // ネット: 白い帯に細かい網目。
+    final netWidth = max(4.0, 5 * m.scale);
+    canvas.drawRect(
+      Rect.fromLTWH(netX - netWidth / 2, 0, netWidth, size.height),
+      Paint()..color = Colors.white,
+    );
+    final mesh = Paint()..color = AppColors.courtNetMesh;
+    final step = netWidth * 1.6;
+    for (var y = step / 2; y < size.height; y += step) {
+      canvas.drawRect(
+        Rect.fromLTWH(netX - netWidth / 2, y, netWidth, step / 2.5),
+        mesh,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CourtLinesPainter old) =>
+      old.metrics.nameSize != metrics.nameSize ||
+      old.metrics.scale != metrics.scale ||
+      old.metrics.pairInfo != metrics.pairInfo;
 }
 
 /// 選手名を枠の幅に合わせて縮める。[minFontSize] より小さくはせず、
