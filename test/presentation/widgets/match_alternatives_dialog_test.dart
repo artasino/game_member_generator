@@ -87,8 +87,8 @@ void main() {
       expect(find.text('FD'), findsWidgets);
       final firstName = find.text('別案1B');
       expect(firstName, findsOneWidget);
-      expect(tester.widget<Text>(firstName).style?.fontSize,
-          size.height == 1024 ? 26 : 20);
+      expect(tester.widget<Text>(firstName).style!.fontSize,
+          greaterThanOrEqualTo(CourtLayout.minNameSize));
       expect(find.textContaining(RegExp(r'^出場 .*回$')), findsNothing);
 
       await tester.ensureVisible(find.text('通常3A'));
@@ -102,12 +102,7 @@ void main() {
         expect(find.text('通常1A'), findsOneWidget);
         expect(find.text('MD'), findsWidgets);
         expect(find.textContaining(RegExp(r'^出場 .*回$')), findsNothing);
-        expect(
-            tester
-                .widgetList<TeamColumn>(find.byType(TeamColumn))
-                .first
-                .pairCount,
-            2);
+        expect(find.text('左ペア2回目'), findsOneWidget);
         expect(
             tester
                 .widgetList<GameCard>(find.byType(GameCard))

@@ -52,162 +52,58 @@ void main() {
   }
 
   final players = List.generate(
-    12,
+    24,
     (i) => Player(
       id: '$i',
-      name: i.isEven ? '長谷川・アレクサンダー$i' : '佐藤$i',
+      name: i % 3 == 0 ? '長谷川・アレクサンダー$i' : '佐藤$i',
       yomigana: '',
-      gender: Gender.male,
+      gender: i.isEven ? Gender.male : Gender.female,
     ),
   );
-  final session = Session(
-    1,
-    List.generate(
-      3,
-      (i) => Game(
-        MatchType.maleDoubles,
-        Team(players[4 * i], players[4 * i + 1]),
-        Team(players[4 * i + 2], players[4 * i + 3]),
-      ),
-    ),
-  );
-
-  for (final width in [320.0, 390.0, 680.0, 820.0, 1000.0]) {
-    testWidgets('match cards fit a viewport of width $width', (tester) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = Size(width, 840);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      addTearDown(tester.view.resetPhysicalSize);
-      String? tappedPlayer;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: GamesArea(
-                session: session,
-                allSessions: [session],
-                pool: PlayerStatsCalculator().buildPool(
-                  allPlayers: players,
-                  sessions: [session],
-                ),
-                scale: 1,
-                screenWidth: width - 32,
-                onPlayerTap: (p) => tappedPlayer = p.id,
-                onPlayerLongPress: (_) {},
-              ),
-            ),
+  Session sessionWith(int courts, {int index = 1}) => Session(
+        index,
+        List.generate(
+          courts,
+          (i) => Game(
+            MatchType.fixedDoubles,
+            Team(players[4 * i], players[4 * i + 1]),
+            Team(players[4 * i + 2], players[4 * i + 3]),
           ),
         ),
       );
 
-      final first = tester.getRect(find.byType(GameCard).at(0));
-      final second = tester.getRect(find.byType(GameCard).at(1));
-      if (width < 840) {
-        expect(first.width, width - 32);
-        expect(second.top, greaterThan(first.bottom));
-      } else {
-        expect(second.top, first.top);
-        expect(second.left, greaterThan(first.right));
-      }
-
-      final name = find.text(players.first.name);
-      expect(tester.widget<Text>(name).style?.fontWeight, FontWeight.w600);
-      await tester.tap(name);
-      expect(tappedPlayer, players.first.id);
-      expect(tester.takeException(), isNull);
-    });
-  }
-
-  testWidgets('extra viewport height enlarges names without hiding court three',
-      (tester) async {
-    const width = 744.0;
-    await tester.binding.setSurfaceSize(const Size(width, 900));
+  Future<void> showCourts(
+    WidgetTester tester, {
+    required Session session,
+    List<Session>? history,
+    required Size area,
+    double textScale = 1,
+    double scale = 1,
+  }) async {
+    final sessions = history ?? [session];
+    await tester.binding.setSurfaceSize(Size(area.width, area.height + 100));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    final pool = PlayerStatsCalculator().buildPool(
-      allPlayers: players,
-      sessions: [session],
-    );
-
-    Future<void> showCards(double height,
-            {double cardAreaWidth = width - 32}) =>
-        tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: SizedBox(
-                height: height,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: GamesArea(
-                    session: session,
-                    allSessions: [session],
-                    pool: pool,
-                    scale: 1,
-                    screenWidth: cardAreaWidth,
-                    availableHeight: height,
-                    onPlayerTap: (_) {},
-                    onPlayerLongPress: (_) {},
-                  ),
-                ),
-              ),
-            ),
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: MediaQuery(
+          data: MediaQueryData(
+            size: Size(area.width, area.height + 100),
+            textScaler: TextScaler.linear(textScale),
           ),
-        );
-
-    await showCards(390);
-    final shortName = find.text(players[1].name);
-    final originalNameHeight = tester.getRect(shortName).height;
-    expect(tester.widget<Text>(shortName).style?.fontSize, 20);
-    Wrap courtWrap() => tester.widget<Wrap>(find
-        .ancestor(
-          of: find.byType(GameCard).first,
-          matching: find.byType(Wrap),
-        )
-        .first);
-    expect(courtWrap().runSpacing, 8);
-
-    await showCards(600, cardAreaWidth: 390);
-    await tester.pumpAndSettle();
-    expect(tester.widget<Text>(shortName).style?.fontSize, 26);
-
-    await showCards(600);
-    await tester.pumpAndSettle();
-    final style = tester.widget<Text>(shortName).style!;
-    expect(style.fontSize, 34);
-    expect(courtWrap().runSpacing, 12);
-    expect(style.fontWeight, FontWeight.w600);
-    expect(tester.getRect(shortName).height, greaterThan(originalNameHeight));
-    expect(tester.getRect(find.byType(GameCard).last).bottom, lessThan(600));
-    expect(tester.takeException(), isNull);
-  });
-  testWidgets('three courts across adapt to height and respect text scaling',
-      (tester) async {
-    const size = Size(1133, 744);
-    await tester.binding.setSurfaceSize(size);
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final pool = PlayerStatsCalculator().buildPool(
-      allPlayers: players,
-      sessions: [session],
-    );
-
-    Future<void> display(double height, {double textScale = 1}) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: MediaQuery(
-            data: MediaQueryData(
-              size: size,
-              textScaler: TextScaler.linear(textScale),
-            ),
+          child: Align(
+            alignment: Alignment.topLeft,
             child: SizedBox(
-              height: height,
+              width: area.width,
+              height: area.height,
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: GamesArea(
                   session: session,
-                  pool: pool,
-                  scale: 1.25,
-                  screenWidth: size.width - 32,
-                  availableHeight: height,
+                  allSessions: sessions,
+                  pool: PlayerStatsCalculator()
+                      .buildPool(allPlayers: players, sessions: sessions),
+                  scale: scale,
+                  screenWidth: area.width,
+                  availableHeight: area.height,
                   onPlayerTap: (_) {},
                   onPlayerLongPress: (_) {},
                 ),
@@ -215,115 +111,135 @@ void main() {
             ),
           ),
         ),
-      ));
-      await tester.pumpAndSettle();
+      ),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  final cards = find.byType(GameCard);
+  GameCard firstCard(WidgetTester tester) =>
+      tester.widget<GameCard>(cards.first);
+
+  // スマホ縦・スマホ横・タブレット縦・タブレット横・PC の、コートを並べる範囲。
+  const areas = [
+    Size(358, 380),
+    Size(718, 120),
+    Size(788, 880),
+    Size(1148, 560),
+    Size(1334, 500),
+  ];
+  for (final area in areas) {
+    for (final courts in [1, 2, 3, 4, 6]) {
+      testWidgets('$courts courts in $area: cards match the planned height',
+          (tester) async {
+        await showCourts(tester, session: sessionWith(courts), area: area);
+
+        final metrics = firstCard(tester).metrics;
+        for (var i = 0; i < courts; i++) {
+          expect(tester.getSize(cards.at(i)).height,
+              moreOrLessEquals(metrics.cardHeight, epsilon: 1));
+          expect(tester.getRect(cards.at(i)).right,
+              lessThanOrEqualTo(area.width + 0.5));
+        }
+        final scrolled = metrics.nameSize < CourtLayout.minNameSize - 0.01 ||
+            (metrics.singleColumn &&
+                tester.getRect(cards.last).bottom > area.height);
+        if (!scrolled) {
+          expect(tester.getRect(cards.last).bottom,
+              lessThanOrEqualTo(area.height + 0.5));
+        }
+        expect(tester.takeException(), isNull);
+      });
     }
+  }
 
-    final cards = find.byType(GameCard);
-    final shortName = find.text(players[1].name);
-    final longName = find.text(players.first.name);
-    double fontSize() => tester.widget<Text>(shortName).style!.fontSize!;
+  testWidgets('names grow with the room available', (tester) async {
+    final session = sessionWith(3);
+    await showCourts(tester, session: session, area: const Size(788, 400));
+    final small = firstCard(tester).nameFontSize;
+    await showCourts(tester, session: session, area: const Size(788, 880));
+    final large = firstCard(tester).nameFontSize;
+    expect(large, greaterThan(small * 1.5));
+    expect(firstCard(tester).singleColumn, isTrue);
+  });
 
-    const compactHeight = 198.0;
-    await display(compactHeight);
-    final shortCard = tester.getRect(cards.first);
-    final compactFontSize = fontSize();
-    expect(tester.getRect(cards.last).top, shortCard.top);
-    expect(tester.getRect(cards.last).bottom, lessThanOrEqualTo(compactHeight));
-    expect(tester.widget<GameCard>(cards.first).verticalSpacing, lessThan(1));
-
-    await display(300);
-    expect(fontSize(), greaterThan(compactFontSize));
-    expect(tester.getRect(cards.first).height, greaterThan(shortCard.height));
-    expect(tester.getRect(cards.last).bottom, lessThanOrEqualTo(300));
-
-    await display(300, textScale: 1.5);
-    expect(tester.widget<GameCard>(cards.first).nameFontSize, isNull);
-    expect(fontSize(), compactFontSize);
+  testWidgets('wide screens place courts side by side when names get larger',
+      (tester) async {
+    await showCourts(tester,
+        session: sessionWith(4), area: const Size(1334, 500));
     expect(
-      tester.getRect(longName).right,
-      lessThan(tester.getRect(cards.first).right),
-    );
+        tester.getTopLeft(cards.at(0)).dy, tester.getTopLeft(cards.at(1)).dy);
+    expect(firstCard(tester).singleColumn, isFalse);
+  });
+
+  testWidgets('phone portrait shows three courts without scrolling',
+      (tester) async {
+    await showCourts(tester,
+        session: sessionWith(3), area: const Size(358, 380));
+    expect(tester.getRect(cards.last).bottom, lessThanOrEqualTo(380));
+    expect(firstCard(tester).metrics.nameSize,
+        greaterThanOrEqualTo(CourtLayout.minNameSize));
+  });
+
+  testWidgets('enlarged system text keeps the same on-screen name size',
+      (tester) async {
+    final session = sessionWith(2);
+    await showCourts(tester, session: session, area: const Size(788, 600));
+    final normal = firstCard(tester).metrics.nameSize;
+    final shortName = find.text(players[1].name);
+    final normalHeight = tester.getSize(shortName).height;
+    await showCourts(tester,
+        session: session, area: const Size(788, 600), textScale: 1.5);
+    expect(firstCard(tester).metrics.nameSize, moreOrLessEquals(normal));
+    expect(tester.getSize(shortName).height,
+        moreOrLessEquals(normalHeight, epsilon: 0.5));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('four courts adapt to a wide, tall or short viewport',
+  testWidgets('without a known height, courts use the standard size',
       (tester) async {
-    final extraPlayers = List.generate(
-      4,
-      (i) => Player(
-          id: 'extra$i', name: '選手$i', yomigana: '', gender: Gender.male),
-    );
-    final fourCourts = session.copyWith(games: [
-      ...session.games,
-      Game(
-        MatchType.maleDoubles,
-        Team(extraPlayers[0], extraPlayers[1]),
-        Team(extraPlayers[2], extraPlayers[3]),
-      ),
-    ]);
-    final pool = PlayerStatsCalculator().buildPool(
-      allPlayers: [...players, ...extraPlayers],
-      sessions: [fourCourts],
-    );
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
-
-    Future<void> display(Size size, double height,
-        {double textScale = 1}) async {
-      tester.view.physicalSize = size;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: MediaQuery(
-              data: MediaQueryData(
-                  size: size, textScaler: TextScaler.linear(textScale)),
-              child: SizedBox(
-                height: height,
-                child: SingleChildScrollView(
-                  child: GamesArea(
-                    session: fourCourts,
-                    pool: pool,
-                    scale: 1,
-                    screenWidth: size.width,
-                    availableHeight: height,
-                    onPlayerTap: (_) {},
-                    onPlayerLongPress: (_) {},
-                  ),
-                ),
-              ),
-            ),
+    final session = sessionWith(3);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: GamesArea(
+            session: session,
+            pool: PlayerStatsCalculator()
+                .buildPool(allPlayers: players, sessions: [session]),
+            scale: 1,
+            screenWidth: 390,
+            onPlayerTap: (_) {},
+            onPlayerLongPress: (_) {},
           ),
         ),
-      );
-      await tester.pumpAndSettle();
-    }
-
-    final cards = find.byType(GameCard);
-    GameCard firstCard() => tester.widget<GameCard>(cards.first);
-
-    await display(const Size(710, 900), 440);
-    expect(
-        tester.getTopLeft(cards.at(0)).dy, tester.getTopLeft(cards.at(1)).dy);
-    expect(tester.getBottomRight(cards.last).dy, lessThanOrEqualTo(440));
-    expect(firstCard().scale, 1);
-
-    await display(const Size(390, 900), 680);
-    expect(firstCard().singleColumn, isTrue);
-    expect(firstCard().scale, 1);
-    expect(firstCard().nameFontSize, greaterThan(20));
-
-    await display(const Size(390, 650), 520);
-    expect(firstCard().scale, inExclusiveRange(0.85, 1));
-    expect(firstCard().nameFontSize, greaterThanOrEqualTo(17));
-
-    await display(const Size(390, 650), 380, textScale: 1.5);
-    expect(firstCard().scale, 1);
-    expect(firstCard().nameFontSize, 20);
-    await tester.ensureVisible(cards.last);
-    await tester.pumpAndSettle();
-    expect(tester.getCenter(cards.last).dy, lessThan(380));
+      ),
+    ));
+    expect(firstCard(tester).metrics.nameSize,
+        lessThanOrEqualTo(CourtLayout.unboundedNameSize));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('only repeated pairs and groups are labelled, with their count',
+      (tester) async {
+    final first = sessionWith(2);
+    // 2試合目: 第1コートは同じ4人・同じペア、第2コートは左ペアだけ同じ。
+    final second = Session(2, [
+      first.games[0],
+      Game(
+        MatchType.fixedDoubles,
+        Team(players[4], players[5]),
+        Team(players[8], players[9]),
+      ),
+    ]);
+    await showCourts(tester,
+        session: first, history: [first], area: const Size(788, 600));
+    expect(find.textContaining('回目'), findsNothing);
+    expect(find.text('1'), findsNothing);
+
+    await showCourts(tester,
+        session: second, history: [first, second], area: const Size(788, 600));
+    expect(find.text('左ペア2回目'), findsNWidgets(2));
+    expect(find.text('右ペア2回目'), findsOneWidget);
+    expect(find.text('同じ4人2回目'), findsOneWidget);
   });
 }

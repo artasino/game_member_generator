@@ -106,7 +106,6 @@ class _CourtPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return CustomScrollView(
       slivers: [
         SliverToBoxAdapter(
@@ -118,8 +117,6 @@ class _CourtPreview extends StatelessWidget {
                 comparison!,
                 const SizedBox(height: 16),
               ],
-              Text('ペア回数はこの試合を含む', style: theme.textTheme.bodySmall),
-              const SizedBox(height: 8),
             ],
           ),
         ),
