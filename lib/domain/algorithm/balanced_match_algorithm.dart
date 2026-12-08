@@ -2,6 +2,7 @@ import 'dart:developer' as dev;
 
 import 'package:game_member_generator/domain/algorithm/court_assignment/court_assignment_algorithm.dart';
 import 'package:game_member_generator/domain/algorithm/match_algorithm.dart';
+import 'package:game_member_generator/domain/algorithm/session_score.dart';
 import 'package:game_member_generator/domain/entities/game.dart';
 import 'package:game_member_generator/domain/entities/gender.dart';
 import 'package:game_member_generator/domain/entities/match_session_selection.dart';
@@ -10,7 +11,7 @@ import 'package:game_member_generator/domain/entities/player_stats_pool.dart';
 import 'package:game_member_generator/domain/entities/player_with_stats.dart';
 
 /// 試合数や対戦履歴の偏りを抑えつつ、同時出場制限ペアを自動解消するマッチメイキングアルゴリズム
-class BalancedMatchAlgorithm implements MatchAlgorithm {
+class BalancedMatchAlgorithm implements SlicedMatchAlgorithm {
   final CourtAssignmentAlgorithm courtAssignmentAlgorithm;
 
   BalancedMatchAlgorithm({
@@ -22,6 +23,66 @@ class BalancedMatchAlgorithm implements MatchAlgorithm {
     required List<MatchType> matchTypes,
     required PlayerStatsPool playerPool,
   }) {
+    final request = _prepare(matchTypes, playerPool);
+    return _gamesOrThrow(courtAssignmentAlgorithm.searchBestAssignment(
+      types: request.types,
+      mustMales: request.session.male.mustPlayers,
+      mustFemales: request.session.female.mustPlayers,
+      candidateMales: request.session.male.candidatePool.all,
+      candidateFemales: request.session.female.candidatePool.all,
+      requiredMale: request.reqM,
+      requiredFemale: request.reqF,
+      availablePlayerCount: request.availablePlayerCount,
+      previousMaleSelections:
+          request.session.male.candidatePool.previousMaleSelections,
+      previousFemaleSelections:
+          request.session.female.candidatePool.previousFemaleSelections,
+    ));
+  }
+
+  @override
+  Future<List<Game>> generateMatchesInSlices({
+    required List<MatchType> matchTypes,
+    required PlayerStatsPool playerPool,
+    required Future<void> Function() pause,
+  }) async {
+    final assignment = courtAssignmentAlgorithm;
+    if (assignment is! SlicedCourtAssignmentAlgorithm) {
+      return generateMatches(matchTypes: matchTypes, playerPool: playerPool);
+    }
+    final request = _prepare(matchTypes, playerPool);
+    return _gamesOrThrow(await assignment.searchBestAssignmentInSlices(
+      types: request.types,
+      mustMales: request.session.male.mustPlayers,
+      mustFemales: request.session.female.mustPlayers,
+      candidateMales: request.session.male.candidatePool.all,
+      candidateFemales: request.session.female.candidatePool.all,
+      requiredMale: request.reqM,
+      requiredFemale: request.reqF,
+      pause: pause,
+      availablePlayerCount: request.availablePlayerCount,
+      previousMaleSelections:
+          request.session.male.candidatePool.previousMaleSelections,
+      previousFemaleSelections:
+          request.session.female.candidatePool.previousFemaleSelections,
+    ));
+  }
+
+  List<Game> _gamesOrThrow(SessionScore assignmentResult) {
+    if (assignmentResult.games.isEmpty) {
+      throw Exception('最適な試合構成が見つかりませんでした。');
+    }
+    return assignmentResult.games;
+  }
+
+  /// 出場枠の男女数を決め、制限ペアを解消した選抜状態を作る。
+  ({
+    List<MatchType> types,
+    MatchSessionSelection session,
+    int reqM,
+    int reqF,
+    int availablePlayerCount,
+  }) _prepare(List<MatchType> matchTypes, PlayerStatsPool playerPool) {
     final available = playerPool.filterAvailable();
     final malePool = available.males;
     final femalePool = available.females;
@@ -101,39 +162,13 @@ class BalancedMatchAlgorithm implements MatchAlgorithm {
       femalePool: femalePool,
     );
 
-    // 5. 最適な試合構成を探索
-    return _findOptimalMatches(
-      matchTypes,
-      session,
-      currentReqM,
-      currentReqF,
-      available.all.length,
+    // 5. 最適な試合構成の探索は呼び出し側で行う
+    return (
+      types: matchTypes,
+      session: session,
+      reqM: currentReqM,
+      reqF: currentReqF,
+      availablePlayerCount: available.all.length,
     );
-  }
-
-  List<Game> _findOptimalMatches(
-      List<MatchType> types,
-      MatchSessionSelection session,
-      int reqM,
-      int reqF,
-      int availablePlayerCount) {
-    final assignmentResult = courtAssignmentAlgorithm.searchBestAssignment(
-      types: types,
-      mustMales: session.male.mustPlayers,
-      mustFemales: session.female.mustPlayers,
-      candidateMales: session.male.candidatePool.all,
-      candidateFemales: session.female.candidatePool.all,
-      requiredMale: reqM,
-      requiredFemale: reqF,
-      availablePlayerCount: availablePlayerCount,
-      previousMaleSelections: session.male.candidatePool.previousMaleSelections,
-      previousFemaleSelections:
-          session.female.candidatePool.previousFemaleSelections,
-    );
-
-    if (assignmentResult.games.isEmpty) {
-      throw Exception('最適な試合構成が見つかりませんでした。');
-    }
-    return assignmentResult.games;
   }
 }

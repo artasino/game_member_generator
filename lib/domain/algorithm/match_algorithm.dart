@@ -10,3 +10,14 @@ abstract class MatchAlgorithm {
     required PlayerStatsPool playerPool,
   });
 }
+
+/// 探索を区切り、合間に [pause] を挟める試合生成。
+///
+/// Web版で生成中も画面の更新を止めないために使う。結果は [generateMatches] と同じ。
+abstract class SlicedMatchAlgorithm implements MatchAlgorithm {
+  Future<List<Game>> generateMatchesInSlices({
+    required List<MatchType> matchTypes,
+    required PlayerStatsPool playerPool,
+    required Future<void> Function() pause,
+  });
+}

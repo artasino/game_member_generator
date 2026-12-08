@@ -139,6 +139,20 @@ class MatchMakingService {
     }
 
     if (kIsWeb) {
+      // WebはIsolateを使えないため、探索を区切って画面の更新を挟む。
+      final algorithm = this.algorithm;
+      if (algorithm is SlicedMatchAlgorithm) {
+        final generatedGames = await algorithm.generateMatchesInSlices(
+          matchTypes: matchDto.matchTypeIndexes
+              .map((index) => MatchType.values[index])
+              .toList(growable: false),
+          playerPool: matchDto.toDomainPool(),
+          pause: () => Future<void>.delayed(Duration.zero),
+        );
+        return generatedGames
+            .map((game) => _GameDto.fromDomain(game))
+            .toList(growable: false);
+      }
       return runGeneration();
     }
 

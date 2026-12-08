@@ -8,8 +8,12 @@ import 'package:game_member_generator/domain/algorithm/session_score.dart';
 import 'package:game_member_generator/domain/entities/match_type.dart';
 import 'package:game_member_generator/domain/entities/player_with_stats.dart';
 
-class StochasticCourtAssignmentAlgorithm implements CourtAssignmentAlgorithm {
+class StochasticCourtAssignmentAlgorithm
+    implements SlicedCourtAssignmentAlgorithm {
   static const _maxEqualPositionSwaps = 8;
+
+  /// [searchBestAssignmentInSlices] で [pause] を挟む間隔（探索の繰り返し回数）。
+  static const sliceIterations = 100;
 
   final GameEvaluator gameEvaluator;
 
@@ -30,7 +34,70 @@ class StochasticCourtAssignmentAlgorithm implements CourtAssignmentAlgorithm {
     List<Set<String>> previousMaleSelections = const [],
     List<Set<String>> previousFemaleSelections = const [],
   }) {
-    final loopCount = AppConfig.loopCount;
+    final search = _startSearch(
+      types: types,
+      mustMales: mustMales,
+      mustFemales: mustFemales,
+      candidateMales: candidateMales,
+      candidateFemales: candidateFemales,
+      requiredMale: requiredMale,
+      requiredFemale: requiredFemale,
+      availablePlayerCount: availablePlayerCount,
+      previousMaleSelections: previousMaleSelections,
+      previousFemaleSelections: previousFemaleSelections,
+    );
+    for (var i = 0; i < search.loopCount; i++) {
+      search.step(i);
+    }
+    return _finish(search);
+  }
+
+  @override
+  Future<SessionScore> searchBestAssignmentInSlices({
+    required List<MatchType> types,
+    required List<PlayerWithStats> mustMales,
+    required List<PlayerWithStats> mustFemales,
+    required List<PlayerWithStats> candidateMales,
+    required List<PlayerWithStats> candidateFemales,
+    required int requiredMale,
+    required int requiredFemale,
+    required Future<void> Function() pause,
+    int? availablePlayerCount,
+    List<Set<String>> previousMaleSelections = const [],
+    List<Set<String>> previousFemaleSelections = const [],
+  }) async {
+    final search = _startSearch(
+      types: types,
+      mustMales: mustMales,
+      mustFemales: mustFemales,
+      candidateMales: candidateMales,
+      candidateFemales: candidateFemales,
+      requiredMale: requiredMale,
+      requiredFemale: requiredFemale,
+      availablePlayerCount: availablePlayerCount,
+      previousMaleSelections: previousMaleSelections,
+      previousFemaleSelections: previousFemaleSelections,
+    );
+    // 乱数の使い方は同期版と同じなので、同じ seed なら結果も同じになる。
+    for (var i = 0; i < search.loopCount; i++) {
+      search.step(i);
+      if ((i + 1) % sliceIterations == 0) await pause();
+    }
+    return _finish(search);
+  }
+
+  _StochasticSearch _startSearch({
+    required List<MatchType> types,
+    required List<PlayerWithStats> mustMales,
+    required List<PlayerWithStats> mustFemales,
+    required List<PlayerWithStats> candidateMales,
+    required List<PlayerWithStats> candidateFemales,
+    required int requiredMale,
+    required int requiredFemale,
+    required int? availablePlayerCount,
+    required List<Set<String>> previousMaleSelections,
+    required List<Set<String>> previousFemaleSelections,
+  }) {
     final strongRestThreshold = GameEvaluator.strongRestThreshold(
       availablePlayerCount ??
           mustMales.length +
@@ -40,7 +107,7 @@ class StochasticCourtAssignmentAlgorithm implements CourtAssignmentAlgorithm {
       types.length * 4,
     );
 
-    var state = AlgorithmsState.initial(
+    final state = AlgorithmsState.initial(
       random: Random(seed),
       mustMales: mustMales,
       candidateMales: candidateMales,
@@ -50,32 +117,16 @@ class StochasticCourtAssignmentAlgorithm implements CourtAssignmentAlgorithm {
       requiredFemale: requiredFemale,
     );
 
-    SessionScore bestSession = _evaluate(state, types, previousMaleSelections,
-        previousFemaleSelections, strongRestThreshold);
+    return _StochasticSearch(
+      loopCount: AppConfig.loopCount,
+      evaluate: (state) => _evaluate(state, types, previousMaleSelections,
+          previousFemaleSelections, strongRestThreshold),
+      initial: state,
+    );
+  }
 
-    var bestState = state;
-    var equalPositionSwaps = 0;
-    for (int i = 0; i < loopCount; i++) {
-      final newState = state.copyWithSwap();
-      final nextScore = _evaluate(newState, types, previousMaleSelections,
-          previousFemaleSelections, strongRestThreshold);
-
-      if (nextScore.score < bestSession.score) {
-        bestSession = nextScore;
-        bestState = state = newState;
-        equalPositionSwaps = 0;
-        dev.log('Best score: ${bestSession.score.toStringAsFixed(2)} at $i',
-            name: "stochastic_algo");
-      } else if (nextScore.score == bestSession.score &&
-          state.isPositionSwap(newState)) {
-        // Walk across equal layouts without changing the selected roster.
-        state = newState;
-        if (++equalPositionSwaps == _maxEqualPositionSwaps) {
-          state = bestState;
-          equalPositionSwaps = 0;
-        }
-      }
-    }
+  SessionScore _finish(_StochasticSearch search) {
+    final bestState = search.bestState;
     final selected = {
       for (final player in [
         ...bestState.selectedMales,
@@ -84,10 +135,10 @@ class StochasticCourtAssignmentAlgorithm implements CourtAssignmentAlgorithm {
         player.player.id: player,
     };
     final games = [
-      for (final game in bestSession.games)
+      for (final game in search.bestSession.games)
         gameEvaluator.preferRecentPartnerVariety(game, selected),
     ];
-    return SessionScore(bestSession.score, games);
+    return SessionScore(search.bestSession.score, games);
   }
 
   SessionScore _evaluate(
@@ -107,6 +158,47 @@ class StochasticCourtAssignmentAlgorithm implements CourtAssignmentAlgorithm {
       previousMaleSelections: prevMales,
       previousFemaleSelections: prevFemales,
     );
+  }
+}
+
+/// 確率的な探索の途中状態。1回ずつ進められるので、途中で区切って再開できる。
+class _StochasticSearch {
+  _StochasticSearch({
+    required this.loopCount,
+    required SessionScore Function(AlgorithmsState) evaluate,
+    required AlgorithmsState initial,
+  })  : _evaluate = evaluate,
+        _state = initial,
+        bestState = initial,
+        bestSession = evaluate(initial);
+
+  final int loopCount;
+  final SessionScore Function(AlgorithmsState) _evaluate;
+  AlgorithmsState _state;
+  AlgorithmsState bestState;
+  SessionScore bestSession;
+  int _equalPositionSwaps = 0;
+
+  void step(int i) {
+    final newState = _state.copyWithSwap();
+    final nextScore = _evaluate(newState);
+
+    if (nextScore.score < bestSession.score) {
+      bestSession = nextScore;
+      bestState = _state = newState;
+      _equalPositionSwaps = 0;
+      dev.log('Best score: ${bestSession.score.toStringAsFixed(2)} at $i',
+          name: "stochastic_algo");
+    } else if (nextScore.score == bestSession.score &&
+        _state.isPositionSwap(newState)) {
+      // Walk across equal layouts without changing the selected roster.
+      _state = newState;
+      if (++_equalPositionSwaps ==
+          StochasticCourtAssignmentAlgorithm._maxEqualPositionSwaps) {
+        _state = bestState;
+        _equalPositionSwaps = 0;
+      }
+    }
   }
 }
 
