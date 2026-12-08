@@ -88,6 +88,7 @@ def prepare_icon():
 def prepare_worker():
     paths = [
         "app-icon.png",
+        *(p.relative_to(BUILD).as_posix() for p in (BUILD / "icons").glob("*.png")),
         "canvaskit/canvaskit.js",
         "canvaskit/canvaskit.wasm",
         "flutter_bootstrap.js",
