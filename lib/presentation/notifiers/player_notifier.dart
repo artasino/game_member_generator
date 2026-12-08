@@ -16,6 +16,10 @@ class DuplicatePlayerNameException implements Exception {
   String toString() => message;
 }
 
+class FixedPartnerUnavailableException implements Exception {
+  const FixedPartnerUnavailableException();
+}
+
 class PlayerNotifier extends ChangeNotifier {
   final PlayerRepository repository;
   final PlayerExchangeService _exchangeService = PlayerExchangeService();
@@ -84,7 +88,58 @@ class PlayerNotifier extends ChangeNotifier {
   Future<void> updatePlayer(Player player) => _writeNames(() async {
         final snapshot = await repository.getAll();
         _validateNames(snapshot, [player]);
-        await repository.update(player);
+        final current = snapshot.firstWhereOrNull((p) => p.id == player.id);
+        if (current == null) return;
+        await repository.update(player.copyWith(
+          sameGenderPartnerId: current.sameGenderPartnerId,
+          mixedPartnerId: current.mixedPartnerId,
+        ));
+        await _refresh();
+      });
+
+  Future<void> savePlayerWithFixedPairs(
+    Player player, {
+    required bool isNew,
+  }) =>
+      _writeNames(() async {
+        final snapshot = await repository.getAll();
+        final roster = {for (final member in snapshot) member.id: member};
+        final previous = roster[player.id];
+        if (!isNew && previous == null) {
+          throw const FixedPartnerUnavailableException();
+        }
+        _validateNames(snapshot, [player]);
+        final updates = {player.id: player};
+
+        for (final mixed in [false, true]) {
+          String? partnerId(Player? member) =>
+              mixed ? member?.mixedPartnerId : member?.sameGenderPartnerId;
+          Player withPartner(Player member, String? id) => mixed
+              ? member.copyWith(mixedPartnerId: id)
+              : member.copyWith(sameGenderPartnerId: id);
+
+          final targetId = partnerId(player);
+          if (targetId != null) {
+            final target = roster[targetId];
+            if (target == null ||
+                target.id == player.id ||
+                (target.gender != player.gender) != mixed ||
+                (partnerId(target) != null && partnerId(target) != player.id)) {
+              throw const FixedPartnerUnavailableException();
+            }
+            updates[target.id] =
+                withPartner(updates[target.id] ?? target, player.id);
+          }
+          for (final member in snapshot) {
+            if (member.id != player.id &&
+                member.id != targetId &&
+                partnerId(member) == player.id) {
+              updates[member.id] =
+                  withPartner(updates[member.id] ?? member, null);
+            }
+          }
+        }
+        await repository.addAll(updates.values.toList());
         await _refresh();
       });
 
@@ -122,11 +177,11 @@ class PlayerNotifier extends ChangeNotifier {
     await updatePlayer(player.copyWith(isActive: !player.isActive));
   }
 
-  Future<int> setActiveBulk(List<String> ids, bool isActive) async {
+  Future<int> setActiveBulk(List<String> ids, bool isActive) => _writeNames(() async {
     final uniqueIds = ids.toSet();
     int updated = 0;
     final playersToUpdate = <Player>[];
-    for (final player in _players) {
+    for (final player in await repository.getAll()) {
       if (!uniqueIds.contains(player.id) || player.isActive == isActive) {
         continue;
       }
@@ -136,26 +191,26 @@ class PlayerNotifier extends ChangeNotifier {
     await repository.updateAll(playersToUpdate);
     await _refresh();
     return updated;
-  }
+  });
 
-  Future<void> removePlayer(String id) async {
+  Future<void> removePlayer(String id) => _writeNames(() async {
     await repository.remove(id);
     await _refresh();
-  }
+  });
 
-  Future<int> removePlayersBulk(List<String> ids) async {
+  Future<int> removePlayersBulk(List<String> ids) => _writeNames(() async {
     final uniqueIds = ids.toSet();
     await repository.removeAll(uniqueIds.toList());
     await _refresh();
     return uniqueIds.length;
-  }
+  });
 
   Future<void> _updatePlayers(List<Player> updatedList) async {
     await repository.updateAll(updatedList);
     await _refresh();
   }
 
-  Future<void> linkPartner(String playerId, String partnerId) async {
+  Future<void> linkPartner(String playerId, String partnerId) => _writeNames(() async {
     final player = _players.firstWhereOrNull((p) => p.id == playerId);
     final partner = _players.firstWhereOrNull((p) => p.id == partnerId);
     if (player == null || partner == null) return;
@@ -176,9 +231,9 @@ class PlayerNotifier extends ChangeNotifier {
     targets.add(partner.copyWith(excludedPartnerId: player.id));
 
     await _updatePlayers(targets);
-  }
+  });
 
-  Future<void> unlinkPartner(String playerId) async {
+  Future<void> unlinkPartner(String playerId) => _writeNames(() async {
     final player = _players.firstWhereOrNull((p) => p.id == playerId);
     if (player == null) return;
 
@@ -190,7 +245,7 @@ class PlayerNotifier extends ChangeNotifier {
     }
 
     await _updatePlayers(targets);
-  }
+  });
 
   // --- Import / Export ---
 

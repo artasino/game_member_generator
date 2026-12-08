@@ -1152,6 +1152,9 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
     bool isMustRest = player?.isMustRest ?? false;
     bool isEarlyDeparture = player?.isEarlyDeparture ?? false;
     String? currentExcludedPartnerId = player?.excludedPartnerId;
+    String? sameGenderPartnerId = player?.sameGenderPartnerId;
+    String? mixedPartnerId = player?.mixedPartnerId;
+    String? fixedPartnerError;
     String? nameError;
     bool isLate = player?.lateArrivalRound != null;
     var arrivalText = player?.lateArrivalRound?.toString() ?? '';
@@ -1219,6 +1222,11 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                         selected: <Gender>{selectedGender},
                         onSelectionChanged: (Set<Gender> newSelection) {
                           setState(() {
+                            if (selectedGender != newSelection.first) {
+                              sameGenderPartnerId = null;
+                              mixedPartnerId = null;
+                              fixedPartnerError = null;
+                            }
                             selectedGender = newSelection.first;
                             nameError = null;
                           });
@@ -1265,6 +1273,35 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                         );
                       },
                     ),
+                    for (final mixed in [false, true])
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.group_outlined),
+                        title: Text(mixed ? '混合の固定ペア' : '同性の固定ペア'),
+                        subtitle: Text(_playerNotifier.getPlayerNameById(
+                              (mixed ? mixedPartnerId : sameGenderPartnerId) ?? '',
+                            ) ?? '未設定'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => _showPartnerSelector(
+                          context,
+                          player?.id,
+                          nameController.text,
+                          selectedGender,
+                          mixed ? mixedPartnerId : sameGenderPartnerId,
+                          (id) => setState(() {
+                            if (mixed) {
+                              mixedPartnerId = id;
+                            } else {
+                              sameGenderPartnerId = id;
+                            }
+                            fixedPartnerError = null;
+                          }),
+                          fixedMixed: mixed,
+                        ),
+                      ),
+                    if (fixedPartnerError != null)
+                      Text(fixedPartnerError!,
+                          style: TextStyle(color: Theme.of(context).colorScheme.error)),
                     const Divider(height: 32),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
@@ -1380,30 +1417,27 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
 
                     saving = true;
                     try {
-                      String finalPlayerId;
-                      if (isEdit) {
-                        finalPlayerId = player.id;
-                        await _playerNotifier.updatePlayer(player.copyWith(
-                          name: name,
-                          yomigana: yomigana,
-                          gender: selectedGender,
-                          isMustRest: isMustRest,
-                          isEarlyDeparture: isEarlyDeparture,
-                          lateArrivalRound: arrivalRound,
-                        ));
-                      } else {
-                        finalPlayerId =
-                            DateTime.now().millisecondsSinceEpoch.toString();
-                        await _playerNotifier.addPlayer(Player(
-                          id: finalPlayerId,
-                          name: name,
-                          yomigana: yomigana,
-                          gender: selectedGender,
-                          isMustRest: isMustRest,
-                          isEarlyDeparture: isEarlyDeparture,
-                          lateArrivalRound: arrivalRound,
-                        ));
-                      }
+                      final finalPlayerId = player?.id ??
+                          DateTime.now().millisecondsSinceEpoch.toString();
+                      final updatedPlayer = (player ?? Player(
+                        id: finalPlayerId,
+                        name: name,
+                        yomigana: yomigana,
+                        gender: selectedGender,
+                      )).copyWith(
+                        name: name,
+                        yomigana: yomigana,
+                        gender: selectedGender,
+                        isMustRest: isMustRest,
+                        isEarlyDeparture: isEarlyDeparture,
+                        lateArrivalRound: arrivalRound,
+                        sameGenderPartnerId: sameGenderPartnerId,
+                        mixedPartnerId: mixedPartnerId,
+                      );
+                      await _playerNotifier.savePlayerWithFixedPairs(
+                        updatedPlayer,
+                        isNew: !isEdit,
+                      );
 
                       final originalPartnerId = player?.excludedPartnerId;
                       if (currentExcludedPartnerId != originalPartnerId) {
@@ -1414,6 +1448,12 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                               finalPlayerId, currentExcludedPartnerId!);
                         }
                       }
+                    } on FixedPartnerUnavailableException {
+                      if (context.mounted) {
+                        setState(() => fixedPartnerError =
+                            '固定ペアを設定できません。相手を選び直してください。');
+                      }
+                      return;
                     } on DuplicatePlayerNameException {
                       if (context.mounted) {
                         setState(() {
@@ -1443,8 +1483,9 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
     String currentPlayerName,
     Gender currentGender,
     String? currentPartnerId,
-    ValueChanged<String?> onSelected,
-  ) {
+    ValueChanged<String?> onSelected, {
+    bool? fixedMixed,
+  }) {
     final allPlayers = _playerNotifier.players;
     final TextEditingController selectorSearchController =
         TextEditingController();
@@ -1469,8 +1510,16 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                 if (currentPlayerId != null && p.id == currentPlayerId) {
                   return false;
                 }
-                if (p.excludedPartnerId != null &&
-                    p.excludedPartnerId != currentPlayerId) {
+                if (fixedMixed != null &&
+                    (p.gender != currentGender) != fixedMixed) {
+                  return false;
+                }
+                final linkedId = switch (fixedMixed) {
+                  true => p.mixedPartnerId,
+                  false => p.sameGenderPartnerId,
+                  null => p.excludedPartnerId,
+                };
+                if (linkedId != null && linkedId != currentPlayerId) {
                   return false;
                 }
 
@@ -1503,7 +1552,11 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                     child: Column(
                       children: [
                         Text(
-                          '同時出場制限ペアの設定',
+                          switch (fixedMixed) {
+                            true => '混合の固定ペアを選ぶ',
+                            false => '同性の固定ペアを選ぶ',
+                            null => '同時出場制限ペアの設定',
+                          },
                           style: Theme.of(context)
                               .textTheme
                               .titleMedium

@@ -14,6 +14,8 @@ class Player extends Equatable {
   final bool isMustRest;
   final bool isEarlyDeparture;
   final int? lateArrivalRound;
+  final String? mixedPartnerId;
+  final String? sameGenderPartnerId;
 
   /// the flag for excluded partner(they can't be in session together, e.g. for childcare)
   final String? excludedPartnerId;
@@ -27,6 +29,8 @@ class Player extends Equatable {
     this.isMustRest = false,
     this.isEarlyDeparture = false,
     this.lateArrivalRound,
+    this.mixedPartnerId,
+    this.sameGenderPartnerId,
     this.excludedPartnerId,
   });
 
@@ -41,6 +45,8 @@ class Player extends Equatable {
     bool? isMustRest,
     bool? isEarlyDeparture,
     Object? lateArrivalRound = _unchanged,
+    Object? mixedPartnerId = _unchanged,
+    Object? sameGenderPartnerId = _unchanged,
     Object? excludedPartnerId = _unchanged,
   }) {
     return Player(
@@ -54,6 +60,12 @@ class Player extends Equatable {
       lateArrivalRound: identical(lateArrivalRound, _unchanged)
           ? this.lateArrivalRound
           : lateArrivalRound as int?,
+      sameGenderPartnerId: identical(sameGenderPartnerId, _unchanged)
+          ? this.sameGenderPartnerId
+          : sameGenderPartnerId as String?,
+      mixedPartnerId: identical(mixedPartnerId, _unchanged)
+          ? this.mixedPartnerId
+          : mixedPartnerId as String?,
       excludedPartnerId:
           identical(excludedPartnerId, _unchanged)
               ? this.excludedPartnerId
@@ -72,6 +84,8 @@ class Player extends Equatable {
       'isEarlyDeparture': isEarlyDeparture ? 1 : 0,
       'excludedPartnerId': excludedPartnerId,
       'lateArrivalRound': lateArrivalRound,
+      'mixedPartnerId': mixedPartnerId,
+      'sameGenderPartnerId': sameGenderPartnerId,
     };
   }
 
@@ -114,6 +128,8 @@ class Player extends Equatable {
       isMustRest: parseBool(isMustRestValue, defaultValue: false),
       isEarlyDeparture: parseBool(isEarlyDepartureValue, defaultValue: false),
       excludedPartnerId: json['excludedPartnerId'],
+      mixedPartnerId: json['mixedPartnerId'] as String?,
+      sameGenderPartnerId: json['sameGenderPartnerId'] as String?,
       lateArrivalRound: arrivalRound != null && arrivalRound > 0 ? arrivalRound : null,
     );
   }
@@ -127,6 +143,8 @@ class Player extends Equatable {
         isMustRest,
         isEarlyDeparture,
         lateArrivalRound,
+        mixedPartnerId,
+        sameGenderPartnerId,
         excludedPartnerId
       ];
 }

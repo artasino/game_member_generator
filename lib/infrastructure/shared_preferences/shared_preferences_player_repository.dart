@@ -87,9 +87,14 @@ class SharedPreferencesPlayerRepository implements PlayerRepository {
       await _saveAll([
         for (final player in players)
           if (!idSet.contains(player.id))
-            idSet.contains(player.excludedPartnerId)
-                ? player.copyWith(excludedPartnerId: null)
-                : player,
+            player.copyWith(
+              excludedPartnerId: idSet.contains(player.excludedPartnerId)
+                  ? null : player.excludedPartnerId,
+              sameGenderPartnerId: idSet.contains(player.sameGenderPartnerId)
+                  ? null : player.sameGenderPartnerId,
+              mixedPartnerId: idSet.contains(player.mixedPartnerId)
+                  ? null : player.mixedPartnerId,
+            ),
       ]);
     });
   }

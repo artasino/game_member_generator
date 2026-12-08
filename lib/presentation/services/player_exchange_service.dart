@@ -70,7 +70,9 @@ class PlayerExchangeService {
             'isMustRest',
             'isEarlyDeparture',
             'excludedPartnerId',
-            'lateArrivalRound'
+            'lateArrivalRound',
+            'sameGenderPartnerId',
+            'mixedPartnerId',
           ]
         ];
         for (var p in players) {
@@ -84,6 +86,8 @@ class PlayerExchangeService {
             p.isEarlyDeparture ? 1 : 0,
             p.excludedPartnerId ?? '',
             p.lateArrivalRound ?? '',
+            p.sameGenderPartnerId ?? '',
+            p.mixedPartnerId ?? '',
           ]);
         }
         content = CsvCodec().encode(rows);
@@ -230,7 +234,13 @@ class PlayerExchangeService {
             row.length > 7 && (int.tryParse(row[6].toString()) ?? 0) == 1;
         final excludedPartnerIdIdx = row.length > 7 ? 7 : 6;
         final arrivalRound = row.length > 8 ? int.tryParse(row[8].toString()) : null;
+        String? optionalId(int index) =>
+            row.length > index && row[index].toString().isNotEmpty
+                ? row[index].toString()
+                : null;
         return Player(
+          sameGenderPartnerId: optionalId(9),
+          mixedPartnerId: optionalId(10),
           id: row[0].toString(),
           name: row[1].toString(),
           yomigana: row[2].toString(),

@@ -69,6 +69,72 @@ void main() {
     expect(await repositories.playerRepository.getAll(), hasLength(3));
   });
 
+  testWidgets('selecting a fixed partner saves the link for both members',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final repositories = await createRepositories();
+    await repositories.playerRepository.addAll([
+      const Player(id: 'a', name: '田中', yomigana: 'たなか', gender: Gender.male),
+      const Player(id: 'b', name: '佐藤', yomigana: 'さとう', gender: Gender.male),
+      const Player(id: 'x', name: '鈴木', yomigana: 'すずき', gender: Gender.female),
+    ]);
+    await tester.pumpWidget(AppScope(
+      repositories: repositories,
+      child: const MaterialApp(home: PlayerListScreen()),
+    ));
+    await tester.pumpAndSettle();
+
+    Future<void> editTanaka() async {
+      await tester.longPress(find.text('田中').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('メンバー情報を編集'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> select(String label, String name) async {
+      final field = find.text(label);
+      await tester.ensureVisible(field);
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      final sheet = find.byType(DraggableScrollableSheet);
+      await tester.tap(find.descendant(of: sheet, matching: find.text(name)));
+      await tester.pumpAndSettle();
+    }
+
+    await editTanaka();
+    await select('同性の固定ペア', '佐藤');
+    await select('混合の固定ペア', '鈴木');
+    await tester.tap(find.text('更新'));
+    await tester.pumpAndSettle();
+
+    final players = {
+      for (final player in await repositories.playerRepository.getAll())
+        player.id: player,
+    };
+    expect(players['a']!.sameGenderPartnerId, 'b');
+    expect(players['b']!.sameGenderPartnerId, 'a');
+    expect(players['a']!.mixedPartnerId, 'x');
+    expect(players['x']!.mixedPartnerId, 'a');
+
+    await editTanaka();
+    await select('同性の固定ペア', '現在のペア設定を解除する');
+    await tester.tap(find.text('更新'));
+    await tester.pumpAndSettle();
+    final updated = {
+      for (final player in await repositories.playerRepository.getAll())
+        player.id: player,
+    };
+    expect(updated['a']!.sameGenderPartnerId, isNull);
+    expect(updated['b']!.sameGenderPartnerId, isNull);
+    expect(updated['a']!.mixedPartnerId, 'x');
+    expect(updated['x']!.mixedPartnerId, 'a');
+
+    await repositories.playerRepository.remove('x');
+    final remaining = await repositories.playerRepository.getAll();
+    expect(remaining.firstWhere((player) => player.id == 'a').mixedPartnerId,
+        isNull);
+  });
+
   testWidgets('late arrival requires a valid first match number', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final repositories = await createRepositories();
