@@ -1,0 +1,228 @@
+part of 'player_list_screen.dart';
+
+/// メンバーの長押しメニューと、当日の参加・遅刻・削除の操作。
+extension _PlayerMemberMenu on _PlayerListScreenState {
+  void _showPlayerQuickMenu(BuildContext context, Player player) {
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.edit_outlined),
+                  title: const Text('メンバー情報を編集'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _showAddEditDialog(context, player: player);
+                  },
+                ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.coffee_outlined),
+                  title: const Text('一時休み'),
+                  subtitle: const Text('次の1試合のみお休み（回数最適化の人数からは削除しない）'),
+                  value: player.isMustRest,
+                  onChanged: (v) async {
+                    Navigator.pop(sheetContext);
+                    await _playerNotifier.updatePlayer(player.copyWith(
+                      isMustRest: v,
+                      isEarlyDeparture: v ? false : player.isEarlyDeparture,
+                    ));
+                  },
+                ),
+                SwitchListTile(
+                  secondary: Icon(Icons.exit_to_app,
+                      color: Theme.of(context).colorScheme.error),
+                  title: const Text('早退'),
+                  subtitle: const Text('これ以降の全試合お休み（回数最適化の人数から削除）'),
+                  value: player.isEarlyDeparture,
+                  onChanged: (v) async {
+                    Navigator.pop(sheetContext);
+                    await _playerNotifier.updatePlayer(player.copyWith(
+                      isEarlyDeparture: v,
+                      isMustRest: v ? false : player.isMustRest,
+                    ));
+                  },
+                ),
+                if (player.isActive)
+                  ListTile(
+                    leading: const Icon(Icons.schedule),
+                    title: const Text('遅刻'),
+                    subtitle: player.lateArrivalRound == null
+                        ? const Text('何試合目から参加するか設定')
+                        : Text('MATCH ${player.lateArrivalRound}から参加'),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      _showLateArrivalDialog(context, player);
+                    },
+                  ),
+                ListTile(
+                  leading: Icon(
+                      player.isActive ? Icons.person_remove : Icons.person_add),
+                  title: Text(player.isActive ? '今日の参加から外す' : '本日の参加に追加'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    if (player.isActive) {
+                      _removeFromToday(player);
+                    } else {
+                      _showActivateDeactivateDialog(context, player);
+                    }
+                  },
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _showLateArrivalDialog(
+      BuildContext context, Player player) async {
+    final formKey = GlobalKey<FormState>();
+    var arrivalText =
+        (player.lateArrivalRound ?? (_sessionNotifier.sessions.length + 1))
+            .toString();
+    final result = await showDialog<({int? round})>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('${player.name}さんの遅刻設定'),
+        scrollable: true,
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            initialValue: arrivalText,
+            decoration: const InputDecoration(labelText: '何試合目から参加'),
+            keyboardType: TextInputType.number,
+            onChanged: (value) => arrivalText = value,
+            validator: (value) => _validateArrivalRound(
+                player, int.tryParse(value?.trim() ?? '')),
+          ),
+        ),
+        actions: [
+          AppActionButton(
+            label: 'キャンセル',
+            onPressed: () => Navigator.pop(dialogContext),
+            isPrimary: false,
+          ),
+          if (player.lateArrivalRound != null)
+            AppActionButton(
+              label: '遅刻を解除',
+              onPressed: () => Navigator.pop(dialogContext, (round: null)),
+              isPrimary: false,
+            ),
+          AppActionButton(
+            label: '保存',
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(
+                    dialogContext, (round: int.parse(arrivalText.trim())));
+              }
+            },
+            isPrimary: true,
+          ),
+        ],
+      ),
+    );
+    if (!mounted || result == null) return;
+    await _playerNotifier.updatePlayer(
+      player.copyWith(lateArrivalRound: result.round),
+    );
+  }
+
+  String? _validateArrivalRound(Player? player, int? arrivalRound) {
+    if (arrivalRound == null || arrivalRound < 1) {
+      return '1以上の試合番号を入力してください。';
+    }
+    if (player == null || arrivalRound == player.lateArrivalRound) return null;
+    for (final session in _sessionNotifier.sessions) {
+      if (session.index >= arrivalRound) break;
+      if (session.games.any((game) => [
+            game.teamA.player1.id,
+            game.teamA.player2.id,
+            game.teamB.player1.id,
+            game.teamB.player2.id,
+          ].contains(player.id))) {
+        return 'MATCH ${session.index}に出場済みです。';
+      }
+    }
+    return null;
+  }
+
+  Future<void> _removeFromToday(Player player) async {
+    final changed = await _playerNotifier.setActiveBulk([player.id], false);
+    if (!mounted || changed == 0) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('${player.name}さんを今日の参加から外しました'),
+        action: SnackBarAction(
+          label: '元に戻す',
+          onPressed: () => _playerNotifier.setActiveBulk([player.id], true),
+        ),
+      ));
+  }
+
+  Future<bool?> _showDeleteConfirm(BuildContext context, Player player) {
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('メンバー登録を削除'),
+        content: Text('${player.name}さんのメンバー登録を削除しますか？'),
+        actions: [
+          AppActionButton(
+            label: 'キャンセル',
+            onPressed: () => Navigator.pop(dialogContext, false),
+            isPrimary: false,
+          ),
+          AppActionButton(
+            label: '削除',
+            onPressed: () => Navigator.pop(dialogContext, true),
+            isPrimary: true,
+            color: Theme.of(dialogContext).colorScheme.error,
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showActivateDeactivateDialog(BuildContext context, Player player) {
+    final isToActivate = !player.isActive;
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text("参加メンバー設定",
+              style: TextStyle(fontWeight: FontWeight.w900)),
+          content:
+              Text(isToActivate ? '今日の参加メンバーに登録しますか？' : '今日の参加メンバーから外しますか？'),
+          actions: [
+            AppActionButton(
+              label: 'キャンセル',
+              onPressed: () => Navigator.pop(context),
+              isPrimary: false,
+            ),
+            AppActionButton(
+              label: 'OK',
+              onPressed: () async {
+                if (isToActivate) {
+                  await _playerNotifier.setActiveBulk([player.id], true);
+                  if (context.mounted) Navigator.pop(context);
+                } else {
+                  Navigator.pop(context);
+                  await _removeFromToday(player);
+                }
+              },
+              isPrimary: true,
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
