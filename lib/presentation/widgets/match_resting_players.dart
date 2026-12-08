@@ -426,11 +426,12 @@ class RestingChip extends StatelessWidget {
             ] else ...[
               if (player.isMustRest) ...[
                 const Icon(Icons.coffee_outlined,
-                    size: 14, color: Colors.brown),
+                    size: 14, color: AppColors.oneRoundRest),
                 const SizedBox(width: 4),
               ],
               if (isRestingByConstraint) ...[
-                const Icon(Icons.child_care, size: 14, color: Colors.orange),
+                const Icon(Icons.child_care,
+                    size: 14, color: AppColors.childcare),
                 const SizedBox(width: 4),
               ],
               if (consecutiveRests >= 2) ...[

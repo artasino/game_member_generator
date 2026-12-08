@@ -278,13 +278,13 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
           _CompactBadge(
             icon: Icons.male,
             label: '$maleCount 名 (${maleAvg.toStringAsFixed(1)}回/人)',
-            color: Colors.blue.shade700,
+            color: AppColors.male,
           ),
           const SizedBox(width: 6),
           _CompactBadge(
             icon: Icons.female,
             label: '$femaleCount 名 (${femaleAvg.toStringAsFixed(1)}回/人)',
-            color: Colors.pink.shade600,
+            color: AppColors.female,
           ),
         ]),
       ],

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:game_member_generator/presentation/notifiers/player_notifier.dart';
 import 'package:game_member_generator/presentation/notifiers/session_notifier.dart';
@@ -298,7 +298,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                           TextButton(
                               onPressed: () => Navigator.pop(context, true),
                               child: const Text('リセット',
-                                  style: TextStyle(color: Colors.red))),
+                                  style: TextStyle(color: AppColors.danger))),
                         ],
                       ),
                     );
@@ -331,9 +331,9 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                   const PopupMenuItem(
                       value: 'reset',
                       child: ListTile(
-                          leading: Icon(Icons.refresh, color: Colors.red),
+                          leading: Icon(Icons.refresh, color: AppColors.danger),
                           title: Text('全てリセット',
-                              style: TextStyle(color: Colors.red)),
+                              style: TextStyle(color: AppColors.danger)),
                           contentPadding: EdgeInsets.zero)),
                 ],
               ),
@@ -472,8 +472,8 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                 radius: 22,
                 backgroundColor: payer != null
                     ? (payer.gender == Gender.male
-                        ? Colors.blue.withValues(alpha: 0.1)
-                        : Colors.pink.withValues(alpha: 0.1))
+                        ? AppColors.male.withValues(alpha: 0.1)
+                        : AppColors.female.withValues(alpha: 0.1))
                     : theme.colorScheme.surfaceContainerHighest,
                 child: payer != null
                     ? Text(payer.name.substring(0, 1),
@@ -481,8 +481,8 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                             color: payer.gender == Gender.male
-                                ? Colors.blue
-                                : Colors.pink))
+                                ? AppColors.male
+                                : AppColors.female))
                     : Icon(Icons.person_outline,
                         size: 22, color: theme.colorScheme.outline),
               ),
@@ -674,7 +674,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                         },
                         icon: const Icon(
                           Icons.delete_outline,
-                          color: Colors.red,
+                          color: AppColors.danger,
                         ),
                       ),
                   ],
@@ -695,7 +695,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    color: Colors.grey,
+                    color: AppColors.muted,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -722,8 +722,8 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                         child: ChoiceChip(
                           avatar: CircleAvatar(
                             backgroundColor: p.gender == Gender.male
-                                ? Colors.blue
-                                : Colors.pink,
+                                ? AppColors.male
+                                : AppColors.female,
                             child: Text(
                               p.name.substring(0, 1),
                               style: Theme.of(context)
@@ -822,7 +822,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: Colors.grey,
+                      color: AppColors.muted,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -877,7 +877,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
         suffixText: suffix,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         filled: true,
-        fillColor: Colors.grey.withValues(alpha: 0.05),
+        fillColor: AppColors.muted.withValues(alpha: 0.05),
       ),
       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
       onChanged: onChanged,
@@ -996,7 +996,7 @@ class _SettlementSheetState extends State<_SettlementSheet> {
             label: widget.useGenderSplit ? '男子の集金額' : '1人あたりの集金額',
             suggested: settlement.maleSuggested,
             value: settlement.maleCollection,
-            color: Colors.blue,
+            color: AppColors.male,
             onChanged: (v) {
               setState(() => _m = int.tryParse(v));
               widget.onManualCollectionChanged(_m, _f);
@@ -1008,7 +1008,7 @@ class _SettlementSheetState extends State<_SettlementSheet> {
               label: '女子の集金額',
               suggested: settlement.femaleSuggested,
               value: settlement.femaleCollection,
-              color: Colors.pink,
+              color: AppColors.female,
               onChanged: (v) {
                 setState(() => _f = int.tryParse(v));
                 widget.onManualCollectionChanged(_m, _f);
@@ -1045,9 +1045,9 @@ class _SettlementSheetState extends State<_SettlementSheet> {
       ),
       child: Column(
         children: [
-          _summaryRow('合計出費', '¥${total.toStringAsFixed(0)}', Colors.grey),
+          _summaryRow('合計出費', '¥${total.toStringAsFixed(0)}', AppColors.muted),
           const SizedBox(height: 8),
-          _summaryRow('徴収総額', '¥$collection', Colors.grey),
+          _summaryRow('徴収総額', '¥$collection', AppColors.muted),
           const Divider(height: 24),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1061,7 +1061,8 @@ class _SettlementSheetState extends State<_SettlementSheet> {
                 style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w900,
-                    color: balance >= 0 ? Colors.green : Colors.red),
+                    color:
+                        balance >= 0 ? AppColors.positive : AppColors.danger),
               ),
             ],
           ),
@@ -1112,7 +1113,7 @@ class _SettlementSheetState extends State<_SettlementSheet> {
                 const SizedBox(height: 4),
                 Text('算定額: ¥$suggested',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Colors.grey,
+                          color: AppColors.muted,
                         )),
               ],
             ),
@@ -1145,7 +1146,9 @@ class _SettlementSheetState extends State<_SettlementSheet> {
       children: [
         const Text('支払人ごとの立替額',
             style: TextStyle(
-                fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: AppColors.muted)),
         const SizedBox(height: 8),
         ...payerTotals.entries.map((e) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),

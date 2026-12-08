@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_colors.dart';
 
 class ManualScreen extends StatelessWidget {
   const ManualScreen({super.key});
@@ -162,7 +163,7 @@ class _GuideSection extends StatelessWidget {
                     const Padding(
                       padding: EdgeInsets.only(top: 4),
                       child: Icon(Icons.check_circle,
-                          size: 16, color: Colors.green),
+                          size: 16, color: AppColors.positive),
                     ),
                     const SizedBox(width: 8),
                     Expanded(child: Text(item)),

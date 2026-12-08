@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:game_member_generator/domain/entities/match_type.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../domain/entities/shuttle_usage_record.dart';
 import '../../domain/repository/shuttle_usage_repository.dart';
+import '../theme/app_colors.dart';
 
 class ShuttleHistoryDialog extends StatefulWidget {
   final ShuttleUsageRepository repository;
@@ -112,7 +113,7 @@ class _ShuttleHistoryDialogState extends State<ShuttleHistoryDialog> {
                                   IconButton.filledTonal(
                                     visualDensity: VisualDensity.compact,
                                     icon: const Icon(Icons.delete_outline,
-                                        color: Colors.red, size: 20),
+                                        color: AppColors.danger, size: 20),
                                     onPressed: () async {
                                       final confirm = await showDialog<bool>(
                                         context: context,
@@ -129,7 +130,8 @@ class _ShuttleHistoryDialogState extends State<ShuttleHistoryDialog> {
                                                     context, true),
                                                 child: const Text('削除',
                                                     style: TextStyle(
-                                                        color: Colors.red))),
+                                                        color:
+                                                            AppColors.danger))),
                                           ],
                                         ),
                                       );
