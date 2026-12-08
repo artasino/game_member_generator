@@ -381,6 +381,16 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                 color: theme.colorScheme.outline,
                 fontWeight: FontWeight.bold,
                 fontSize: 16)),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Text(
+            '場所代やシャトル代を入れると、\n'
+            'ひとりあたりの金額を計算します。',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: theme.colorScheme.outline, fontSize: 13),
+          ),
+        ),
       ],
     );
   }

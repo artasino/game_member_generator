@@ -437,10 +437,13 @@ class GameCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          AppBadge(
-            label: game.type.displayName,
-            color: _getMatchTypeColor(game.type),
-            scale: scale,
+          Tooltip(
+            message: game.type.japaneseName,
+            child: AppBadge(
+              label: game.type.displayName,
+              color: _getMatchTypeColor(game.type),
+              scale: scale,
+            ),
           ),
         ],
       ),

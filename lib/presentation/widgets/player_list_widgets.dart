@@ -150,7 +150,7 @@ class PlayerChip extends StatelessWidget {
                       ),
                       if (player.isActive && player.lateArrivalRound != null)
                         Text(
-                          'MATCH ${player.lateArrivalRound}から参加',
+                          '第${player.lateArrivalRound}試合から参加',
                           style: Theme.of(context).textTheme.labelSmall,
                         ),
                       if (showStats) ...[

@@ -200,8 +200,7 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
     final dialogWidth = min(MediaQuery.of(context).size.width * 0.92, 560.0);
 
     return AlertDialog(
-      title: const Text('MATCH SETTINGS',
-          style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+      title: const Text('試合の設定', style: TextStyle(fontWeight: FontWeight.w900)),
       content: SizedBox(
         width: dialogWidth,
         child: SingleChildScrollView(

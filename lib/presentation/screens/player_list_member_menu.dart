@@ -54,7 +54,7 @@ extension _PlayerMemberMenu on _PlayerListScreenState {
                     title: const Text('遅刻'),
                     subtitle: player.lateArrivalRound == null
                         ? const Text('何試合目から参加するか設定')
-                        : Text('MATCH ${player.lateArrivalRound}から参加'),
+                        : Text('第${player.lateArrivalRound}試合から参加'),
                     onTap: () {
                       Navigator.pop(sheetContext);
                       _showLateArrivalDialog(context, player);
@@ -148,7 +148,7 @@ extension _PlayerMemberMenu on _PlayerListScreenState {
             game.teamB.player1.id,
             game.teamB.player2.id,
           ].contains(player.id))) {
-        return 'MATCH ${session.index}に出場済みです。';
+        return '第${session.index}試合に出場済みです。';
       }
     }
     return null;

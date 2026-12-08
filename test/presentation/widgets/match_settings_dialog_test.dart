@@ -92,6 +92,8 @@ void main() {
     ActionChip chip(String label) => tester.widget(
           find.widgetWithText(ActionChip, label),
         );
+    expect(find.text('試合の設定'), findsOneWidget);
+
     await choose('男性0が休む');
     expect(chip('MD').onPressed, isNull);
     expect(chip('WD').onPressed, isNotNull);

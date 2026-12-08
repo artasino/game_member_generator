@@ -54,16 +54,19 @@ void main() {
       await tester.tap(find.byTooltip('前の試合'));
       await tester.pumpAndSettle();
     }
-    expect(find.text('MATCH 1'), findsOneWidget);
+    expect(find.text('第1試合'), findsOneWidget);
     expect(latest.hitTestable(), findsOneWidget);
     await tester.tap(latest);
     await tester.pumpAndSettle();
-    expect(find.text('MATCH 3'), findsOneWidget);
+    expect(find.text('第3試合'), findsOneWidget);
     expect(latest, findsNothing);
 
     final next = find.widgetWithText(FilledButton, '次の試合');
     expect(next.hitTestable(), findsOneWidget);
     expect(find.text('この試合を作り直す'), findsNothing);
+    final shortRecreate = find.widgetWithText(TextButton, '作り直す');
+    expect(shortRecreate.hitTestable(), findsOneWidget);
+    expect(tester.getCenter(shortRecreate).dy, tester.getCenter(next).dy);
     expect(find.byTooltip('このセッションを再作成').hitTestable(), findsOneWidget);
     expect(
         tester.getTopLeft(next).dy,
@@ -120,7 +123,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('MATCH 2'), findsOneWidget);
+    expect(find.text('第2試合'), findsOneWidget);
     expect(find.byTooltip('元に戻す'), findsOneWidget);
 
     await tester.tap(find.byTooltip('試合履歴メニュー'));
@@ -129,14 +132,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.text('MATCH 2 を削除しました'), findsOneWidget);
-    expect(find.text('MATCH 1'), findsOneWidget);
+    expect(find.text('第2試合を削除しました'), findsOneWidget);
+    expect(find.text('第1試合'), findsOneWidget);
     expect(await repositories.sessionRepository.getAll(), hasLength(1));
 
     await tester.tap(find.widgetWithText(SnackBarAction, '元に戻す'));
     await tester.pumpAndSettle();
 
-    expect(find.text('MATCH 2'), findsOneWidget);
+    expect(find.text('第2試合'), findsOneWidget);
     expect(await repositories.sessionRepository.getAll(), hasLength(2));
   });
 }

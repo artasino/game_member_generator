@@ -63,8 +63,7 @@ class MatchHistoryHeader extends StatelessWidget {
       ]);
     }
     if (session == null) {
-      return const Text('HISTORY',
-          style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2));
+      return const Text('試合履歴', style: TextStyle(fontWeight: FontWeight.bold));
     }
 
     final index = currentIndex!;
@@ -90,7 +89,7 @@ class MatchHistoryHeader extends StatelessWidget {
                 children: [
                   Flexible(
                     child: Text(
-                      'MATCH ${session!.index}',
+                      '第${session!.index}試合',
                       textScaler: textScaler,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
