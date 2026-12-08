@@ -56,7 +56,7 @@ void main() {
         for (final team in [game.teamA, game.teamB]) ids(team),
     ];
     expect(teams.expand((team) => team), unorderedEquals(players.map((p) => p.id)));
-    expect(teams, contains({'a', 'b'}));
+    expect(teams, contains(unorderedEquals(['a', 'b'])));
   });
 
   test('only the fixed partner for the assigned format is enforced', () {
@@ -72,7 +72,7 @@ void main() {
     final refined = evaluator.preferRecentPartnerVariety(
       game, {for (final player in selected) player.id: player},
     );
-    expect([ids(refined.teamA), ids(refined.teamB)], contains({'a', 'x'}));
+    expect([ids(refined.teamA), ids(refined.teamB)], contains(unorderedEquals(['a', 'x'])));
     expect([ids(result.games.first.teamA), ids(result.games.first.teamB)]
         .expand((team) => team), contains('b'));
   });
@@ -107,7 +107,7 @@ void main() {
     );
     expect(
       [for (final game in result.games) ...[ids(game.teamA), ids(game.teamB)]],
-      contains({'a', 'x'}),
+      contains(unorderedEquals(['a', 'x'])),
     );
   });
 }
