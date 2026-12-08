@@ -57,8 +57,8 @@ class CourtSettings {
     return CourtSettings(
       types.isEmpty ? [MatchType.maleDoubles] : types,
       autoCourtCount: (map['autoCourtCount'] as int?) ?? 3,
-      autoCourtPolicy: AutoCourtPolicy
-          .values[(map['autoCourtPolicy'] as int?) ?? AutoCourtPolicy.balance.index],
+      autoCourtPolicy: AutoCourtPolicy.values[
+          (map['autoCourtPolicy'] as int?) ?? AutoCourtPolicy.balance.index],
       isAutoRecommendMode: (map['isAutoRecommendMode'] as bool?) ?? false,
     );
   }

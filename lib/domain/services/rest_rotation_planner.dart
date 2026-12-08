@@ -26,16 +26,17 @@ class RestRotationPlanner {
     bool compareGendersSeparately = false,
   }) {
     final available = pool.filterAvailable().all;
-    final players =
-        available.where((p) => !forcedRestIds.contains(p.id)).toList()
-          ..sort((a, b) {
-            final restOrder = b.stats.consecutiveRests.compareTo(
-              a.stats.consecutiveRests,
-            );
-            return restOrder != 0
-                ? restOrder
-                : a.stats.appearanceBalance.compareTo(b.stats.appearanceBalance);
-          });
+    final players = available
+        .where((p) => !forcedRestIds.contains(p.id))
+        .toList()
+      ..sort((a, b) {
+        final restOrder = b.stats.consecutiveRests.compareTo(
+          a.stats.consecutiveRests,
+        );
+        return restOrder != 0
+            ? restOrder
+            : a.stats.appearanceBalance.compareTo(b.stats.appearanceBalance);
+      });
     final slots = matchTypes.length * 4;
     if (slots == 0 || slots >= players.length) {
       return (normal: null, exception: null);
@@ -286,7 +287,8 @@ class _Candidate {
     this.projectedRests,
   )   : ids = selected.map((p) => p.id).toSet(),
         restStreaks = _restStreaks(bench),
-        appearanceBalance = selected.fold(0, (sum, p) => sum + p.stats.appearanceBalance);
+        appearanceBalance =
+            selected.fold(0, (sum, p) => sum + p.stats.appearanceBalance);
 
   int get longestRest => restStreaks.firstOrNull ?? 1;
 

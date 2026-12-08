@@ -17,7 +17,8 @@ class SharedPreferencesCourtSettingsRepository
   @override
   Future<CourtSettings> get() async {
     final prefs = await _prefs;
-    final jsonString = await SharedPreferencesKeyMigrator.readStringWithMigration(
+    final jsonString =
+        await SharedPreferencesKeyMigrator.readStringWithMigration(
       prefs,
       currentKey: _settingsKey,
       legacyKeys: _legacySettingsKeys,
@@ -39,8 +40,7 @@ class SharedPreferencesCourtSettingsRepository
         .toList();
     final autoCourtCount = (map['autoCourtCount'] as int?) ?? 2;
     final autoCourtPolicyIndex = (map['autoCourtPolicy'] as int?) ?? 1;
-    final isAutoRecommendMode =
-        (map['isAutoRecommendMode'] as bool?) ?? false;
+    final isAutoRecommendMode = (map['isAutoRecommendMode'] as bool?) ?? false;
 
     return CourtSettings(
       types.isEmpty ? [MatchType.maleDoubles] : types,

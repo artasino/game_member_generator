@@ -18,10 +18,13 @@ void main() {
       final sessions = <Session>[];
 
       Set<String> playRound(List<MatchType> matchTypes) {
-        final pool = statsCalculator.buildPool(allPlayers: players, sessions: sessions);
-        final games = algorithm.generateMatches(matchTypes: matchTypes, playerPool: pool);
+        final pool =
+            statsCalculator.buildPool(allPlayers: players, sessions: sessions);
+        final games =
+            algorithm.generateMatches(matchTypes: matchTypes, playerPool: pool);
         final selected = _selectedIds(games);
-        sessions.add(_toSession(index: sessions.length + 1, games: games, allPlayers: players));
+        sessions.add(_toSession(
+            index: sessions.length + 1, games: games, allPlayers: players));
         return selected;
       }
 
@@ -30,7 +33,8 @@ void main() {
 
       final round2 = playRound([MatchType.maleDoubles]);
       expect(round2.length, 4);
-      expect(round2, equals(players.map((p) => p.id).toSet().difference(round1)));
+      expect(
+          round2, equals(players.map((p) => p.id).toSet().difference(round1)));
 
       final round3 = playRound([MatchType.maleDoubles, MatchType.maleDoubles]);
       expect(round3.length, 8);
@@ -38,7 +42,8 @@ void main() {
 
       final round4 = playRound([MatchType.maleDoubles]);
       expect(round4.length, 4);
-      expect(round4, equals(players.map((p) => p.id).toSet().difference(round3)));
+      expect(
+          round4, equals(players.map((p) => p.id).toSet().difference(round3)));
 
       final round5 = playRound([MatchType.maleDoubles, MatchType.maleDoubles]);
       expect(round5.length, 8);
@@ -47,7 +52,8 @@ void main() {
 
       final round6 = playRound([MatchType.maleDoubles]);
       expect(round6.length, 4);
-      final evenIntersection3 = round2.intersection(round4).intersection(round6);
+      final evenIntersection3 =
+          round2.intersection(round4).intersection(round6);
       expect(evenIntersection3.length, lessThanOrEqualTo(2),
           reason: '2,4,6巡目で同じ3人が3回連続選出されないこと');
 
@@ -72,10 +78,13 @@ void main() {
       final sessions = <Session>[];
 
       Set<String> playRound(List<MatchType> matchTypes) {
-        final pool = statsCalculator.buildPool(allPlayers: players, sessions: sessions);
-        final games = algorithm.generateMatches(matchTypes: matchTypes, playerPool: pool);
+        final pool =
+            statsCalculator.buildPool(allPlayers: players, sessions: sessions);
+        final games =
+            algorithm.generateMatches(matchTypes: matchTypes, playerPool: pool);
         final selected = _selectedIds(games);
-        sessions.add(_toSession(index: sessions.length + 1, games: games, allPlayers: players));
+        sessions.add(_toSession(
+            index: sessions.length + 1, games: games, allPlayers: players));
         return selected;
       }
 
@@ -92,10 +101,8 @@ void main() {
       final rest2 = allIds.difference(round2);
       final rest3 = allIds.difference(round3);
 
-      expect(rest1.intersection(rest2), isEmpty,
-          reason: '1巡目と2巡目で連続休みがいないこと');
-      expect(rest2.intersection(rest3), isEmpty,
-          reason: '2巡目と3巡目で連続休みがいないこと');
+      expect(rest1.intersection(rest2), isEmpty, reason: '1巡目と2巡目で連続休みがいないこと');
+      expect(rest2.intersection(rest3), isEmpty, reason: '2巡目と3巡目で連続休みがいないこと');
     });
   });
 }

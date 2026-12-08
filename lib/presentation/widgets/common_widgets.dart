@@ -71,9 +71,8 @@ class AppBadge extends StatelessWidget {
           if (icon != null) ...[
             Icon(icon,
                 size: 12 * scale,
-                color: isFilled
-                    ? Theme.of(context).colorScheme.onPrimary
-                    : color),
+                color:
+                    isFilled ? Theme.of(context).colorScheme.onPrimary : color),
             SizedBox(width: 4 * scale),
           ],
           Text(

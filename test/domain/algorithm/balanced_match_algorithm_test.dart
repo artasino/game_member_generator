@@ -62,15 +62,18 @@ void main() {
       for (var i = 0; i < 6; i++) p('f$i', Gender.female),
     ];
 
-    List<List<String>> generate() => seededAlgorithm.generateMatches(
+    List<List<String>> generate() => seededAlgorithm
+        .generateMatches(
           matchTypes: [MatchType.mixedDoubles, MatchType.mixedDoubles],
           playerPool: toPool(players),
-        ).map((game) => [
+        )
+        .map((game) => [
               game.teamA.player1.id,
               game.teamA.player2.id,
               game.teamB.player1.id,
               game.teamB.player2.id,
-            ]).toList();
+            ])
+        .toList();
 
     expect(generate(), generate());
   });

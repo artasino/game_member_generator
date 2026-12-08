@@ -94,7 +94,9 @@ class GameEvaluator {
       final GameScore gameScore;
       if (type == MatchType.mixedDoubles) {
         gameScore = getBestMixedGame(
-          type, roster.take(2).toList(), roster.skip(2).toList(),
+          type,
+          roster.take(2).toList(),
+          roster.skip(2).toList(),
         );
       } else {
         gameScore = getBestGameForFour(type, roster);
@@ -111,7 +113,8 @@ class GameEvaluator {
 
   String? _fixedPartnerId(PlayerWithStats player, MatchType type) =>
       switch (type) {
-        MatchType.maleDoubles || MatchType.femaleDoubles =>
+        MatchType.maleDoubles ||
+        MatchType.femaleDoubles =>
           player.player.sameGenderPartnerId,
         MatchType.mixedDoubles => player.player.mixedPartnerId,
         MatchType.fixedDoubles => null,
@@ -119,7 +122,8 @@ class GameEvaluator {
 
   bool _isFixedPair(PlayerWithStats a, PlayerWithStats b, MatchType type) =>
       a.id != b.id &&
-      ((a.player.gender != b.player.gender) == (type == MatchType.mixedDoubles)) &&
+      ((a.player.gender != b.player.gender) ==
+          (type == MatchType.mixedDoubles)) &&
       _fixedPartnerId(a, type) == b.id &&
       _fixedPartnerId(b, type) == a.id;
 
@@ -158,8 +162,13 @@ class GameEvaluator {
         .map((entry) => entry.$1)
         .where((player) => !pairedIds.contains(player.id));
     if (type == MatchType.mixedDoubles) {
-      final males = free.where((p) => MatchType.maleDoubles.isAppropriateFor(p.player.gender)).iterator;
-      final females = free.where((p) => MatchType.femaleDoubles.isAppropriateFor(p.player.gender)).iterator;
+      final males = free
+          .where((p) => MatchType.maleDoubles.isAppropriateFor(p.player.gender))
+          .iterator;
+      final females = free
+          .where(
+              (p) => MatchType.femaleDoubles.isAppropriateFor(p.player.gender))
+          .iterator;
       for (final court in repaired) {
         while (court.length < 4) {
           males.moveNext();
@@ -167,7 +176,8 @@ class GameEvaluator {
           court.addAll([males.current, females.current]);
         }
         // The evaluator expects the two men before the two women.
-        court.sort((a, b) => a.player.gender.index.compareTo(b.player.gender.index));
+        court.sort(
+            (a, b) => a.player.gender.index.compareTo(b.player.gender.index));
       }
     } else {
       final remaining = free.iterator;
@@ -243,7 +253,8 @@ class GameEvaluator {
 
     final currentCost = _calculatePairCountPenalty(game.type, a, b, c, d) +
         _calculateOpponentCountPenalty(a, b, c, d);
-    var bestWeightedCost = currentCost + currentRecent * PenaltyWeights.pairRepeat;
+    var bestWeightedCost =
+        currentCost + currentRecent * PenaltyWeights.pairRepeat;
     var best = game;
     for (final (p, q, r) in [(c, b, d), (d, b, c)]) {
       if (game.type == MatchType.mixedDoubles &&
@@ -263,7 +274,8 @@ class GameEvaluator {
       final weightedCost = cost + recent * PenaltyWeights.pairRepeat;
       if (weightedCost < bestWeightedCost) {
         bestWeightedCost = weightedCost;
-        best = Game(game.type, Team(a.player, p.player), Team(q.player, r.player));
+        best =
+            Game(game.type, Team(a.player, p.player), Team(q.player, r.player));
       }
     }
     return best;
@@ -305,7 +317,11 @@ class GameEvaluator {
 
     for (final pattern in patterns) {
       if (!_respectsFixedPairs(
-        type, pattern[0], pattern[1], pattern[2], pattern[3],
+        type,
+        pattern[0],
+        pattern[1],
+        pattern[2],
+        pattern[3],
       )) {
         continue;
       }
@@ -347,7 +363,8 @@ class GameEvaluator {
       if (streak < 2) continue;
       if (streak < strongRestThreshold) {
         penalty += PenaltyWeights.shortConsecutiveRestPenalty *
-            (streak - 1) / (strongRestThreshold - 2);
+            (streak - 1) /
+            (strongRestThreshold - 2);
         continue;
       }
       final excess = streak - strongRestThreshold;

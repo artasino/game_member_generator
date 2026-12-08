@@ -138,11 +138,14 @@ class DatabaseHelper {
           }
         }
         if (oldVersion < 9) {
-          await db.execute('ALTER TABLE players ADD COLUMN lateArrivalRound INTEGER');
+          await db.execute(
+              'ALTER TABLE players ADD COLUMN lateArrivalRound INTEGER');
         }
         if (oldVersion < 10) {
-          await db.execute('ALTER TABLE players ADD COLUMN sameGenderPartnerId TEXT');
-          await db.execute('ALTER TABLE players ADD COLUMN mixedPartnerId TEXT');
+          await db.execute(
+              'ALTER TABLE players ADD COLUMN sameGenderPartnerId TEXT');
+          await db
+              .execute('ALTER TABLE players ADD COLUMN mixedPartnerId TEXT');
         }
       },
     );

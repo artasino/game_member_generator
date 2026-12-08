@@ -38,7 +38,8 @@ class SharedPreferencesSessionHistoryRepository
   @override
   Future<List<Session>> getAll() async {
     final prefs = await _prefs;
-    final jsonString = await SharedPreferencesKeyMigrator.readStringWithMigration(
+    final jsonString =
+        await SharedPreferencesKeyMigrator.readStringWithMigration(
       prefs,
       currentKey: _sessionsKey,
       legacyKeys: _legacySessionsKeys,

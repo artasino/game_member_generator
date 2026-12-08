@@ -135,7 +135,8 @@ void main() {
         isNull);
   });
 
-  testWidgets('late arrival requires a valid first match number', (tester) async {
+  testWidgets('late arrival requires a valid first match number',
+      (tester) async {
     SharedPreferences.setMockInitialValues({});
     final repositories = await createRepositories();
     await tester.pumpWidget(AppScope(
@@ -168,7 +169,9 @@ void main() {
     await tester.tap(register);
     await tester.pumpAndSettle();
 
-    expect((await repositories.playerRepository.getAll()).single.lateArrivalRound, 5);
+    expect(
+        (await repositories.playerRepository.getAll()).single.lateArrivalRound,
+        5);
     expect(find.text('MATCH 5から参加'), findsWidgets);
   });
 
@@ -205,7 +208,9 @@ void main() {
     await tester.enterText(field, '3');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
-    expect((await repositories.playerRepository.getAll()).single.lateArrivalRound, 3);
+    expect(
+        (await repositories.playerRepository.getAll()).single.lateArrivalRound,
+        3);
 
     await openLateArrival();
     expect(tester.widget<TextFormField>(field).initialValue, '3');
@@ -221,7 +226,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final repositories = await createRepositories();
     await repositories.playerRepository.add(const Player(
-      id: 'member', name: '田中', yomigana: 'たなか', gender: Gender.male,
+      id: 'member',
+      name: '田中',
+      yomigana: 'たなか',
+      gender: Gender.male,
     ));
     await tester.pumpWidget(AppScope(
       repositories: repositories,
@@ -235,10 +243,12 @@ void main() {
     expect(find.text('メンバー登録を削除'), findsNothing);
     await tester.tap(find.text('今日の参加から外す'));
     await tester.pumpAndSettle();
-    expect((await repositories.playerRepository.getAll()).single.isActive, isFalse);
+    expect((await repositories.playerRepository.getAll()).single.isActive,
+        isFalse);
     await tester.tap(find.text('元に戻す'));
     await tester.pumpAndSettle();
-    expect((await repositories.playerRepository.getAll()).single.isActive, isTrue);
+    expect(
+        (await repositories.playerRepository.getAll()).single.isActive, isTrue);
 
     await tester.longPress(find.text('田中').first);
     await tester.pumpAndSettle();

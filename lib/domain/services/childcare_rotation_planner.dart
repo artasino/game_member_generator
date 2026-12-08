@@ -18,7 +18,7 @@ class ChildcareRotationPlanner {
   static const _searchBudget = 64;
 
   ({ChildcareOption normal, ChildcareOption? alternative, String? restingId})?
-  plan(
+      plan(
     PlayerStatsPool pool,
     int courts,
     List<Session> history, {
@@ -92,11 +92,9 @@ class ChildcareRotationPlanner {
     ];
     // Always try rotating all pairs and then keeping one previous duty first.
     evaluate({...specifiedRestIds, ...initial});
-    for (
-      var i = 0;
-      i < adjustablePairs.length && examined < _searchBudget;
-      i++
-    ) {
+    for (var i = 0;
+        i < adjustablePairs.length && examined < _searchBudget;
+        i++) {
       evaluate(
         {...specifiedRestIds, ...initial}
           ..remove(initial[i])
@@ -106,11 +104,9 @@ class ChildcareRotationPlanner {
     void explore(int start, Set<String> ids, int switches) {
       if (examined >= _searchBudget) return;
       if (switches >= 2) evaluate(ids);
-      for (
-        var i = start;
-        i < adjustablePairs.length && examined < _searchBudget;
-        i++
-      ) {
+      for (var i = start;
+          i < adjustablePairs.length && examined < _searchBudget;
+          i++) {
         explore(
           i + 1,
           {...ids}
@@ -129,7 +125,8 @@ class ChildcareRotationPlanner {
         a.recommendation.matchTypes.length,
       );
       if (courts != 0) return courts;
-      final arrivals = b.recommendation.arrivalCount.compareTo(a.recommendation.arrivalCount);
+      final arrivals = b.recommendation.arrivalCount
+          .compareTo(a.recommendation.arrivalCount);
       if (arrivals != 0) return arrivals;
       final rest = compareConsecutiveRestStreaks(
         a.recommendation.consecutiveRestStreaks,
@@ -167,7 +164,8 @@ class ChildcareRotationPlanner {
           normal.repetition - option.repetition < _minimumImprovement) {
         continue;
       }
-      if (option.recommendation.arrivalCount < normal.recommendation.arrivalCount) {
+      if (option.recommendation.arrivalCount <
+          normal.recommendation.arrivalCount) {
         continue;
       }
       final nextIds = option.recommendation.playerIds;

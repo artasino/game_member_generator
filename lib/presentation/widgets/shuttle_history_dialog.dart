@@ -167,8 +167,8 @@ class _ShuttleHistoryDialogState extends State<ShuttleHistoryDialog> {
                                       ),
                                       Text(
                                         '使用シャトル',
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(
+                                        style:
+                                            theme.textTheme.bodySmall?.copyWith(
                                           color: theme.colorScheme.outline,
                                         ),
                                       ),

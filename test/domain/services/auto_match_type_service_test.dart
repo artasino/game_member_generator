@@ -47,7 +47,8 @@ void main() {
       player('f0', Gender.female),
     ]);
     final alternative = service.suggestAlternative(
-      pool, [MatchType.maleDoubles],
+      pool,
+      [MatchType.maleDoubles],
     )!;
     expect(alternative.matchTypes, [MatchType.fixedDoubles]);
     expect(alternative.playerIds, {'m0', 'm1', 'm2', 'f0'});

@@ -55,7 +55,8 @@ void main() {
       for (final game in result.games)
         for (final team in [game.teamA, game.teamB]) ids(team),
     ];
-    expect(teams.expand((team) => team), unorderedEquals(players.map((p) => p.id)));
+    expect(teams.expand((team) => team),
+        unorderedEquals(players.map((p) => p.id)));
     expect(teams, contains(unorderedEquals(['a', 'b'])));
   });
 
@@ -70,11 +71,15 @@ void main() {
     );
     final game = result.games.last;
     final refined = evaluator.preferRecentPartnerVariety(
-      game, {for (final player in selected) player.id: player},
+      game,
+      {for (final player in selected) player.id: player},
     );
-    expect([ids(refined.teamA), ids(refined.teamB)], contains(unorderedEquals(['a', 'x'])));
-    expect([ids(result.games.first.teamA), ids(result.games.first.teamB)]
-        .expand((team) => team), contains('b'));
+    expect([ids(refined.teamA), ids(refined.teamB)],
+        contains(unorderedEquals(['a', 'x'])));
+    expect(
+        [ids(result.games.first.teamA), ids(result.games.first.teamB)]
+            .expand((team) => team),
+        contains('b'));
   });
 
   test('a resting fixed partner does not prevent selection', () {
@@ -92,7 +97,8 @@ void main() {
     );
   });
 
-  test('mixed partners originally assigned to different courts are regrouped', () {
+  test('mixed partners originally assigned to different courts are regrouped',
+      () {
     final result = evaluator.evaluateSession(
       matchTypes: [MatchType.mixedDoubles, MatchType.mixedDoubles],
       selectedMales: [a, ...others.take(3)],
@@ -106,7 +112,9 @@ void main() {
       benchFemales: [],
     );
     expect(
-      [for (final game in result.games) ...[ids(game.teamA), ids(game.teamB)]],
+      [
+        for (final game in result.games) ...[ids(game.teamA), ids(game.teamB)]
+      ],
       contains(unorderedEquals(['a', 'x'])),
     );
   });

@@ -66,10 +66,9 @@ class Player extends Equatable {
       mixedPartnerId: identical(mixedPartnerId, _unchanged)
           ? this.mixedPartnerId
           : mixedPartnerId as String?,
-      excludedPartnerId:
-          identical(excludedPartnerId, _unchanged)
-              ? this.excludedPartnerId
-              : excludedPartnerId as String?,
+      excludedPartnerId: identical(excludedPartnerId, _unchanged)
+          ? this.excludedPartnerId
+          : excludedPartnerId as String?,
     );
   }
 
@@ -113,10 +112,10 @@ class Player extends Equatable {
     }
 
     final parsedGenderIndex = parseGender(genderValue);
-    final safeGenderIndex = (parsedGenderIndex >= 0 &&
-            parsedGenderIndex < Gender.values.length)
-        ? parsedGenderIndex
-        : 0;
+    final safeGenderIndex =
+        (parsedGenderIndex >= 0 && parsedGenderIndex < Gender.values.length)
+            ? parsedGenderIndex
+            : 0;
 
     final arrivalRound = int.tryParse('${json['lateArrivalRound']}');
     return Player(
@@ -130,7 +129,8 @@ class Player extends Equatable {
       excludedPartnerId: json['excludedPartnerId'],
       mixedPartnerId: json['mixedPartnerId'] as String?,
       sameGenderPartnerId: json['sameGenderPartnerId'] as String?,
-      lateArrivalRound: arrivalRound != null && arrivalRound > 0 ? arrivalRound : null,
+      lateArrivalRound:
+          arrivalRound != null && arrivalRound > 0 ? arrivalRound : null,
     );
   }
 

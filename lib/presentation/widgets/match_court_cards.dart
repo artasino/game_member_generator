@@ -78,8 +78,7 @@ class GamesArea extends StatelessWidget {
   Widget build(BuildContext context) {
     final int count = session.games.length;
     final portraitStack =
-        MediaQuery.orientationOf(context) == Orientation.portrait &&
-            count <= 3;
+        MediaQuery.orientationOf(context) == Orientation.portrait && count <= 3;
     final spacing = MatchHistoryLayoutTokens.gameCardSpacing * scale;
     final textEnlarged = MediaQuery.textScalerOf(context)
             .scale(MatchHistoryLayoutTokens.standardNameFontSize) >
@@ -108,23 +107,23 @@ class GamesArea extends StatelessWidget {
                 .clamp(0.85, 1.0)
         : scale;
     final horizontalThreeCourts = count == 3 && cross == 3;
-    final threeCourtHeight = MatchHistoryLayoutTokens.threeCourtHeightBudget *
-        cardScale;
+    final threeCourtHeight =
+        MatchHistoryLayoutTokens.threeCourtHeightBudget * cardScale;
     final verticalSpacing = horizontalThreeCourts && availableHeight > 0
         ? (1 - (threeCourtHeight - availableHeight) / (24 * cardScale))
             .clamp(0.5, 1.0)
         : 1.0;
     final nameFontSize = singleColumn && count > 0
         ? _singleColumnNameFontSize(rows, runSpacing, cardScale, textEnlarged)
-        : horizontalThreeCourts && !textEnlarged &&
+        : horizontalThreeCourts &&
+                !textEnlarged &&
                 availableHeight > threeCourtHeight
             ? (MatchHistoryLayoutTokens.standardNameFontSize * cardScale +
                     (availableHeight - threeCourtHeight) / 3)
                 .clamp(
-                  0.0,
-                  MatchHistoryLayoutTokens.maxThreeCourtNameFontSize *
-                      cardScale,
-                )
+                0.0,
+                MatchHistoryLayoutTokens.maxThreeCourtNameFontSize * cardScale,
+              )
             : null;
     final maxCardWidth = portraitStack
         ? MatchHistoryLayoutTokens.maxPortraitCardWidth
@@ -356,7 +355,8 @@ class GameCard extends StatelessWidget {
             padding: EdgeInsets.symmetric(
               horizontal: MatchHistoryLayoutTokens.cardBodyPadding * scale,
               vertical: MatchHistoryLayoutTokens.cardBodyPadding *
-                  scale * verticalSpacing,
+                  scale *
+                  verticalSpacing,
             ),
             child: Row(
               children: [
@@ -417,7 +417,8 @@ class GameCard extends StatelessWidget {
       padding: EdgeInsets.symmetric(
         horizontal: 12 * scale,
         vertical: MatchHistoryLayoutTokens.cardHeaderVerticalPadding *
-            scale * verticalSpacing,
+            scale *
+            verticalSpacing,
       ),
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: AppColors.outline)),
@@ -543,7 +544,8 @@ class _VSDivider extends StatelessWidget {
           Container(
             width: 1.5,
             height: MatchHistoryLayoutTokens.vsDividerHeightBase *
-                scale * verticalSpacing,
+                scale *
+                verticalSpacing,
             color: theme.colorScheme.outlineVariant,
           ),
         ],
@@ -684,9 +686,7 @@ class PlayerTag extends StatelessWidget {
               : genderColor.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(8 * scale),
           border: Border.all(
-            color: isSelected
-                ? AppColors.primary
-                : AppColors.outline,
+            color: isSelected ? AppColors.primary : AppColors.outline,
             width: isSelected ? 2 : 1,
           ),
         ),

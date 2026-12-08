@@ -233,7 +233,8 @@ class PlayerExchangeService {
         final isEarlyDeparture =
             row.length > 7 && (int.tryParse(row[6].toString()) ?? 0) == 1;
         final excludedPartnerIdIdx = row.length > 7 ? 7 : 6;
-        final arrivalRound = row.length > 8 ? int.tryParse(row[8].toString()) : null;
+        final arrivalRound =
+            row.length > 8 ? int.tryParse(row[8].toString()) : null;
         String? optionalId(int index) =>
             row.length > index && row[index].toString().isNotEmpty
                 ? row[index].toString()
@@ -248,7 +249,8 @@ class PlayerExchangeService {
           isActive: (int.tryParse(row[4].toString()) ?? 1) == 1,
           isMustRest: (int.tryParse(row[5].toString()) ?? 0) == 1,
           isEarlyDeparture: isEarlyDeparture,
-          lateArrivalRound: arrivalRound != null && arrivalRound > 0 ? arrivalRound : null,
+          lateArrivalRound:
+              arrivalRound != null && arrivalRound > 0 ? arrivalRound : null,
           excludedPartnerId: row.length > excludedPartnerIdIdx &&
                   row[excludedPartnerIdIdx].toString().isNotEmpty
               ? row[excludedPartnerIdIdx].toString()

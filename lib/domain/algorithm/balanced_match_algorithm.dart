@@ -52,8 +52,8 @@ class BalancedMatchAlgorithm implements MatchAlgorithm {
       // 簡易的なシミュレーション: 固定枠を引いたあ後のプールから、試合数の少ない順に reqFlex 人ピックする
       // 男女混合の待機者リスト（試合数順）
       final remainingPlayers = [...malePool.all, ...femalePool.all];
-      remainingPlayers
-          .sort((a, b) => a.stats.appearanceBalance.compareTo(b.stats.appearanceBalance));
+      remainingPlayers.sort((a, b) =>
+          a.stats.appearanceBalance.compareTo(b.stats.appearanceBalance));
 
       // 固定枠（仮）を除外
       // ※ 厳密には制限ペア等で変わるが、ここでは「男女比」を決めるための概算

@@ -62,8 +62,8 @@ class MatchGenerationPlanner {
       return recommendation.playerIds;
     }
     final hasNewArrivals = pool.active.filterAvailable().all.any(
-      (p) => p.stats.firstArrivalRound,
-    );
+          (p) => p.stats.firstArrivalRound,
+        );
     if (!settings.isAutoRecommendMode &&
         forcedRestIds.isEmpty &&
         !hasNewArrivals) {

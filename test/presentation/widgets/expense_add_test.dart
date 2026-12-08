@@ -62,7 +62,8 @@ void main() {
     final settle = find.text('支払調整');
     expect(settle.hitTestable(), findsOneWidget);
     expect(addExpense.hitTestable(), findsOneWidget);
-    expect(tester.getCenter(total).dy, lessThan(tester.getCenter(addExpense).dy));
+    expect(
+        tester.getCenter(total).dy, lessThan(tester.getCenter(addExpense).dy));
     expect(tester.getCenter(addExpense).dy, tester.getCenter(settle).dy);
     tester.view.physicalSize = const Size(390, 844);
     await tester.pumpAndSettle();

@@ -31,15 +31,20 @@ class PlayerStatsCalculator {
           .toList();
       _collectRestStats(restingPlayers: resting, accumulator: accumulator);
       final playing = {
-        for (final game in session.games)
-          ...[game.teamA.player1.id, game.teamA.player2.id,
-              game.teamB.player1.id, game.teamB.player2.id],
+        for (final game in session.games) ...[
+          game.teamA.player1.id,
+          game.teamA.player2.id,
+          game.teamB.player1.id,
+          game.teamB.player2.id
+        ],
       };
       final eligible = {
         ...playing,
         for (final p in resting)
-          if (!p.isMustRest && !p.isEarlyDeparture &&
-              !session.childcarePlayerIds.contains(p.id)) p.id,
+          if (!p.isMustRest &&
+              !p.isEarlyDeparture &&
+              !session.childcarePlayerIds.contains(p.id))
+            p.id,
       };
       if (eligible.isNotEmpty) {
         final share = (1000 * playing.length / eligible.length).round();
@@ -58,7 +63,8 @@ class PlayerStatsCalculator {
             (team.player1, team.player2),
             (team.player2, team.player1),
           ]) {
-            final weights = recentPartnerWeights.putIfAbsent(player.id, () => {});
+            final weights =
+                recentPartnerWeights.putIfAbsent(player.id, () => {});
             weights.update(partner.id, (value) => value + weight,
                 ifAbsent: () => weight);
           }
@@ -124,9 +130,8 @@ class PlayerStatsCalculator {
         )
         .toList(growable: false);
 
-    return PlayerStatsPool(
-      stats,
-      previousMaleSelections: previousMaleSelections,
+    return PlayerStatsPool(stats,
+        previousMaleSelections: previousMaleSelections,
         previousFemaleSelections: previousFemaleSelections);
   }
 
