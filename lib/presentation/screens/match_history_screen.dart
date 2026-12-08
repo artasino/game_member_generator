@@ -154,7 +154,7 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                     onPressed: _sessionNotifier.canUndo
                         ? () => _showUndoLastConfirm(context)
                         : null,
-                    tooltip: 'やり直し',
+                    tooltip: '元に戻す',
                   ),
             title: MatchHistoryHeader(
               session: session,
@@ -218,9 +218,8 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
       return const SizedBox.shrink();
     }
 
-    final statusMessage = isGenerating
-        ? '組み合わせを計算中…'
-        : '完了しました。次の操作まで少しお待ちください…';
+    final statusMessage =
+        isGenerating ? '組み合わせを計算中…' : '完了しました。次の操作まで少しお待ちください…';
 
     return Material(
       color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
@@ -273,7 +272,7 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
           } else if (value == 'delete_session') {
             final session = _currentSessionOrNull();
             if (session != null) {
-              await _showDeleteSessionConfirm(context, session.index);
+              await _deleteSessionWithUndo(session.index);
             }
           }
         },
@@ -321,7 +320,8 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
         '${game.teamB.player1.name}・${game.teamB.player2.name}',
       );
     }
-    final resting = session.restingPlayers.map((player) => player.name).join('、');
+    final resting =
+        session.restingPlayers.map((player) => player.name).join('、');
     text.write('\n休憩 ${resting.isEmpty ? 'なし' : resting}');
 
     String feedback;
@@ -507,7 +507,8 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                   Tooltip(
                     message: _resolveRoundActionTooltip(isRecalc: false),
                     child: FilledButton.icon(
-                      onPressed: isActionBlocked ? null : () => _showSettings(false),
+                      onPressed:
+                          isActionBlocked ? null : () => _showSettings(false),
                       icon: const Icon(Icons.add_rounded),
                       label: const Text('次の試合'),
                     ),
@@ -590,7 +591,8 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
   ) {
     if (!mounted) return Future.value(null);
     final normalPreview = _sessionNotifier.previewMatchHistory(normal);
-    final alternativePreview = _sessionNotifier.previewMatchHistory(alternative);
+    final alternativePreview =
+        _sessionNotifier.previewMatchHistory(alternative);
     return showDialog<bool>(
       context: context,
       builder: (context) => MatchAlternativesDialog(
@@ -722,96 +724,27 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
         ),
       );
 
-  Future<void> _showDeleteSessionConfirm(
-    BuildContext context,
-    int sessionIndex,
-  ) =>
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text(
-            'このセッションを削除',
-            style: TextStyle(fontWeight: FontWeight.w900),
+  Future<void> _deleteSessionWithUndo(int sessionIndex) async {
+    await _sessionNotifier.deleteSession(sessionIndex);
+    if (!mounted) return;
+    _updateIndexSafely(targetIndex: _currentIndex);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('MATCH $sessionIndex を削除しました'),
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(
+            label: '元に戻す',
+            onPressed: () async {
+              await _sessionNotifier.revertToPreviousState();
+              if (!mounted) return;
+              _updateIndexSafely(targetIndex: sessionIndex - 1);
+            },
           ),
-          content: Text('MATCH $sessionIndex を削除します。よろしいですか？'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text(
-                'キャンセル',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
-              ),
-            ),
-            TextButton(
-              onPressed: () async {
-                Navigator.pop(ctx);
-                await _showFinalDeleteSessionConfirm(context, sessionIndex);
-              },
-              child: Text(
-                '削除する',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.error,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 18,
-                ),
-              ),
-            ),
-          ],
         ),
       );
-
-  Future<void> _showFinalDeleteSessionConfirm(
-    BuildContext context,
-    int sessionIndex,
-  ) =>
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: Theme.of(context).colorScheme.errorContainer,
-          title: Row(
-            children: [
-              Icon(
-                Icons.warning_amber_rounded,
-                color: Theme.of(context).colorScheme.error,
-              ),
-              const SizedBox(width: 12),
-              const Text('最終確認', style: TextStyle(fontWeight: FontWeight.w900)),
-            ],
-          ),
-          content: Text(
-            'MATCH $sessionIndex を本当に削除してよろしいですか？',
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(
-                'やめる',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 18,
-                ),
-              ),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.error,
-                foregroundColor: Theme.of(context).colorScheme.onError,
-              ),
-              onPressed: () async {
-                Navigator.pop(ctx);
-                await _sessionNotifier.deleteSession(sessionIndex);
-                _updateIndexSafely(targetIndex: _currentIndex);
-              },
-              child: const Text(
-                '削除',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
-              ),
-            ),
-          ],
-        ),
-      );
+  }
 
   Future<void> _undoLastConfirm(BuildContext context) => showDialog(
         context: context,

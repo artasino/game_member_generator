@@ -94,4 +94,49 @@ void main() {
     expect(tester.getCenter(recreate).dy, tester.getCenter(next).dy);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('deleting a session happens at once and can be undone',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(
+        {'coach_mark_swap_mode_v1_shown': true});
+    final repositories = await createRepositories();
+    final players = List.generate(
+      4,
+      (i) => Player(id: 'p$i', name: '選手$i', yomigana: '', gender: Gender.male),
+    );
+    await repositories.playerRepository.addAll(players);
+    for (final round in [1, 2]) {
+      await repositories.sessionRepository.add(
+        Session(round, [
+          Game(MatchType.maleDoubles, Team(players[0], players[1]),
+              Team(players[2], players[3]))
+        ]),
+      );
+    }
+    await tester.pumpWidget(
+      AppScope(
+        repositories: repositories,
+        child: const MaterialApp(home: MatchHistoryScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('MATCH 2'), findsOneWidget);
+    expect(find.byTooltip('元に戻す'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('試合履歴メニュー'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('このセッションを削除'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('MATCH 2 を削除しました'), findsOneWidget);
+    expect(find.text('MATCH 1'), findsOneWidget);
+    expect(await repositories.sessionRepository.getAll(), hasLength(1));
+
+    await tester.tap(find.widgetWithText(SnackBarAction, '元に戻す'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('MATCH 2'), findsOneWidget);
+    expect(await repositories.sessionRepository.getAll(), hasLength(2));
+  });
 }

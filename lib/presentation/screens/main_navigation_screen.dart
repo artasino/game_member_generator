@@ -74,7 +74,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               label: AppLocalizations.of(context).navExpense,
             ),
             NavigationDestination(
-              icon: const Icon(Icons.help_outline),
+              icon: const Icon(Icons.more_horiz),
               label: AppLocalizations.of(context).navOther,
             ),
           ],
