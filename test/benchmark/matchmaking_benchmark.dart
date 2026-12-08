@@ -1,3 +1,6 @@
+// ベンチマーク結果を標準出力に書き出すため print を使う。
+// ignore_for_file: avoid_print
+
 import 'dart:convert';
 import 'dart:math';
 

@@ -1,5 +1,5 @@
 name: game_member_generator
-description: A new Flutter project.
+description: 練習会のコート別の組み合わせと休憩メンバーを決めるアプリ。
 
 publish_to: 'none'
 
@@ -13,7 +13,7 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  intl: any
+  intl: ^0.20.0
   cupertino_icons: ^1.0.2
   shared_preferences: ^2.0.13
   sqflite: ^2.3.0

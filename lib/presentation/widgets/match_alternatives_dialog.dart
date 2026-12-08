@@ -246,7 +246,7 @@ class _AlternativeRosterSummary extends StatelessWidget {
           Expanded(
             flex: 3,
             child: Text(
-              '${name}さん',
+              '$nameさん',
               style: theme.textTheme.titleMedium
                   ?.copyWith(color: AppColors.onRest),
             ),
@@ -255,7 +255,7 @@ class _AlternativeRosterSummary extends StatelessWidget {
             const SizedBox(width: 12),
             Flexible(
               child: Text(
-                '${rounds}回連続',
+                '$rounds回連続',
                 textAlign: TextAlign.end,
                 style: theme.textTheme.labelMedium
                     ?.copyWith(color: AppColors.onRest),

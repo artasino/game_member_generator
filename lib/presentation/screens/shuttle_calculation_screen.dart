@@ -604,7 +604,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
         },
         onConfirm: () async {
           final saved = await _saveRecord();
-          if (saved && mounted) {
+          if (saved && context.mounted) {
             Navigator.pop(context);
           }
         },

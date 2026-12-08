@@ -161,7 +161,9 @@ class RestRotationPlanner {
       // The starting selection maximizes first arrivals for these court types.
       // Keep that priority in the normal plan and in any optional alternative.
       if (arrivalIds.isNotEmpty &&
-          result.ids.intersection(arrivalIds).length < arrivalCount) return;
+          result.ids.intersection(arrivalIds).length < arrivalCount) {
+        return;
+      }
       final score = repetition(result.ids);
       final previous = bestByRepetition[score];
       if (previous == null ||
