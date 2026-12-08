@@ -43,6 +43,7 @@ void main() {
     Navigator.of(formContext).pop();
     await tester.pumpAndSettle();
     expect(find.text('出費項目がありません'), findsOneWidget);
+    expect(find.textContaining('ひとりあたりの金額を計算します'), findsOneWidget);
 
     await openCourtExpense();
     await tester.enterText(amount, '1200');

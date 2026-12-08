@@ -21,6 +21,20 @@ extension MatchTypeX on MatchType {
     }
   }
 
+  /// 略語に添える日本語の名前
+  String get japaneseName {
+    switch (this) {
+      case MatchType.maleDoubles:
+        return '男子ダブルス';
+      case MatchType.femaleDoubles:
+        return '女子ダブルス';
+      case MatchType.mixedDoubles:
+        return '混合ダブルス';
+      case MatchType.fixedDoubles:
+        return '男女問わずダブルス';
+    }
+  }
+
   /// この試合形式に必要な男性数
   int get requiredMaleCount {
     switch (this) {

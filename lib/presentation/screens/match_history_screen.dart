@@ -505,21 +505,15 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                 spacing: AppSpacing.sm,
                 runSpacing: AppSpacing.xs,
                 children: [
-                  if (constraints.maxWidth >= 420)
-                    Tooltip(
-                      message: tooltip,
-                      child: TextButton.icon(
-                        icon: const Icon(Icons.refresh_rounded),
-                        label: const Text('この試合を作り直す'),
-                        onPressed: recreate,
-                      ),
-                    )
-                  else
-                    IconButton(
+                  Tooltip(
+                    message: tooltip,
+                    child: TextButton.icon(
                       icon: const Icon(Icons.refresh_rounded),
-                      tooltip: tooltip,
+                      label: Text(
+                          constraints.maxWidth >= 420 ? 'この試合を作り直す' : '作り直す'),
                       onPressed: recreate,
                     ),
+                  ),
                   Tooltip(
                     message: _resolveRoundActionTooltip(isRecalc: false),
                     child: FilledButton.icon(
@@ -748,7 +742,7 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('MATCH $sessionIndex を削除しました'),
+          content: Text('第$sessionIndex試合を削除しました'),
           behavior: SnackBarBehavior.floating,
           action: SnackBarAction(
             label: '元に戻す',

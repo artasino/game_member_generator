@@ -172,7 +172,7 @@ void main() {
     expect(
         (await repositories.playerRepository.getAll()).single.lateArrivalRound,
         5);
-    expect(find.text('MATCH 5から参加'), findsWidgets);
+    expect(find.text('第5試合から参加'), findsWidgets);
   });
 
   testWidgets('long press can set and clear late arrival', (tester) async {
