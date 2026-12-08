@@ -35,10 +35,4 @@ abstract final class AppColors {
   /// 1回休みの印と、育児担当の印。
   static const oneRoundRest = Color(0xFF795548);
   static const childcare = Color(0xFFFF9800);
-
-  /// 試合画面のコート図。
-  static const courtGreen = Color(0xFF2F8F5B);
-  static const courtGreenDark = Color(0xFF237347);
-  static const courtLine = Colors.white;
-  static const courtNetMesh = Color(0xFFCFD8E3);
 }

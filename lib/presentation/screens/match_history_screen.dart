@@ -42,9 +42,6 @@ class MatchHistoryScreen extends StatefulWidget {
 
 class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
   static const _coachMarkKey = 'coach_mark_swap_mode_v1_shown';
-
-  /// 試合画面のコートの見せ方（コート図／従来のカード）。
-  static const _courtStyleKey = 'gmg.matchCourtStyle';
   static const _kPostGenerateCooldown = Duration(milliseconds: 900);
 
   int? _currentIndex;
@@ -53,32 +50,9 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
   bool _isVisible = false;
   bool _isActionCoolingDown = false;
   Timer? _cooldownTimer;
-  CourtStyle _courtStyle = CourtStyle.court;
 
   late final SessionNotifier _sessionNotifier;
   bool _providersBound = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadCourtStyle();
-  }
-
-  Future<void> _loadCourtStyle() async {
-    final prefs = await SharedPreferences.getInstance();
-    final style = CourtStyle.fromName(prefs.getString(_courtStyleKey));
-    if (mounted && style != _courtStyle) {
-      setState(() => _courtStyle = style);
-    }
-  }
-
-  Future<void> _toggleCourtStyle() async {
-    final next =
-        _courtStyle == CourtStyle.court ? CourtStyle.classic : CourtStyle.court;
-    setState(() => _courtStyle = next);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_courtStyleKey, next.name);
-  }
 
   @override
   void didChangeDependencies() {
@@ -309,8 +283,6 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
             await _showSwapSourceSelector(session);
           } else if (value == 'copy_session' && session != null) {
             await _copySession(session);
-          } else if (value == 'court_style') {
-            await _toggleCourtStyle();
           } else if (value == 'clear_history') {
             await _showClearConfirm(context);
           } else if (value == 'delete_session') {
@@ -337,17 +309,6 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                     title: Text('組み合わせをコピー'),
                   ),
                 ),
-              PopupMenuItem(
-                value: 'court_style',
-                child: ListTile(
-                  leading: Icon(_courtStyle == CourtStyle.court
-                      ? Icons.view_agenda_outlined
-                      : Icons.sports_tennis),
-                  title: Text(_courtStyle == CourtStyle.court
-                      ? '従来の表示に切り替え'
-                      : 'コート図の表示に切り替え'),
-                ),
-              ),
               const PopupMenuItem(
                 value: 'delete_session',
                 child: ListTile(
@@ -461,7 +422,6 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                       onPlayerTap: (p) => _handleTap(session, p),
                       onPlayerLongPress: (p) =>
                           setState(() => _selectedPlayer = p),
-                      style: _courtStyle,
                     ),
                   );
                 }),
