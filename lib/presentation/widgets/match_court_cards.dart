@@ -21,6 +21,18 @@ Color _getMatchTypeColor(MatchType type) {
 /// カードの見出しと VS の行の高さ（文字の大きさに対する倍率）。
 const double _lineHeight = 1.2;
 
+/// ペアを組んだ回数を出す場所。
+enum PairInfoPlacement {
+  /// 出さない。
+  none,
+
+  /// チームの左右（縦向きの画面）。
+  side,
+
+  /// チームの下（横向きの画面）。
+  below,
+}
+
 /// 名前の文字の大きさ（画面上の大きさ）から、コートカードの各部の寸法を決める。
 ///
 /// 試合画面は体育館で離れて見るため、使える広さの中で名前がいちばん大きく
@@ -35,14 +47,18 @@ class CourtCardMetrics {
   /// 端末の文字サイズ設定の倍率。
   final double textScale;
 
-  /// 1列に並べるか（カード左右の余白をなくす）。
+  /// 1列に並べるか。
   final bool singleColumn;
+
+  /// ペアを組んだ回数を出す場所。
+  final PairInfoPlacement pairInfo;
 
   const CourtCardMetrics({
     required this.nameSize,
     required this.scale,
     required this.textScale,
     required this.singleColumn,
+    this.pairInfo = PairInfoPlacement.side,
   });
 
   /// [Text] に渡す名前の fontSize。
@@ -69,6 +85,23 @@ class CourtCardMetrics {
   double get tagGap => max(4 * scale, nameSize * 0.15);
   double get teamHeight => tagHeight * 2 + tagGap;
 
+  /// 回数の印（ペアの回数・同じ4人の回数）の文字の画面上の大きさ。
+  double get countSize => labelSize * 0.75;
+  double get countFontSize => countSize / textScale;
+  double get countVerticalPadding => countSize * 0.15;
+  double get countHeight =>
+      countSize * _lineHeight + countVerticalPadding * 2 + badgeBorder * 2;
+  double get countGap => 2 * scale;
+
+  /// チームの左右に置く、ペアの回数の欄の幅。
+  double get sidePairWidth =>
+      pairInfo == PairInfoPlacement.side ? max(22 * scale, countSize * 1.9) : 0;
+
+  /// 名前2人分と、その下のペアの回数を合わせた高さ。
+  double get teamBlockHeight =>
+      teamHeight +
+      (pairInfo == PairInfoPlacement.below ? tagGap + countHeight : 0);
+
   double get headerVerticalPadding => 4 * scale;
 
   /// 見出しの下線の太さ。
@@ -80,15 +113,16 @@ class CourtCardMetrics {
   double get bodyPadding => 8 * scale;
 
   double get vsHorizontalPadding => 8 * scale;
-  double get vsWidth => vsHorizontalPadding * 2 + labelSize * 1.4;
+  double get vsWidth =>
+      vsHorizontalPadding * 2 + max(labelSize * 1.4, countSize * 1.9);
   double get vsTextHeight => labelSize * _lineHeight;
 
   /// カード1枚の高さ。
-  double get cardHeight => headerHeight + bodyPadding * 2 + teamHeight;
+  double get cardHeight => headerHeight + bodyPadding * 2 + teamBlockHeight;
 
   /// カードの幅から、1チームの列の幅を求める。
   double teamWidth(double cardWidth) =>
-      (cardWidth - bodyPadding * 2 - vsWidth) / 2;
+      (cardWidth - bodyPadding * 2 - vsWidth - sidePairWidth * 2) / 2;
 }
 
 /// コートの並べ方（列数）と名前の大きさ。
@@ -121,6 +155,7 @@ class CourtLayout {
     required double scale,
     required double textScale,
     required double spacing,
+    PairInfoPlacement pairInfo = PairInfoPlacement.side,
   }) {
     if (count <= 0 || width <= 0) {
       return CourtLayout(
@@ -132,6 +167,7 @@ class CourtLayout {
           scale: scale,
           textScale: textScale,
           singleColumn: true,
+          pairInfo: pairInfo,
         ),
       );
     }
@@ -149,6 +185,7 @@ class CourtLayout {
             scale: scale,
             textScale: textScale,
             singleColumn: columns == 1,
+            pairInfo: pairInfo,
           );
       bool fitsWidth(double size) {
         final m = metricsFor(size);
@@ -208,6 +245,7 @@ class CourtLayout {
           scale: scale,
           textScale: textScale,
           singleColumn: true,
+          pairInfo: pairInfo,
         ),
       );
     }
@@ -252,6 +290,11 @@ class GamesArea extends StatelessWidget {
       scale: scale,
       textScale: textScale,
       spacing: spacing,
+      pairInfo: !showPairInfo
+          ? PairInfoPlacement.none
+          : MediaQuery.orientationOf(context) == Orientation.portrait
+              ? PairInfoPlacement.side
+              : PairInfoPlacement.below,
     );
 
     return Wrap(
@@ -370,9 +413,21 @@ class GameCard extends StatelessWidget {
             padding: EdgeInsets.all(m.bodyPadding),
             child: Row(
               children: [
+                if (m.pairInfo == PairInfoPlacement.side)
+                  _SidePairInfo(
+                    count: _pairCount(game.teamA),
+                    metrics: m,
+                    alignment: Alignment.centerLeft,
+                  ),
                 Expanded(child: _buildTeam(game.teamA)),
-                _VSDivider(metrics: m),
+                _VSDivider(metrics: m, fourPlayerCount: fourPlayerCount),
                 Expanded(child: _buildTeam(game.teamB)),
+                if (m.pairInfo == PairInfoPlacement.side)
+                  _SidePairInfo(
+                    count: _pairCount(game.teamB),
+                    metrics: m,
+                    alignment: Alignment.centerRight,
+                  ),
               ],
             ),
           ),
@@ -381,30 +436,33 @@ class GameCard extends StatelessWidget {
     );
   }
 
-  Widget _buildTeam(Team team) => TeamColumn(
-        team: team,
-        metrics: metrics,
-        selectedPlayer: selectedPlayer,
-        onPlayerTap: onPlayerTap,
-        onPlayerLongPress: onPlayerLongPress,
-      );
-
-  /// 2回目以上の組み合わせだけを「2回目」のように示す。
-  /// 1回目（初めて）は表示しない。
-  List<String> _repeatLabels() {
-    if (!showPairInfo) return const [];
-    final pairA = _pairCount(game.teamA);
-    final pairB = _pairCount(game.teamB);
-    return [
-      if (pairA > 1) '左ペア$pairA回目',
-      if (fourPlayerCount > 1) '同じ4人$fourPlayerCount回目',
-      if (pairB > 1) '右ペア$pairB回目',
-    ];
+  Widget _buildTeam(Team team) {
+    final column = TeamColumn(
+      team: team,
+      metrics: metrics,
+      selectedPlayer: selectedPlayer,
+      onPlayerTap: onPlayerTap,
+      onPlayerLongPress: onPlayerLongPress,
+    );
+    if (metrics.pairInfo != PairInfoPlacement.below) return column;
+    final count = _pairCount(team);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        column,
+        SizedBox(height: metrics.tagGap),
+        SizedBox(
+          height: metrics.countHeight,
+          child: count > 0
+              ? _CountBadge(count: count, metrics: metrics, showIcon: true)
+              : null,
+        ),
+      ],
+    );
   }
 
   Widget _buildHeader() {
     final m = metrics;
-    final repeats = _repeatLabels();
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: 12 * scale,
@@ -420,39 +478,21 @@ class GameCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Text(
-            '第${index + 1}コート',
-            maxLines: 1,
-            style: TextStyle(
-              color: AppColors.text,
-              fontSize: m.labelFontSize,
-              height: _lineHeight,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final label in repeats)
-                      Padding(
-                        padding: EdgeInsets.only(left: 6 * scale),
-                        child: _HeaderBadge(
-                          label: label,
-                          color: Colors.orange.shade900,
-                          metrics: m,
-                        ),
-                      ),
-                  ],
-                ),
+          Flexible(
+            flex: 1000,
+            child: Text(
+              '第${index + 1}コート',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: AppColors.text,
+                fontSize: m.labelFontSize,
+                height: _lineHeight,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
+          const Spacer(),
           const SizedBox(width: 8),
           Tooltip(
             message: game.type.japaneseName,
@@ -510,15 +550,105 @@ class _HeaderBadge extends StatelessWidget {
   }
 }
 
+/// ペアを組んだ回数の印（この試合を含む）。1回目は灰色、2回目以上はオレンジ。
+class _CountBadge extends StatelessWidget {
+  final int count;
+  final CourtCardMetrics metrics;
+  final bool showIcon;
+
+  const _CountBadge({
+    required this.count,
+    required this.metrics,
+    this.showIcon = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final m = metrics;
+    final color = count > 1 ? Colors.orange.shade700 : Colors.grey;
+    return Tooltip(
+      message: 'このペアで組んだ回数（この試合を含む）',
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: m.countSize * 0.5,
+          vertical: m.countVerticalPadding,
+        ),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(m.countSize * 0.4),
+          border: Border.all(
+            color: color.withValues(alpha: 0.4),
+            width: CourtCardMetrics.badgeBorder,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (showIcon) ...[
+              Icon(Icons.people_alt_outlined,
+                  size: m.countSize * _lineHeight, color: color),
+              SizedBox(width: m.countSize * 0.3),
+            ],
+            Text(
+              '$count',
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: m.countFontSize,
+                height: _lineHeight,
+                fontWeight: FontWeight.w900,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SidePairInfo extends StatelessWidget {
+  final int count;
+  final CourtCardMetrics metrics;
+  final Alignment alignment;
+
+  const _SidePairInfo({
+    required this.count,
+    required this.metrics,
+    required this.alignment,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: metrics.sidePairWidth,
+      child: Align(
+        alignment: alignment,
+        child: count > 0
+            ? FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _CountBadge(count: count, metrics: metrics),
+              )
+            : const SizedBox.shrink(),
+      ),
+    );
+  }
+}
+
 class _VSDivider extends StatelessWidget {
   final CourtCardMetrics metrics;
 
-  const _VSDivider({required this.metrics});
+  /// この試合を含めて、同じ4人で試合をした回数。
+  final int fourPlayerCount;
+
+  const _VSDivider({required this.metrics, required this.fourPlayerCount});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final m = metrics;
+    final repeated = fourPlayerCount > 1;
+    final badgeHeight =
+        fourPlayerCount > 0 ? m.countGap * 2 + m.countHeight : 0.0;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: m.vsHorizontalPadding),
       child: Column(
@@ -533,9 +663,45 @@ class _VSDivider extends StatelessWidget {
               color: theme.colorScheme.outline.withValues(alpha: 0.4),
             ),
           ),
+          if (fourPlayerCount > 0) ...[
+            SizedBox(height: m.countGap),
+            Tooltip(
+              message: '同じ4人で試合をした回数（この試合を含む）',
+              child: Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: m.countSize * 0.45,
+                  vertical: m.countVerticalPadding,
+                ),
+                decoration: BoxDecoration(
+                  color: repeated
+                      ? Colors.orange.shade700
+                      : theme.colorScheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(m.countSize * 0.35),
+                  border: Border.all(
+                    color: repeated
+                        ? Colors.orange.shade900
+                        : theme.colorScheme.outlineVariant,
+                    width: CourtCardMetrics.badgeBorder,
+                  ),
+                ),
+                child: Text(
+                  '$fourPlayerCount',
+                  style: TextStyle(
+                    fontSize: m.countFontSize,
+                    height: _lineHeight,
+                    fontWeight: FontWeight.bold,
+                    color: repeated
+                        ? Colors.white
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(height: m.countGap),
+          ],
           Container(
             width: 1.5,
-            height: max(0.0, m.teamHeight - m.vsTextHeight),
+            height: max(0.0, m.teamBlockHeight - m.vsTextHeight - badgeHeight),
             color: theme.colorScheme.outlineVariant,
           ),
         ],

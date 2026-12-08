@@ -102,7 +102,7 @@ void main() {
         expect(find.text('通常1A'), findsOneWidget);
         expect(find.text('MD'), findsWidgets);
         expect(find.textContaining(RegExp(r'^出場 .*回$')), findsNothing);
-        expect(find.text('左ペア2回目'), findsOneWidget);
+        expect(find.byTooltip('このペアで組んだ回数（この試合を含む）'), findsWidgets);
         expect(
             tester
                 .widgetList<GameCard>(find.byType(GameCard))

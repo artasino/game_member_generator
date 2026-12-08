@@ -219,8 +219,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('only repeated pairs and groups are labelled, with their count',
-      (tester) async {
+  testWidgets('pair and four-player counts include this match', (tester) async {
     final first = sessionWith(2);
     // 2試合目: 第1コートは同じ4人・同じペア、第2コートは左ペアだけ同じ。
     final second = Session(2, [
@@ -231,15 +230,30 @@ void main() {
         Team(players[8], players[9]),
       ),
     ]);
-    await showCourts(tester,
-        session: first, history: [first], area: const Size(788, 600));
-    expect(find.textContaining('回目'), findsNothing);
-    expect(find.text('1'), findsNothing);
+    const pairTip = 'このペアで組んだ回数（この試合を含む）';
+    const groupTip = '同じ4人で試合をした回数（この試合を含む）';
+    String countIn(Finder tooltip) => tester
+        .widget<Text>(find.descendant(of: tooltip, matching: find.byType(Text)))
+        .data!;
 
     await showCourts(tester,
         session: second, history: [first, second], area: const Size(788, 600));
-    expect(find.text('左ペア2回目'), findsNWidgets(2));
-    expect(find.text('右ペア2回目'), findsOneWidget);
-    expect(find.text('同じ4人2回目'), findsOneWidget);
+    final pairs = find.byTooltip(pairTip);
+    expect(pairs, findsNWidgets(4));
+    expect([for (var i = 0; i < 4; i++) countIn(pairs.at(i))],
+        ['2', '2', '2', '1']);
+    final groups = find.byTooltip(groupTip);
+    expect(groups, findsNWidgets(2));
+    expect(countIn(groups.at(0)), '2');
+    expect(countIn(groups.at(1)), '1');
+  });
+
+  testWidgets('landscape shows the pair count under each team', (tester) async {
+    final session = sessionWith(2);
+    await showCourts(tester, session: session, area: const Size(1148, 560));
+    expect(firstCard(tester).metrics.pairInfo, PairInfoPlacement.below);
+    final badge = find.byTooltip('このペアで組んだ回数（この試合を含む）').first;
+    final name = find.text(players[1].name);
+    expect(tester.getRect(badge).top, greaterThan(tester.getRect(name).bottom));
   });
 }
