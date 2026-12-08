@@ -21,6 +21,10 @@ Color _getMatchTypeColor(MatchType type) {
 /// カードの見出しと VS の行の高さ（文字の大きさに対する倍率）。
 const double _lineHeight = 1.2;
 
+/// 名前の札の行の高さ（文字の大きさに対する倍率）。
+/// 札の上下の余白を詰め、同じ高さで名前を大きく見せる。
+const double _nameLineHeight = 1.25;
+
 /// ペアを組んだ回数を出す場所。
 enum PairInfoPlacement {
   /// 出さない。
@@ -80,7 +84,7 @@ class CourtCardMetrics {
   double get tagHorizontalPadding => 8 * scale;
   double get tagHeight => max(
         MatchHistoryLayoutTokens.playerTagHeightBase * scale,
-        nameSize * 1.5 + tagBorder * 2,
+        nameSize * _nameLineHeight + tagBorder * 2,
       );
   double get tagGap => max(4 * scale, nameSize * 0.15);
   double get teamHeight => tagHeight * 2 + tagGap;
@@ -127,8 +131,33 @@ class CourtCardMetrics {
 
 /// コートの並べ方（列数）と名前の大きさ。
 class CourtLayout {
-  /// この文字数の名前が、縮めずに札に収まる大きさまでにする。
+  /// この文字数の名前が、縮めずに札に収まる大きさまでにする（既定）。
   static const double typicalNameLength = 4;
+
+  /// 名前の幅の見積もりの上限と下限（全角の文字数）。
+  /// 上限より長い名前は、札の中で縮めて見せる。
+  static const double maxNameLength = 4;
+  static const double minNameLength = 2;
+
+  /// 名前の幅を全角の文字数で見積もる。半角の英数字や空白は全角の6割とする。
+  static double nameWidthUnits(String name) {
+    var units = 0.0;
+    for (final rune in name.trim().runes) {
+      final halfWidth = rune < 0x2E80 || (rune >= 0xFF61 && rune <= 0xFF9F);
+      units += halfWidth ? 0.6 : 1.0;
+    }
+    return units;
+  }
+
+  /// 試合に出る全員の名前から、札の幅の見積もりに使う文字数を決める。
+  /// 全員の名前が短ければ、その分だけ名前を大きくできる。
+  static double nameLengthFor(Iterable<String> names) {
+    var longest = 0.0;
+    for (final name in names) {
+      longest = max(longest, nameWidthUnits(name));
+    }
+    return longest.clamp(minNameLength, maxNameLength);
+  }
 
   /// 高さが足りず、この大きさ未満になるときはスクロールで見せる。
   static const double minNameSize = 14;
@@ -156,6 +185,7 @@ class CourtLayout {
     required double textScale,
     required double spacing,
     PairInfoPlacement pairInfo = PairInfoPlacement.side,
+    double nameLength = typicalNameLength,
   }) {
     if (count <= 0 || width <= 0) {
       return CourtLayout(
@@ -191,7 +221,7 @@ class CourtLayout {
         final m = metricsFor(size);
         final inner =
             m.teamWidth(cardWidth) - (m.tagHorizontalPadding + m.tagBorder) * 2;
-        return inner >= size * typicalNameLength;
+        return inner >= size * nameLength;
       }
 
       bool fits(double size) =>
@@ -295,6 +325,12 @@ class GamesArea extends StatelessWidget {
           : MediaQuery.orientationOf(context) == Orientation.portrait
               ? PairInfoPlacement.side
               : PairInfoPlacement.below,
+      nameLength: CourtLayout.nameLengthFor(session.games.expand((g) => [
+            g.teamA.player1.name,
+            g.teamA.player2.name,
+            g.teamB.player1.name,
+            g.teamB.player2.name,
+          ])),
     );
 
     return Wrap(
@@ -836,7 +872,7 @@ class PlayerTag extends StatelessWidget {
           // 縮めた長い名前の札も、ほかの札と同じ高さにする。
           minHeight: max(
             MatchHistoryLayoutTokens.playerTagHeightBase * scale,
-            MediaQuery.textScalerOf(context).scale(fontSize) * 1.5 +
+            MediaQuery.textScalerOf(context).scale(fontSize) * _nameLineHeight +
                 borderWidth * 2,
           ),
         ),
@@ -854,7 +890,7 @@ class PlayerTag extends StatelessWidget {
           name: player.name,
           style: TextStyle(
             fontSize: fontSize,
-            height: 1.5,
+            height: _nameLineHeight,
             fontWeight: FontWeight.w600,
             color: isSelected ? Colors.white : AppColors.text,
           ),
