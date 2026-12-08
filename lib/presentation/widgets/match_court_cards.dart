@@ -636,6 +636,18 @@ class TeamColumn extends StatelessWidget {
   }
 }
 
+/// 札の背景に重ねる性別の色の濃さ。遠くからでも男女を見分けられるようにする。
+const double _tagBackgroundAlpha = 0.18;
+
+/// 札の枠線の太さ。枠線は性別の色で描く。
+const double _tagBorderWidth = 2;
+
+/// 長い名前を縮めるときの下限（元の大きさに対する割合）。
+const double _minNameScale = 0.7;
+
+/// 長い名前を縮めるときの下限（論理ピクセル）。
+const double _minNameFontSize = 14;
+
 class PlayerTag extends StatelessWidget {
   final Player player;
   final bool isSelected;
@@ -666,6 +678,7 @@ class PlayerTag extends StatelessWidget {
             _adaptivePlayerTextScale(maxWidth);
     final horizontalPadding =
         min((preferredFontSize == null ? 12 : 8) * scale, maxWidth / 2);
+    final borderWidth = _tagBorderWidth * scale;
 
     return InkWell(
       onTap: onTap,
@@ -682,26 +695,24 @@ class PlayerTag extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: isSelected
-              ? AppColors.selected
-              : genderColor.withValues(alpha: 0.1),
+              ? AppColors.primary
+              : genderColor.withValues(alpha: _tagBackgroundAlpha),
           borderRadius: BorderRadius.circular(8 * scale),
           border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.outline,
-            width: isSelected ? 2 : 1,
+            color: isSelected ? AppColors.primary : genderColor,
+            width: borderWidth,
           ),
         ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            player.name,
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: fontSize,
-              height: preferredFontSize == null ? null : 1.5,
-              fontWeight: FontWeight.w600,
-              color: AppColors.text,
-            ),
+        child: _FittedName(
+          name: player.name,
+          style: TextStyle(
+            fontSize: fontSize,
+            height: preferredFontSize == null ? null : 1.5,
+            fontWeight: FontWeight.w600,
+            color: isSelected ? Colors.white : AppColors.text,
           ),
+          minFontSize: max(fontSize * _minNameScale, _minNameFontSize),
+          availableWidth: maxWidth - (horizontalPadding + borderWidth) * 2,
         ),
       ),
     );
@@ -713,6 +724,46 @@ class PlayerTag extends StatelessWidget {
       return 0.85;
     }
     return 1.0;
+  }
+}
+
+/// 選手名を枠の幅に合わせて縮める。[minFontSize] より小さくはせず、
+/// それでも収まらない分は省略記号で切る。
+class _FittedName extends StatelessWidget {
+  final String name;
+  final TextStyle style;
+  final double minFontSize;
+  final double availableWidth;
+
+  const _FittedName({
+    required this.name,
+    required this.style,
+    required this.minFontSize,
+    required this.availableWidth,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Text(
+      name,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
+    final maxShrink = max(1.0, style.fontSize! / minFontSize);
+    // 元の大きさで描いた名前を、最大 maxShrink 分の1まで縮める。
+    // その幅にも収まらない分は Text が省略記号で切る。
+    // 札の幅を揃える処理が内在サイズを使うため、LayoutBuilder は使わない。
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: max(0.0, availableWidth) * maxShrink,
+        ),
+        child: text,
+      ),
+    );
   }
 }
 
