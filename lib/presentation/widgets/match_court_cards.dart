@@ -505,12 +505,16 @@ class GameCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TeamColumn(
-            team: team,
-            metrics: m,
-            selectedPlayer: selectedPlayer,
-            onPlayerTap: onPlayerTap,
-            onPlayerLongPress: onPlayerLongPress,
+          // 右上に回数を出すときは、名前がその下に潜らないよう幅を空けておく。
+          Padding(
+            padding: EdgeInsets.only(right: m.cornerCountWidth),
+            child: TeamColumn(
+              team: team,
+              metrics: m,
+              selectedPlayer: selectedPlayer,
+              onPlayerTap: onPlayerTap,
+              onPlayerLongPress: onPlayerLongPress,
+            ),
           ),
           if (m.pairInfo == PairInfoPlacement.below) ...[
             SizedBox(height: m.countGap),
@@ -538,6 +542,8 @@ class GameCard extends StatelessWidget {
     );
     if (m.pairInfo != PairInfoPlacement.corner || count < 2) return panel;
     return Stack(
+      // 囲みは右上の表示があってもチームの幅いっぱいに広げる。
+      fit: StackFit.passthrough,
       children: [
         panel,
         Positioned(
@@ -628,18 +634,20 @@ class GameCard extends StatelessWidget {
                 ),
               ),
             ),
-            const Spacer(),
-            // 同じ4人の試合は、2回目以上のときだけ知らせる。
-            if (fourPlayerCount > 1)
-              Flexible(
-                flex: 1000,
-                child: _CountText(
-                  tooltip: _groupCountTooltip,
-                  label: '同じ4人',
-                  count: fourPlayerCount,
-                  metrics: m,
-                ),
-              ),
+            // 同じ4人の試合は、2回目以上のときだけ右端に知らせる。
+            Expanded(
+              child: fourPlayerCount > 1
+                  ? Align(
+                      alignment: Alignment.centerRight,
+                      child: _CountText(
+                        tooltip: _groupCountTooltip,
+                        label: '同じ4人',
+                        count: fourPlayerCount,
+                        metrics: m,
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
           ],
         ),
       ),
