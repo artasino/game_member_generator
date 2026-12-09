@@ -607,7 +607,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       historyNotifier.getPlayerStatsPoolUpToSession(1);
 
-      await historyNotifier.swapPlayers(
+      final firstChanges = await historyNotifier.swapPlayers(
         historyNotifier.sessions.single,
         men[0],
         women[0],
@@ -616,12 +616,15 @@ void main() {
         sessionRepo.sessions.single.games.first.type,
         MatchType.fixedDoubles,
       );
+      expect(firstChanges.map((c) => (c.courtNumber, c.from, c.to)),
+          [(1, MatchType.maleDoubles, MatchType.fixedDoubles)]);
 
-      await historyNotifier.swapPlayers(
+      final secondChanges = await historyNotifier.swapPlayers(
         historyNotifier.sessions.single,
         men[2],
         women[1],
       );
+      expect(secondChanges.single.message, '第1コートが混合ダブルスに変わりました');
       final saved = Session.fromJson(sessionRepo.sessions.single.toJson());
       expect(saved.games.map((game) => game.type), [
         MatchType.mixedDoubles,
@@ -649,6 +652,15 @@ void main() {
       expect(historyNotifier.playerStatsPool.getPlayer('m2').stats.typeCounts, {
         MatchType.fixedDoubles: 1,
       });
+      // 男女の構成が変わらない入れ替えでは通知しない。
+      expect(
+        await historyNotifier.swapPlayers(
+          historyNotifier.sessions.single,
+          men[1],
+          men[3],
+        ),
+        isEmpty,
+      );
     });
 
     test('コート内の交代で男女別ペアになった試合はFDにする', () {

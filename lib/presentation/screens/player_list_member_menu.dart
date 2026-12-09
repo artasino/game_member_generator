@@ -84,49 +84,14 @@ extension _PlayerMemberMenu on _PlayerListScreenState {
 
   Future<void> _showLateArrivalDialog(
       BuildContext context, Player player) async {
-    final formKey = GlobalKey<FormState>();
-    var arrivalText =
-        (player.lateArrivalRound ?? (_sessionNotifier.sessions.length + 1))
-            .toString();
+    final sessions = _sessionNotifier.sessions;
     final result = await showDialog<({int? round})>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('${player.name}さんの遅刻設定'),
-        scrollable: true,
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            initialValue: arrivalText,
-            decoration: const InputDecoration(labelText: '何試合目から参加'),
-            keyboardType: TextInputType.number,
-            onChanged: (value) => arrivalText = value,
-            validator: (value) => _validateArrivalRound(
-                player, int.tryParse(value?.trim() ?? '')),
-          ),
-        ),
-        actions: [
-          AppActionButton(
-            label: 'キャンセル',
-            onPressed: () => Navigator.pop(dialogContext),
-            isPrimary: false,
-          ),
-          if (player.lateArrivalRound != null)
-            AppActionButton(
-              label: '遅刻を解除',
-              onPressed: () => Navigator.pop(dialogContext, (round: null)),
-              isPrimary: false,
-            ),
-          AppActionButton(
-            label: '保存',
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                Navigator.pop(
-                    dialogContext, (round: int.parse(arrivalText.trim())));
-              }
-            },
-            isPrimary: true,
-          ),
-        ],
+      builder: (_) => _LateArrivalDialog(
+        player: player,
+        // 次に作る試合の番号。
+        nextRound: sessions.isEmpty ? 1 : sessions.last.index + 1,
+        validate: (round) => _validateArrivalRound(player, round),
       ),
     );
     if (!mounted || result == null) return;
@@ -223,6 +188,109 @@ extension _PlayerMemberMenu on _PlayerListScreenState {
           ],
         );
       },
+    );
+  }
+}
+
+/// 遅刻の参加開始を設定するダイアログ。「次の試合から」「その次から」を選ぶか、
+/// 試合番号を直接入力する。
+class _LateArrivalDialog extends StatefulWidget {
+  final Player player;
+  final int nextRound;
+  final String? Function(int? round) validate;
+
+  const _LateArrivalDialog({
+    required this.player,
+    required this.nextRound,
+    required this.validate,
+  });
+
+  @override
+  State<_LateArrivalDialog> createState() => _LateArrivalDialogState();
+}
+
+class _LateArrivalDialogState extends State<_LateArrivalDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final _controller = TextEditingController(
+    text: (widget.player.lateArrivalRound ?? widget.nextRound).toString(),
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final presets = [
+      (label: '次の試合から', round: widget.nextRound),
+      (label: 'その次から', round: widget.nextRound + 1),
+    ];
+    return AlertDialog(
+      title: Text('${widget.player.name}さんの遅刻設定'),
+      scrollable: true,
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ListenableBuilder(
+              listenable: _controller,
+              builder: (context, _) => Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final preset in presets)
+                    ChoiceChip(
+                      label: Text('${preset.label}（第${preset.round}試合）'),
+                      selected: _controller.text.trim() == '${preset.round}',
+                      onSelected: (_) {
+                        _controller.text = '${preset.round}';
+                        _formKey.currentState?.validate();
+                      },
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _controller,
+              decoration: const InputDecoration(
+                labelText: '何試合目から参加',
+                helperText: '番号を直接入力することもできます',
+              ),
+              keyboardType: TextInputType.number,
+              validator: (value) =>
+                  widget.validate(int.tryParse(value?.trim() ?? '')),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        AppActionButton(
+          label: 'キャンセル',
+          onPressed: () => Navigator.pop(context),
+          isPrimary: false,
+        ),
+        if (widget.player.lateArrivalRound != null)
+          AppActionButton(
+            label: '遅刻を解除',
+            onPressed: () => Navigator.pop(context, (round: null)),
+            isPrimary: false,
+          ),
+        AppActionButton(
+          label: '保存',
+          onPressed: () {
+            if (_formKey.currentState!.validate()) {
+              Navigator.pop(
+                  context, (round: int.parse(_controller.text.trim())));
+            }
+          },
+          isPrimary: true,
+        ),
+      ],
     );
   }
 }

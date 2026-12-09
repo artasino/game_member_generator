@@ -554,10 +554,21 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
     if (_selectedPlayer == null) {
       return;
     }
+    var changes = const <CourtTypeChange>[];
     if (_selectedPlayer!.id != p.id) {
-      await _sessionNotifier.swapPlayers(session, _selectedPlayer!, p);
+      changes =
+          await _sessionNotifier.swapPlayers(session, _selectedPlayer!, p);
     }
+    if (!mounted) return;
     setState(() => _selectedPlayer = null);
+    // 男女の構成が変わって試合タイプが変わったコートだけ知らせる。
+    if (changes.isNotEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(changes.map((c) => c.message).join('\n'))),
+        );
+    }
   }
 
   void _showSettings(bool isRecalc) async {

@@ -30,6 +30,23 @@ typedef ConfirmMatchAlternatives = Future<bool?> Function(
   List<AdditionalRest> additionalRests,
 );
 
+/// 手動の入れ替えで試合タイプが変わったコート。
+class CourtTypeChange {
+  /// コートの番号（1から）。
+  final int courtNumber;
+  final MatchType from;
+  final MatchType to;
+
+  const CourtTypeChange({
+    required this.courtNumber,
+    required this.from,
+    required this.to,
+  });
+
+  /// 画面に出す短い通知。
+  String get message => '第$courtNumberコートが${to.japaneseName}に変わりました';
+}
+
 /// 試合履歴（セッション）の状態管理と統計計算を行うNotifier
 class SessionNotifier extends ChangeNotifier {
   final SessionHistoryRepository sessionRepository;
@@ -324,13 +341,26 @@ class SessionNotifier extends ChangeNotifier {
         return nextIndex;
       });
 
-  Future<void> swapPlayers(Session session, Player p1, Player p2) =>
+  /// 2人の選手を入れ替える。男女の構成が変わって試合タイプが変わったコートを返す。
+  Future<List<CourtTypeChange>> swapPlayers(
+          Session session, Player p1, Player p2) =>
       _serializeHistoryMutation(() async {
         final index = _sessions.indexWhere((s) => s.index == session.index);
-        if (index == -1 || !identical(session, _sessions[index])) return;
+        if (index == -1 || !identical(session, _sessions[index])) {
+          return const <CourtTypeChange>[];
+        }
         final newGames = session.games
             .map((game) => game.swapPlayers(p1, p2))
             .toList(growable: false);
+        final changes = [
+          for (var i = 0; i < newGames.length; i++)
+            if (newGames[i].type != session.games[i].type)
+              CourtTypeChange(
+                courtNumber: i + 1,
+                from: session.games[i].type,
+                to: newGames[i].type,
+              ),
+        ];
 
         final newResting = session.restingPlayers.map((player) {
           if (player.id == p1.id) return p2;
@@ -347,6 +377,7 @@ class SessionNotifier extends ChangeNotifier {
           next,
           persist: () => sessionRepository.update(updated),
         );
+        return changes;
       });
 
   Future<void> updateSession(Session session) =>
