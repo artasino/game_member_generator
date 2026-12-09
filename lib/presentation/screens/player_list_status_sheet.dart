@@ -9,21 +9,24 @@ extension _PlayerStatusSheet on _PlayerListScreenState {
           (p.lateArrivalRound != null || p.isEarlyDeparture || p.isMustRest))
       .toList();
 
-  /// 見出しの横に置く、今日の参加状態を開くボタン。該当者の人数を印で出す。
-  Widget _buildTodayStatusButton() {
+  /// 見出しの横に置く、今日の参加状態を開くボタン。該当者がいるときだけ、
+  /// 人数を文字で出す。
+  Widget? _buildTodayStatusButton() {
     final count = _playersWithTodayStatus().length;
-    return IconButton(
-      tooltip: '今日の参加状態',
-      onPressed: () => _showTodayStatusSheet(context),
-      visualDensity: VisualDensity.compact,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 32, height: 24),
-      iconSize: 20,
-      icon: Badge(
-        isLabelVisible: count > 0,
-        label: Text('$count'),
-        backgroundColor: AppColors.repeat,
-        child: const Icon(Icons.fact_check_outlined),
+    if (count == 0) return null;
+    return Tooltip(
+      message: '今日の参加状態',
+      child: TextButton(
+        onPressed: () => _showTodayStatusSheet(context),
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.repeat,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          minimumSize: const Size(0, 24),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.compact,
+          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        ),
+        child: Text('遅刻など $count人'),
       ),
     );
   }

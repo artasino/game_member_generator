@@ -134,19 +134,17 @@ class _BackupTilesState extends State<BackupTiles> {
       children: [
         ListTile(
           enabled: !_busy,
-          leading: const Icon(Icons.upload_file_outlined),
           title: const Text('バックアップを書き出す'),
-          subtitle: const Text('メンバー・試合履歴・費用・シャトル在庫を1つのファイルに保存します'),
-          trailing: const Icon(Icons.chevron_right),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+          trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
           onTap: _export,
         ),
         const Divider(height: 0),
         ListTile(
           enabled: !_busy,
-          leading: const Icon(Icons.restore_outlined),
           title: const Text('バックアップから復元'),
-          subtitle: const Text('機種変更のときなどに、書き出したファイルから元に戻します'),
-          trailing: const Icon(Icons.chevron_right),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+          trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
           onTap: _restore,
         ),
       ],

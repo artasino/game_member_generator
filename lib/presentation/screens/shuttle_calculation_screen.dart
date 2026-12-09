@@ -346,10 +346,10 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                     child: _entries.isEmpty
                         ? _buildEmptyState()
                         : ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                            padding: const EdgeInsets.only(bottom: 16),
                             itemCount: _entries.length,
                             separatorBuilder: (context, index) =>
-                                const SizedBox(height: 12),
+                                const Divider(height: 0, indent: 16),
                             itemBuilder: (context, index) =>
                                 _buildExpenseCard(index, activePlayers),
                           ),
@@ -536,18 +536,14 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
     final theme = Theme.of(context);
     final payer = activePlayers.where((p) => p.id == entry.payerId).firstOrNull;
 
+    // 箱には入れず、線で区切った行として並べる。
     return Material(
-      color: AppColors.card,
-      clipBehavior: Clip.antiAlias,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
-        side: BorderSide(color: AppColors.outline),
-      ),
+      color: Colors.transparent,
       child: InkWell(
         onTap: () =>
             _showExpenseDetailEditor(entry, activePlayers, index: index),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             children: [
               Expanded(
@@ -578,7 +574,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                       fontFamily: AppFonts.of(context).number,
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
-                      color: theme.colorScheme.primary,
+                      color: AppColors.text,
                     ),
                   ),
                   if (entry.type == ExpenseType.shuttle)
@@ -590,9 +586,6 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                     ),
                 ],
               ),
-              const SizedBox(width: 8),
-              Icon(Icons.chevron_right,
-                  size: 20, color: theme.colorScheme.outlineVariant),
             ],
           ),
         ),
