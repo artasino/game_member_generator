@@ -25,6 +25,9 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
+    // 何もないときは、画面の中央のボタンから追加できる。
+    expect(find.widgetWithText(FilledButton, '出費を追加'), findsOneWidget);
+    expect(find.text('支払調整'), findsNothing);
 
     Future<void> openCourtExpense() async {
       await tester.tap(find.text('出費を追加'));
@@ -58,7 +61,11 @@ void main() {
     expect(state!.entries.single.total, 1200);
     tester.view.physicalSize = const Size(320, 844);
     await tester.pumpAndSettle();
-    final total = find.text('合計 ¥1200');
+    // 合計は画面上部に大きく出し、ひとりあたりの金額も添える。
+    expect(find.text('合計（0人）'), findsOneWidget);
+    expect(find.text('ひとりの集金額'), findsOneWidget);
+    expect(find.text('参加者がいないため配分できない費用があります'), findsOneWidget);
+    final total = find.text('合計（0人）');
     final addExpense = find.text('出費を追加');
     final settle = find.text('支払調整');
     expect(settle.hitTestable(), findsOneWidget);

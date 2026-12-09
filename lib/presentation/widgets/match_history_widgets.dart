@@ -81,7 +81,7 @@ class MatchHistoryHeader extends StatelessWidget {
         Flexible(
           child: InkWell(
             onTap: isPastRound ? () => onIndexChange(total - 1) : null,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
             child: SizedBox(
               height: 48,
               child: Column(

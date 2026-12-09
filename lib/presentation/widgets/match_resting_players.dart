@@ -167,7 +167,7 @@ class RestingOverflowChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
             color: theme.colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.sheetTop),
             border: Border.all(color: theme.colorScheme.outline),
           ),
           child: Text(
@@ -407,7 +407,7 @@ class RestingChip extends StatelessWidget {
           color: isSelected
               ? theme.colorScheme.primaryContainer
               : color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(AppRadius.sheetTop),
           border: Border.all(
               color: isSelected
                   ? theme.colorScheme.primary

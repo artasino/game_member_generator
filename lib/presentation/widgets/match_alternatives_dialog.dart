@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_theme.dart';
+
 import '../../domain/entities/player.dart';
 import '../../domain/entities/session.dart';
 import '../../domain/services/match_alternative.dart';
@@ -50,7 +52,7 @@ class MatchAlternativesDialog extends StatelessWidget {
                   border: Border.fromBorderSide(
                     BorderSide(color: AppColors.primary, width: 2),
                   ),
-                  borderRadius: BorderRadius.all(Radius.circular(12)),
+                  borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
                 ),
                 tabs: [
                   Tab(child: Text('顔ぶれを変える案', textAlign: TextAlign.center)),
@@ -239,7 +241,7 @@ class _AlternativeRosterSummary extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: AppColors.rest,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Row(
         children: [

@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+
+import '../theme/app_theme.dart';
 import 'package:game_member_generator/domain/entities/match_type.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -41,14 +43,13 @@ class _ShuttleHistoryDialogState extends State<ShuttleHistoryDialog> {
 
     return AlertDialog(
       titlePadding: const EdgeInsets.fromLTRB(24, 24, 16, 8),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
       title: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               color: theme.colorScheme.secondaryContainer,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
             ),
             child: Icon(Icons.history_rounded,
                 color: theme.colorScheme.onSecondaryContainer),
@@ -86,7 +87,8 @@ class _ShuttleHistoryDialogState extends State<ShuttleHistoryDialog> {
                         elevation: 0,
                         margin: const EdgeInsets.only(bottom: 12),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius:
+                              BorderRadius.circular(AppRadius.sheetTop),
                           side: BorderSide(
                               color: theme.colorScheme.outlineVariant),
                         ),
@@ -190,7 +192,8 @@ class _ShuttleHistoryDialogState extends State<ShuttleHistoryDialog> {
                                         horizontal: 10, vertical: 4),
                                     decoration: BoxDecoration(
                                       color: theme.colorScheme.surfaceContainer,
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius:
+                                          BorderRadius.circular(AppRadius.sm),
                                       border: Border.all(
                                           color:
                                               theme.colorScheme.outlineVariant),

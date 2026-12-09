@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+
+import '../theme/app_theme.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../domain/entities/player.dart';
@@ -107,7 +109,7 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
                   hintText: '例: ヨネックス エアロセンサ 700',
                   prefixIcon: const Icon(Icons.drive_file_rename_outline),
                   border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16)),
+                      borderRadius: BorderRadius.circular(AppRadius.xl)),
                   filled: true,
                 ),
               ),
@@ -124,7 +126,7 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
                         prefixIcon: const Icon(Icons.payments_outlined),
                         suffixText: '円',
                         border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16)),
+                            borderRadius: BorderRadius.circular(AppRadius.xl)),
                       ),
                       keyboardType: TextInputType.number,
                     ),
@@ -152,7 +154,7 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.person_outline),
                   border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16)),
+                      borderRadius: BorderRadius.circular(AppRadius.xl)),
                   filled: true,
                 ),
                 items: [
@@ -188,7 +190,7 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.all(16),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16)),
+                      borderRadius: BorderRadius.circular(AppRadius.xl)),
                 ),
               ),
             ],
@@ -214,14 +216,13 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
 
     return AlertDialog(
       titlePadding: const EdgeInsets.fromLTRB(24, 24, 16, 8),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
       title: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               color: theme.colorScheme.primaryContainer,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
             ),
             child: Icon(Icons.inventory_2_rounded,
                 color: theme.colorScheme.onPrimaryContainer),
@@ -268,7 +269,8 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
                         elevation: 0,
                         margin: const EdgeInsets.only(bottom: 12),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius:
+                              BorderRadius.circular(AppRadius.sheetTop),
                           side: BorderSide(
                               color: theme.colorScheme.outlineVariant),
                         ),
@@ -329,7 +331,8 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
                                                 color: theme.colorScheme
                                                     .surfaceContainerHighest,
                                                 borderRadius:
-                                                    BorderRadius.circular(6),
+                                                    BorderRadius.circular(
+                                                        AppRadius.tag),
                                               ),
                                               child: Text(
                                                 payer.name,
@@ -397,9 +400,12 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
               style: TextStyle(
                   color: theme.colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w500)),
-          const SizedBox(height: 8),
-          Text('右上の「＋」から追加してください',
-              style: TextStyle(color: theme.colorScheme.outline, fontSize: 12)),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: () => _showAddEditDialog(),
+            icon: const Icon(Icons.add),
+            label: const Text('在庫を追加'),
+          ),
         ],
       ),
     );
