@@ -21,6 +21,12 @@ import '../../session_notifier_test.dart'
         MockPlayerRepository,
         MockSessionHistoryRepository;
 
+/// 選んだコートの一覧の中の、形式の略語。
+Finder selectedCourt(String label) => find.descendant(
+      of: find.byKey(const ValueKey('selected-courts')),
+      matching: find.text(label),
+    );
+
 void main() {
   testWidgets('switching the resting partner changes the available match type',
       (tester) async {
@@ -89,9 +95,8 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    ActionChip chip(String label) => tester.widget(
-          find.widgetWithText(ActionChip, label),
-        );
+    OutlinedButton chip(String label) =>
+        tester.widget(find.byKey(ValueKey('add-court-$label')));
     expect(find.text('試合の設定'), findsOneWidget);
 
     await choose('男性0が休む');
@@ -101,7 +106,7 @@ void main() {
     await choose('女性0が休む');
     expect(chip('MD').onPressed, isNotNull);
     expect(chip('WD').onPressed, isNull);
-    await tester.tap(find.widgetWithText(ActionChip, 'MD'));
+    await tester.tap(find.byKey(const ValueKey('add-court-MD')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('スタート'));
     await tester.pumpAndSettle();
@@ -171,7 +176,7 @@ void main() {
     final summary = find.textContaining('同時出場制限による選外候補');
     expect(reset, findsNothing);
     expect(find.byType(DropdownButton<String>), findsNothing);
-    expect(find.widgetWithText(InputChip, 'MD'), findsOneWidget);
+    expect(selectedCourt('MD'), findsOneWidget);
 
     await tester.tap(summary);
     await tester.pumpAndSettle();
@@ -183,8 +188,8 @@ void main() {
     await tester.tap(find.text('適用'));
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(InputChip, 'MD'), findsNothing);
-    expect(find.widgetWithText(InputChip, 'FD'), findsOneWidget);
+    expect(selectedCourt('MD'), findsNothing);
+    expect(selectedCourt('FD'), findsOneWidget);
     expect(tester.widget<Text>(summary).data, endsWith('男性0'));
     await tester.tap(summary);
     await tester.pumpAndSettle();
@@ -194,8 +199,8 @@ void main() {
     await tester.tap(find.text('適用'));
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(InputChip, 'MD'), findsOneWidget);
-    expect(find.widgetWithText(InputChip, 'FD'), findsNothing);
+    expect(selectedCourt('MD'), findsOneWidget);
+    expect(selectedCourt('FD'), findsNothing);
     expect(reset, findsNothing);
   });
 

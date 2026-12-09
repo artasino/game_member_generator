@@ -10,8 +10,9 @@ import 'match_history_screen.dart' show LayoutScale;
 
 /// 試合の組み合わせだけを画面いっぱいに映す「試合ボード」。
 ///
-/// 体育館で離れて見るとき用。上下の帯・休憩欄・ボタンを隠し、空いた分だけ
-/// 名前を大きくする。見るだけの画面なので、選手の入れ替えはしない。
+/// 体育館で離れて見るとき用。上下の帯とボタンを隠し、空いた分だけ
+/// 名前を大きくする。休憩中の人も、下に大きめの文字で並べる。
+/// 見るだけの画面なので、選手の入れ替えはしない。
 class MatchBoardScreen extends StatefulWidget {
   /// 映す試合の番号（[Session.index]）。
   final int sessionIndex;
@@ -119,6 +120,19 @@ class _MatchBoardScreenState extends State<MatchBoardScreen> {
                           );
                         }),
                 ),
+                if (session != null && session.restingPlayers.isNotEmpty)
+                  RestingFontScale(
+                    scale: 1.25,
+                    child: RestingContainer(
+                      session: session,
+                      pool:
+                          notifier.getPlayerStatsPoolUpToSession(session.index),
+                      scale: 1,
+                      maxWidth: MediaQuery.sizeOf(context).width,
+                      onPlayerTap: (_) {},
+                      onPlayerLongPress: (_) {},
+                    ),
+                  ),
               ],
             );
           },
