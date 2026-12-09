@@ -77,21 +77,21 @@ void main() {
     expect(nameScale(tester, 'ABC'), moreOrLessEquals(1));
   });
 
-  testWidgets('long name shrinks no further than 70% and is ellipsized',
+  testWidgets('long name shrinks no further than 85% and is ellipsized',
       (tester) async {
     const name = 'ABCDEFGHIJKLMNOPQRST';
     await pumpTag(tester, name: name);
 
-    // 枠に収めるには 128 / 400 まで縮める必要があるが、7割で止まる。
-    expect(nameScale(tester, name), moreOrLessEquals(0.7, epsilon: 0.01));
+    // 枠に収めるには 127 / 400 まで縮める必要があるが、85% で止まる。
+    expect(nameScale(tester, name), moreOrLessEquals(0.85, epsilon: 0.01));
     final paragraph = tester.renderObject<RenderParagraph>(find.text(name));
     expect(paragraph.didExceedMaxLines, isTrue);
   });
 
   testWidgets('slightly long name shrinks to fit without ellipsis',
       (tester) async {
-    // 枠からはみ出すが、7割まで縮めれば収まる長さ。
-    const name = 'ABCDEFGH';
+    // 枠からはみ出すが、85% まで縮めれば収まる長さ。
+    const name = 'ABCDEFG';
     await pumpTag(tester, name: name);
 
     // 名前の幅は 150 - 余白 6 * 2 - 性別の線 5 - 線との間 6 = 127。

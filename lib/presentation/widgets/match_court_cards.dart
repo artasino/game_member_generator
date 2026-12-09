@@ -821,7 +821,10 @@ class TeamColumn extends StatelessWidget {
 }
 
 /// 長い名前を縮めるときの下限（元の大きさに対する割合）。
-const double _minNameScale = 0.7;
+///
+/// 札の幅は4文字の名前が収まるように決める。「鈴木 健太」のように間に
+/// 空白がある4文字までは少しだけ縮めて収め、5文字以上は縮めずに省略する。
+const double _minNameScale = 0.85;
 
 /// 長い名前を縮めるときの下限（論理ピクセル）。
 const double _minNameFontSize = 14;
