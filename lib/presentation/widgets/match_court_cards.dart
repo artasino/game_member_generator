@@ -498,7 +498,7 @@ class GameCard extends StatelessWidget {
         vertical: m.panelVerticalPadding,
       ),
       decoration: BoxDecoration(
-        color: AppColors.courtSide,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(10 * scale),
       ),
       child: Column(
