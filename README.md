@@ -35,7 +35,7 @@ flutter run -d chrome
 
 `master` 宛てのPRでは、GitHub Actionsで整形・静的解析・Flutterテストを実行します。Windows版のビルドは、`windows/` や `pubspec.yaml`・`pubspec.lock` が変わったPRだけで実行します。リリースのときは毎回ビルドします。
 
-配布版を公開するには、[`release/next.md`](release/next.md) の `# vX.Y.Z` の行を次の番号に変え、その下の「変更概要」を書き換えて `master` にマージします。[リリース用ワークフロー](.github/workflows/release.yml) がその番号でタグとリリースを作り、[公開用ワークフロー](.github/workflows/deploy_firebase_hosting.yml) を呼びます。公開用ワークフローはWeb版とWindows版をビルドし、Web版をFirebase Hostingに公開して、Windows版のZIPをリリースに添付します。同じ番号のリリースがすでにあるときは何もせず、最新より小さい番号のときは止まります。
+配布版を公開するには、[`release/next.md`](release/next.md) の `# vX.Y.Z` の行を次の番号に変え、その下の「変更概要」を書き換えて `master` にマージします。[リリース用ワークフロー](.github/workflows/release.yml) がその番号でタグとリリースを作り、[公開用ワークフロー](.github/workflows/deploy_firebase_hosting.yml) を呼びます。公開用ワークフローはWeb版とWindows版をビルドし、Web版をFirebase Hostingに公開して、Windows版のZIPをリリースに添付します。同じ番号のリリースがすでにあるときは何もせず、最新より小さい番号のときは止まります。公開が途中で失敗したときは、Actions の **Release** を手で実行すると、`release/next.md` の番号のリリースを公開し直します。
 
 GitHubの **Releases** でバージョンタグ（例 `v2.4.0`）を指定して **Publish release** を押しても、同じように公開できます。
 

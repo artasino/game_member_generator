@@ -132,9 +132,8 @@ jobs:
 
       - name: Zip build
         run: |
-          mkdir release
-          xcopy build\windows\x64\runner\Release\* release\ /E /I
-          Compress-Archive -Path release\* -DestinationPath game_member_generator_windows.zip
+          # release/ はリリースノートのフォルダなので、作業用のフォルダは作らずにまとめる。
+          Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath game_member_generator_windows.zip
 
       - name: Upload Windows ZIP to the published release
         env:

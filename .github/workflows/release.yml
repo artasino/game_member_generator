@@ -6,6 +6,7 @@ on:
   push:
     branches: [ master ]
     paths: [ release/next.md ]
+  # 手で実行すると、release/next.md の番号のリリースを公開し直す（公開が途中で失敗したとき用）。
   workflow_dispatch:
 
 permissions:
@@ -49,7 +50,7 @@ jobs:
   # GITHUB_TOKEN で作ったリリースでは、公開用のワークフローが自動で始まらないので、ここから呼ぶ。
   deploy:
     needs: publish
-    if: needs.publish.outputs.created == 'true'
+    if: needs.publish.outputs.created == 'true' || github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/deploy_firebase_hosting.yml
     with:
       tag: ${{ needs.publish.outputs.tag }}
