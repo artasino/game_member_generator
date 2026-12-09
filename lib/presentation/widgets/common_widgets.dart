@@ -9,7 +9,15 @@ class AppSectionHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
 
-  const AppSectionHeader({super.key, required this.title, this.subtitle});
+  /// 見出しの右に並べる小さな部品（ボタンなど）。行の高さは変えない。
+  final Widget? titleTrailing;
+
+  const AppSectionHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.titleTrailing,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -17,11 +25,20 @@ class AppSectionHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w900,
-          ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            if (titleTrailing != null) ...[
+              const SizedBox(width: 4),
+              titleTrailing!,
+            ],
+          ],
         ),
         if (subtitle != null)
           Text(

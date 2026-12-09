@@ -13,6 +13,7 @@ import '../widgets/player_list_widgets.dart';
 part 'player_list_bulk_dialogs.dart';
 part 'player_list_edit_dialog.dart';
 part 'player_list_member_menu.dart';
+part 'player_list_status_sheet.dart';
 
 const _kUiAnimationDuration = Duration(milliseconds: 180);
 const _kUiAnimationCurve = Curves.easeOutCubic;
@@ -721,6 +722,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
         AppSectionHeader(
           title: isSearching ? '該当する参加者' : '本日の参加メンバー',
           subtitle: '計$totalCount名 (男$activeMalesCount 女$activeFemalesCount)',
+          titleTrailing: isSearching ? null : _buildTodayStatusButton(),
         ),
         OutlinedButton.icon(
           onPressed: () => _showBulkParticipationTypeSelector(context),
