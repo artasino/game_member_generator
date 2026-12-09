@@ -716,7 +716,7 @@ class _TypePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final typeColor = _getMatchTypeColor(type);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         color: typeColor.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(AppRadius.sheetTop),
@@ -725,7 +725,7 @@ class _TypePill extends StatelessWidget {
         type.displayName,
         style: TextStyle(
           fontFamily: AppFonts.of(context).number,
-          fontSize: 13,
+          fontSize: 17,
           fontWeight: FontWeight.w700,
           color: typeColor,
         ),
@@ -751,8 +751,8 @@ class _SelectedCourtTile extends StatelessWidget {
     return Tooltip(
       message: '第${index + 1}コート：${_shortTypeName(type)}',
       child: Container(
-        height: 40,
-        padding: const EdgeInsets.only(left: 10),
+        height: 46,
+        padding: const EdgeInsets.only(left: 8),
         decoration: BoxDecoration(
           color: Colors.white,
           border: Border.all(color: AppColors.outline),
@@ -771,12 +771,12 @@ class _SelectedCourtTile extends StatelessWidget {
                       '${index + 1}',
                       style: TextStyle(
                         fontFamily: AppFonts.of(context).number,
-                        fontSize: 20,
+                        fontSize: 24,
                         fontWeight: FontWeight.w700,
                         color: AppColors.primary,
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 4),
                     _TypePill(type: type),
                   ],
                 ),
@@ -787,8 +787,8 @@ class _SelectedCourtTile extends StatelessWidget {
               onPressed: onRemove,
               visualDensity: VisualDensity.compact,
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-              icon: const Icon(Icons.close, size: 18, color: AppColors.muted),
+              constraints: const BoxConstraints(minWidth: 26, minHeight: 40),
+              icon: const Icon(Icons.close, size: 16, color: AppColors.muted),
             ),
           ],
         ),
