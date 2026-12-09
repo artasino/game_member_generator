@@ -27,7 +27,7 @@ class RestingFontScale extends InheritedWidget {
 
 /// 休憩欄の札の内側の余白。
 EdgeInsets _restingChipPadding(double fontSize) => EdgeInsets.symmetric(
-      horizontal: fontSize * 0.85,
+      horizontal: fontSize * 0.4,
       vertical: fontSize * 0.4,
     );
 
@@ -188,7 +188,6 @@ class RestingOverflowChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final fontSize = _restingFontSize(context);
     return Semantics(
       button: true,
@@ -198,17 +197,13 @@ class RestingOverflowChip extends StatelessWidget {
         onTap: onTap,
         child: Container(
           padding: _restingChipPadding(fontSize),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(AppRadius.sheetTop),
-            border: Border.all(color: theme.colorScheme.outline),
-          ),
+          // 札にはせず、押せる文字として見せる。
           child: Text(
             '＋$hiddenCount名',
             style: TextStyle(
               fontWeight: FontWeight.bold,
               fontSize: fontSize,
-              color: theme.colorScheme.onSurface,
+              color: AppColors.primary,
             ),
           ),
         ),
@@ -438,19 +433,25 @@ class RestingChip extends StatelessWidget {
       onLongPress: onLongPress,
       child: Container(
         padding: _restingChipPadding(fontSize),
+        // 塗りも枠も付けず、試合画面と同じく名前の左の色の線で男女を見せる。
+        // 選んだ人だけ、試合画面の札と同じく紺で塗る。
         decoration: BoxDecoration(
-          color: isSelected
-              ? theme.colorScheme.primaryContainer
-              : color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(AppRadius.sheetTop),
-          border: Border.all(
-              color: isSelected
-                  ? theme.colorScheme.primary
-                  : color.withValues(alpha: 0.3)),
+          color: isSelected ? AppColors.primary : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Container(
+              key: const ValueKey('gender-bar'),
+              width: 4,
+              height: fontSize * 1.1,
+              decoration: BoxDecoration(
+                color: isSelected ? Colors.white : color,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            const SizedBox(width: 6),
             if (player.isEarlyDeparture) ...[
               Tooltip(
                 message: '早退',
@@ -490,9 +491,7 @@ class RestingChip extends StatelessWidget {
                 fontFamily: AppFonts.of(context).name,
                 fontWeight: FontWeight.bold,
                 fontSize: fontSize,
-                color: isSelected
-                    ? theme.colorScheme.onPrimaryContainer
-                    : Colors.black87,
+                color: isSelected ? Colors.white : AppColors.text,
               ),
             ),
           ],

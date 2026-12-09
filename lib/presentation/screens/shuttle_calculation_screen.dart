@@ -550,25 +550,6 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: payer != null
-                    ? (payer.gender == Gender.male
-                        ? AppColors.male.withValues(alpha: 0.1)
-                        : AppColors.female.withValues(alpha: 0.1))
-                    : theme.colorScheme.surfaceContainerHighest,
-                child: payer != null
-                    ? Text(payer.name.substring(0, 1),
-                        style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: payer.gender == Gender.male
-                                ? AppColors.male
-                                : AppColors.female))
-                    : Icon(Icons.person_outline,
-                        size: 22, color: theme.colorScheme.outline),
-              ),
-              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

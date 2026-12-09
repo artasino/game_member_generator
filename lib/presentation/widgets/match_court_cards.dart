@@ -92,7 +92,7 @@ class CourtCardMetrics {
   double get courtNumberFontSize => courtNumberSize / textScale;
 
   /// 試合形式の札の文字の画面上の大きさ。
-  double get badgeSize => max(10 * scale, labelSize * 0.8);
+  double get badgeSize => max(10 * scale, labelSize);
   double get badgeFontSize => badgeSize / textScale;
   double get badgeVerticalPadding => labelSize * 0.12;
   double get badgeHeight => badgeSize * _lineHeight + badgeVerticalPadding * 2;
@@ -694,15 +694,9 @@ class GameCard extends StatelessWidget {
             SizedBox(width: m.labelSize * 0.6),
             Tooltip(
               message: game.type.japaneseName,
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: m.badgeSize * 0.6,
-                  vertical: m.badgeVerticalPadding,
-                ),
-                decoration: BoxDecoration(
-                  color: typeColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(m.badgeSize),
-                ),
+              // 札には入れず、形式の色の文字だけで見せる。
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: m.badgeVerticalPadding),
                 child: Text(
                   game.type.displayName,
                   maxLines: 1,
