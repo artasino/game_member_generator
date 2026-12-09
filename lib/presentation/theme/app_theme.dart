@@ -82,8 +82,8 @@ class AppTheme {
         foregroundColor: colorScheme.onPrimary,
         // 帯の見出しは、テーマの書体を引き継がない。書体を含めて渡さないと、
         // オフライン用の Web 版では日本語の文字が □ になる。
-        titleTextStyle: (textTheme.titleLarge ?? const TextStyle())
-            .merge(appBarTitleStyle),
+        titleTextStyle:
+            (textTheme.titleLarge ?? const TextStyle()).merge(appBarTitleStyle),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.card,
