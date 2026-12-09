@@ -56,8 +56,8 @@ void main() {
           .widget<Container>(find.byKey(const ValueKey('gender-bar')))
           .decoration! as BoxDecoration;
       expect(bar.color, color);
-      // 札そのものは塗らず、名前だけを見せる。
-      expect(decorationOf(tester).color, Colors.transparent);
+      // 札は男女の色をうっすら敷いて、遠くからでも見分けられるようにする。
+      expect(decorationOf(tester).color, color.withValues(alpha: 0.08));
       expect(tester.getRect(find.byKey(const ValueKey('gender-bar'))).right,
           lessThan(tester.getRect(find.text('田中')).left));
     });
@@ -94,12 +94,12 @@ void main() {
     const name = 'ABCDEFGH';
     await pumpTag(tester, name: name);
 
-    // 名前の幅は 150 - 余白 6 * 2 - 性別の線 4 - 線との間 6 = 128。
+    // 名前の幅は 150 - 余白 6 * 2 - 性別の線 5 - 線との間 6 = 127。
     final textWidth =
         tester.renderObject<RenderBox>(find.text(name)).size.width;
-    expect(textWidth, greaterThan(128));
+    expect(textWidth, greaterThan(127));
     expect(nameScale(tester, name),
-        moreOrLessEquals(128 / textWidth, epsilon: 0.001));
+        moreOrLessEquals(127 / textWidth, epsilon: 0.001));
     final paragraph = tester.renderObject<RenderParagraph>(find.text(name));
     expect(paragraph.didExceedMaxLines, isFalse);
   });
