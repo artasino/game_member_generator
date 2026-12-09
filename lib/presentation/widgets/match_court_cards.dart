@@ -89,7 +89,7 @@ class CourtCardMetrics {
 
   /// 名前の左に置く、性別の色の線の太さと、名前との間。
   static double genderBarWidthFor(double nameSize, double scale) =>
-      max(4 * scale, nameSize * 0.12);
+      max(5 * scale, nameSize * 0.16);
   static double genderBarGapFor(double nameSize, double scale) =>
       max(6 * scale, nameSize * 0.22);
   double get genderBarWidth => genderBarWidthFor(nameSize, scale);
@@ -102,7 +102,7 @@ class CourtCardMetrics {
         MatchHistoryLayoutTokens.playerTagHeightBase * scale,
         nameSize * _nameLineHeight,
       );
-  double get tagGap => max(4 * scale, nameSize * 0.12);
+  double get tagGap => max(5 * scale, nameSize * 0.16);
   double get teamHeight => tagHeight * 2 + tagGap;
 
   /// 名前の文字が使える幅（札の余白と性別の色の線を除く）。
@@ -854,7 +854,9 @@ class PlayerTag extends StatelessWidget {
           ),
         ),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : Colors.transparent,
+          color: isSelected
+              ? AppColors.primary
+              : genderColor.withValues(alpha: 0.08),
           borderRadius: radius,
         ),
         child: Row(
