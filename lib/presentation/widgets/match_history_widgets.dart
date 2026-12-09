@@ -15,6 +15,7 @@ import '../../domain/entities/team.dart';
 import '../../domain/services/auto_match_type_service.dart';
 import '../notifiers/session_notifier.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import 'common_widgets.dart';
 
 part 'match_court_cards.dart';
@@ -62,7 +63,7 @@ class MatchHistoryHeader extends StatelessWidget {
       ]);
     }
     if (session == null) {
-      return const Text('試合履歴', style: TextStyle(fontWeight: FontWeight.bold));
+      return const Text('試合');
     }
 
     final index = currentIndex!;
@@ -92,11 +93,7 @@ class MatchHistoryHeader extends StatelessWidget {
                       textScaler: textScaler,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
-                      ),
+                      style: AppTheme.appBarTitleStyle,
                     ),
                   ),
                   Flexible(
@@ -105,12 +102,12 @@ class MatchHistoryHeader extends StatelessWidget {
                       textScaler: textScaler,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: isPastRound ? Colors.white : Colors.white70,
-                            decoration:
-                                isPastRound ? TextDecoration.underline : null,
-                            decorationColor: Colors.white,
-                          ),
+                      style: AppTheme.appBarSubtitleStyle.copyWith(
+                        color: isPastRound ? Colors.white : null,
+                        decoration:
+                            isPastRound ? TextDecoration.underline : null,
+                        decorationColor: Colors.white,
+                      ),
                     ),
                   ),
                 ],

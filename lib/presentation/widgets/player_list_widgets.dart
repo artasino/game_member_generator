@@ -14,6 +14,12 @@ export 'common_widgets.dart';
 const _kPlayerChipAnimationDuration = Duration(milliseconds: 180);
 const _kPlayerChipAnimationCurve = Curves.easeOutCubic;
 
+/// メンバー画面で使う文字の最小の大きさ。
+const double _kMinTextSize = 12;
+
+/// 回数を出すメンバーの札の最小の幅。名前の長さで札の幅がばらつかないようにする。
+const double _kStatsChipMinWidth = 136;
+
 class SectionHeader extends StatelessWidget {
   final String title;
   final String subtitle;
@@ -119,6 +125,9 @@ class PlayerChip extends StatelessWidget {
           child: AnimatedContainer(
             duration: _kPlayerChipAnimationDuration,
             curve: _kPlayerChipAnimationCurve,
+            constraints: BoxConstraints(
+              minWidth: showStats ? _kStatsChipMinWidth : 0,
+            ),
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
               vertical: AppSpacing.sm,
@@ -151,10 +160,13 @@ class PlayerChip extends StatelessWidget {
                       if (player.isActive && player.lateArrivalRound != null)
                         Text(
                           '第${player.lateArrivalRound}試合から参加',
-                          style: Theme.of(context).textTheme.labelSmall,
+                          style: Theme.of(context)
+                              .textTheme
+                              .labelSmall
+                              ?.copyWith(fontSize: _kMinTextSize),
                         ),
                       if (showStats) ...[
-                        const SizedBox(height: AppSpacing.xs + 2),
+                        const SizedBox(height: AppSpacing.xs),
                         _PlayerChipStats(
                           player: player,
                           stats: stats,
@@ -256,35 +268,31 @@ class _PlayerChipStats extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Opacity(
-      opacity: 0.8,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const NeverScrollableScrollPhysics(),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppBadge(
-              label: '出${stats.totalMatches}',
-              color: token.statsPrimaryBadgeColor,
-              scale: 0.88,
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            AppBadge(
-              label: '休${stats.totalRests}',
-              color: token.statsRestBadgeColor,
-              scale: 0.88,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Text(
-              '${player.gender == Gender.male ? "男" : "女"}$sameGenderCount 混$mxCount',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: token.statsTextColor,
-                    fontWeight: FontWeight.w500,
-                  ),
-            ),
-          ],
-        ),
+    final strong = TextStyle(
+      fontWeight: FontWeight.w700,
+      color: token.statsStrongTextColor,
+    );
+    final typeParts = [
+      if (sameGenderCount > 0)
+        '${player.gender == Gender.male ? "男" : "女"}$sameGenderCount',
+      if (mxCount > 0) '混$mxCount',
+    ];
+    // 出場・休みの回数を主に、種目別の回数は1回以上のときだけ添える。
+    // 札の幅が広がらないよう、印は使わず1行の文字にする。
+    return Text.rich(
+      TextSpan(children: [
+        TextSpan(text: '出${stats.totalMatches}', style: strong),
+        const TextSpan(text: '・'),
+        TextSpan(text: '休${stats.totalRests}', style: strong),
+        if (typeParts.isNotEmpty) TextSpan(text: '  ${typeParts.join(' ')}'),
+      ]),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: _kMinTextSize,
+        height: 1.3,
+        fontWeight: FontWeight.w500,
+        color: token.statsTextColor,
       ),
     );
   }
@@ -320,8 +328,7 @@ class _PlayerChipVisualToken {
   final Color selectionIconColor;
   final Color nameColor;
   final Color mustRestIconColor;
-  final Color statsPrimaryBadgeColor;
-  final Color statsRestBadgeColor;
+  final Color statsStrongTextColor;
   final Color statsTextColor;
 
   const _PlayerChipVisualToken({
@@ -333,8 +340,7 @@ class _PlayerChipVisualToken {
     required this.selectionIconColor,
     required this.nameColor,
     required this.mustRestIconColor,
-    required this.statsPrimaryBadgeColor,
-    required this.statsRestBadgeColor,
+    required this.statsStrongTextColor,
     required this.statsTextColor,
   });
 
@@ -356,12 +362,8 @@ class _PlayerChipVisualToken {
           isActive ? genderColor : genderColor.withValues(alpha: 0.48),
       nameColor: isActive ? AppColors.text : colorScheme.onSurfaceVariant,
       mustRestIconColor: isActive ? AppColors.onRest : colorScheme.outline,
-      statsPrimaryBadgeColor:
-          isActive ? AppColors.primary : colorScheme.outline,
-      statsRestBadgeColor: isActive ? AppColors.onRest : colorScheme.outline,
-      statsTextColor: isActive
-          ? colorScheme.onSurfaceVariant.withValues(alpha: 0.92)
-          : colorScheme.outline,
+      statsStrongTextColor: isActive ? AppColors.text : colorScheme.outline,
+      statsTextColor: isActive ? AppColors.muted : colorScheme.outline,
     );
   }
 }

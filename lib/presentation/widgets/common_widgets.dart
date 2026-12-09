@@ -27,6 +27,7 @@ class AppSectionHeader extends StatelessWidget {
           Text(
             subtitle!,
             style: theme.textTheme.labelSmall?.copyWith(
+              fontSize: 12,
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),

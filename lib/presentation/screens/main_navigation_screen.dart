@@ -66,7 +66,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             ),
             NavigationDestination(
               icon: const Icon(Symbols.badminton),
-              label: '試合履歴',
+              label: '試合',
             ),
             NavigationDestination(
               icon: const Icon(Icons.currency_yen),
