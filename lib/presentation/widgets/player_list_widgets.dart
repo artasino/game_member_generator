@@ -369,12 +369,9 @@ class _PlayerChipVisualToken {
   }) {
     return _PlayerChipVisualToken(
       // 試合画面のペアの囲みと同じく、白い札を細い線で囲む。
-      // 参加する人は、名前の後ろに男女の色をうっすら敷く。
+      // 男女は名前の左の色の線だけで見せ、札は塗らない。
       opacity: isActive ? 1.0 : 0.64,
-      backgroundColor: isActive
-          ? Color.alphaBlend(
-              genderColor.withValues(alpha: 0.06), AppColors.card)
-          : AppColors.card,
+      backgroundColor: AppColors.card,
       borderColor: AppColors.outline,
       borderWidth: 1,
       selectionIcon: isActive ? Icons.check_circle : Icons.circle_outlined,
