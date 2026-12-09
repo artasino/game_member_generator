@@ -97,14 +97,6 @@ class CourtCardMetrics {
   double get badgeVerticalPadding => labelSize * 0.12;
   double get badgeHeight => badgeSize * _lineHeight + badgeVerticalPadding * 2;
 
-  /// 名前の左に置く、性別の色の線の太さと、名前との間。
-  static double genderBarWidthFor(double nameSize, double scale) =>
-      max(5 * scale, nameSize * 0.16);
-  static double genderBarGapFor(double nameSize, double scale) =>
-      max(6 * scale, nameSize * 0.22);
-  double get genderBarWidth => genderBarWidthFor(nameSize, scale);
-  double get genderBarGap => genderBarGapFor(nameSize, scale);
-
   /// 名前の札の左右の余白（選んだときの塗りの余白）。
   static double tagPaddingFor(double scale) => 6 * scale;
   double get tagHorizontalPadding => tagPaddingFor(scale);
@@ -115,13 +107,11 @@ class CourtCardMetrics {
   double get tagGap => max(5 * scale, nameSize * 0.16);
   double get teamHeight => tagHeight * 2 + tagGap;
 
-  /// 名前の文字が使える幅（札の余白と性別の色の線を除く）。
+  /// 名前の文字が使える幅（札の余白を除く）。
   double nameWidth(double cardWidth) =>
       teamWidth(cardWidth) -
       panelHorizontalPadding * 2 -
       tagHorizontalPadding * 2 -
-      genderBarWidth -
-      genderBarGap -
       cornerCountWidth;
 
   /// 右上に出すペアの回数のために、名前の横に空けておく幅。
@@ -606,9 +596,7 @@ class GameCard extends StatelessWidget {
               child: count > 0
                   ? Padding(
                       padding: EdgeInsets.only(
-                        left: m.tagHorizontalPadding +
-                            m.genderBarWidth +
-                            m.genderBarGap,
+                        left: m.tagHorizontalPadding,
                       ),
                       child: _CountText(
                         tooltip: _pairCountTooltip,
@@ -883,10 +871,15 @@ class TeamColumn extends StatelessWidget {
 /// 空白がある4文字までは少しだけ縮めて収め、5文字以上は縮めずに省略する。
 const double _minNameScale = 0.85;
 
+/// 選んだ選手を囲む枠の太さ。
+const double _selectedBorderWidth = 2.5;
+
 /// 長い名前を縮めるときの下限（論理ピクセル）。
 const double _minNameFontSize = 14;
 
-/// コート上の選手名。左に性別の色の線を置く。選んだ選手は紺で塗る。
+/// コート上の選手名。名前の文字を性別の色で書く。
+///
+/// 選んだ選手は塗らずに紺の枠で囲み、選んでいる間も男女の色が見えるようにする。
 class PlayerTag extends StatelessWidget {
   final Player player;
   final bool isSelected;
@@ -913,8 +906,6 @@ class PlayerTag extends StatelessWidget {
     final fontSize = preferredFontSize ??
         MatchHistoryLayoutTokens.standardNameFontSize * scale;
     final screenSize = MediaQuery.textScalerOf(context).scale(fontSize);
-    final barWidth = CourtCardMetrics.genderBarWidthFor(screenSize, scale);
-    final barGap = CourtCardMetrics.genderBarGapFor(screenSize, scale);
     final horizontalPadding =
         min(CourtCardMetrics.tagPaddingFor(scale), maxWidth / 2);
     final radius = BorderRadius.circular(8 * scale);
@@ -934,24 +925,17 @@ class PlayerTag extends StatelessWidget {
           ),
         ),
         decoration: BoxDecoration(
-          color: isSelected
-              ? AppColors.primary
-              : genderColor.withValues(alpha: 0.08),
+          // 枠は常に描き、選んでいないときは透明にする（選んでも名前が動かない）。
+          border: Border.all(
+            color: isSelected ? AppColors.primary : Colors.transparent,
+            width: _selectedBorderWidth * scale,
+            strokeAlign: BorderSide.strokeAlignOutside,
+          ),
           borderRadius: radius,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              key: const ValueKey('gender-bar'),
-              width: barWidth,
-              height: screenSize * 0.85,
-              decoration: BoxDecoration(
-                color: isSelected ? Colors.white : genderColor,
-                borderRadius: BorderRadius.circular(barWidth),
-              ),
-            ),
-            SizedBox(width: barGap),
             Flexible(
               child: _FittedName(
                 name: player.name,
@@ -960,11 +944,10 @@ class PlayerTag extends StatelessWidget {
                   fontSize: fontSize,
                   height: _nameLineHeight,
                   fontWeight: FontWeight.w700,
-                  color: isSelected ? Colors.white : AppColors.text,
+                  color: genderColor,
                 ),
                 minFontSize: max(fontSize * _minNameScale, _minNameFontSize),
-                availableWidth:
-                    maxWidth - horizontalPadding * 2 - barWidth - barGap,
+                availableWidth: maxWidth - horizontalPadding * 2,
               ),
             ),
           ],

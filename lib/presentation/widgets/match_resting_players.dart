@@ -433,25 +433,18 @@ class RestingChip extends StatelessWidget {
       onLongPress: onLongPress,
       child: Container(
         padding: _restingChipPadding(fontSize),
-        // 塗りも枠も付けず、試合画面と同じく名前の左の色の線で男女を見せる。
-        // 選んだ人だけ、試合画面の札と同じく紺で塗る。
+        // 試合画面の札と同じく、名前の文字の色で男女を見せる。
+        // 選んだ人は紺の枠で囲む（枠は常に描き、選んでいなければ透明）。
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : Colors.transparent,
+          border: Border.all(
+            color: isSelected ? AppColors.primary : Colors.transparent,
+            width: 2,
+          ),
           borderRadius: BorderRadius.circular(AppRadius.sm),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              key: const ValueKey('gender-bar'),
-              width: 4,
-              height: fontSize * 1.1,
-              decoration: BoxDecoration(
-                color: isSelected ? Colors.white : color,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-            const SizedBox(width: 6),
             if (player.isEarlyDeparture) ...[
               Tooltip(
                 message: '早退',
@@ -491,7 +484,7 @@ class RestingChip extends StatelessWidget {
                 fontFamily: AppFonts.of(context).name,
                 fontWeight: FontWeight.bold,
                 fontSize: fontSize,
-                color: isSelected ? Colors.white : AppColors.text,
+                color: color,
               ),
             ),
           ],

@@ -48,28 +48,24 @@ void main() {
     (Gender.male, AppColors.male),
     (Gender.female, AppColors.female),
   ]) {
-    testWidgets('$gender tag shows the gender color as a bar beside the name',
+    testWidgets('$gender tag writes the name in the gender color',
         (tester) async {
       await pumpTag(tester, name: '田中', gender: gender);
 
-      final bar = tester
-          .widget<Container>(find.byKey(const ValueKey('gender-bar')))
-          .decoration! as BoxDecoration;
-      expect(bar.color, color);
-      // 札は男女の色をうっすら敷いて、遠くからでも見分けられるようにする。
-      expect(decorationOf(tester).color, color.withValues(alpha: 0.08));
-      expect(tester.getRect(find.byKey(const ValueKey('gender-bar'))).right,
-          lessThan(tester.getRect(find.text('田中')).left));
+      expect(tester.widget<Text>(find.text('田中')).style!.color, color);
+      expect(find.byKey(const ValueKey('gender-bar')), findsNothing);
+    });
+
+    testWidgets('selected $gender tag keeps the gender color and is outlined',
+        (tester) async {
+      await pumpTag(tester, name: '田中', gender: gender, isSelected: true);
+
+      // 塗らずに紺の枠で囲むので、選んでいても男女が分かる。
+      expect(tester.widget<Text>(find.text('田中')).style!.color, color);
+      final border = decorationOf(tester).border! as Border;
+      expect(border.top.color, AppColors.primary);
     });
   }
-
-  testWidgets('selected tag is filled so it stands out from male tags',
-      (tester) async {
-    await pumpTag(tester, name: '田中', isSelected: true);
-
-    expect(decorationOf(tester).color, AppColors.primary);
-    expect(tester.widget<Text>(find.text('田中')).style!.color, Colors.white);
-  });
 
   testWidgets('short name is drawn at full size', (tester) async {
     await pumpTag(tester, name: 'ABC');
@@ -82,7 +78,7 @@ void main() {
     const name = 'ABCDEFGHIJKLMNOPQRST';
     await pumpTag(tester, name: name);
 
-    // 枠に収めるには 127 / 400 まで縮める必要があるが、85% で止まる。
+    // 枠に収めるには 138 / 400 まで縮める必要があるが、85% で止まる。
     expect(nameScale(tester, name), moreOrLessEquals(0.85, epsilon: 0.01));
     final paragraph = tester.renderObject<RenderParagraph>(find.text(name));
     expect(paragraph.didExceedMaxLines, isTrue);
@@ -94,12 +90,12 @@ void main() {
     const name = 'ABCDEFG';
     await pumpTag(tester, name: name);
 
-    // 名前の幅は 150 - 余白 6 * 2 - 性別の線 5 - 線との間 6 = 127。
+    // 名前の幅は 150 - 余白 6 * 2 = 138。
     final textWidth =
         tester.renderObject<RenderBox>(find.text(name)).size.width;
-    expect(textWidth, greaterThan(127));
+    expect(textWidth, greaterThan(138));
     expect(nameScale(tester, name),
-        moreOrLessEquals(127 / textWidth, epsilon: 0.001));
+        moreOrLessEquals(138 / textWidth, epsilon: 0.001));
     final paragraph = tester.renderObject<RenderParagraph>(find.text(name));
     expect(paragraph.didExceedMaxLines, isFalse);
   });
