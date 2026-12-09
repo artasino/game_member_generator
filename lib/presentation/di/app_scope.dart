@@ -26,12 +26,31 @@ class AppScope extends StatefulWidget {
     return scope!.container;
   }
 
+  /// 保存しているデータを読み込み直し、画面を最初から作り直す。
+  /// バックアップから復元したあとに使う。開いていた画面やダイアログは閉じる。
+  static void reload(BuildContext context) {
+    final state = context.findAncestorStateOfType<_AppScopeState>();
+    assert(state != null, 'AppScope is not found in widget tree.');
+    state!._reload();
+  }
+
   @override
   State<AppScope> createState() => _AppScopeState();
 }
 
 class _AppScopeState extends State<AppScope> {
-  late final AppScopeContainer _container;
+  late AppScopeContainer _container;
+  int _generation = 0;
+
+  void _reload() {
+    final previous = _container;
+    setState(() {
+      _container = AppScopeContainer.create(widget.repositories);
+      _generation++;
+    });
+    // 古い画面が外れてから、古い通知の仕組みを片付ける。
+    WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
+  }
 
   @override
   void initState() {
@@ -49,7 +68,7 @@ class _AppScopeState extends State<AppScope> {
   Widget build(BuildContext context) {
     return _AppScopeInherited(
       container: _container,
-      child: widget.child,
+      child: KeyedSubtree(key: ValueKey(_generation), child: widget.child),
     );
   }
 }
@@ -63,7 +82,8 @@ class _AppScopeInherited extends InheritedWidget {
   });
 
   @override
-  bool updateShouldNotify(_AppScopeInherited oldWidget) => false;
+  bool updateShouldNotify(_AppScopeInherited oldWidget) =>
+      container != oldWidget.container;
 }
 
 class AppScopeContainer {
