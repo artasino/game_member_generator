@@ -1,8 +1,29 @@
 part of 'match_history_widgets.dart';
 
 /// 休憩欄の文字の大きさ。タブレットでは少し離れても読めるよう大きくする。
+/// 試合ボードのように離れて見る画面では [RestingFontScale] で大きくする。
 double _restingFontSize(BuildContext context) =>
-    MediaQuery.sizeOf(context).shortestSide >= 600 ? 17 : 14;
+    (MediaQuery.sizeOf(context).shortestSide >= 600 ? 17 : 14) *
+    RestingFontScale.of(context);
+
+/// 休憩欄の文字の大きさの倍率を、下の休憩欄に伝える。
+class RestingFontScale extends InheritedWidget {
+  final double scale;
+
+  const RestingFontScale({
+    super.key,
+    required this.scale,
+    required super.child,
+  });
+
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<RestingFontScale>()?.scale ??
+      1;
+
+  @override
+  bool updateShouldNotify(RestingFontScale oldWidget) =>
+      scale != oldWidget.scale;
+}
 
 /// 休憩欄の札の内側の余白。
 EdgeInsets _restingChipPadding(double fontSize) => EdgeInsets.symmetric(

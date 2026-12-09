@@ -208,12 +208,11 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               _buildGenderStatsHeader(),
-              const SizedBox(height: 20),
-              const Divider(),
+              const SizedBox(height: 16),
               _buildModeToggle(),
               if (_availablePartnerPairs.isNotEmpty)
                 _buildPartnerRestButton(res),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               if (isAutoRecommendMode)
                 _buildAutoSettingsSection()
               else
@@ -272,42 +271,49 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
             (femaleCount > 0 ? femaleMatchCount / femaleCount : 0)
         : recommendation.projectedFemaleAverage ?? 0.0;
 
-    return Column(
+    return Row(
       children: [
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          _CompactBadge(
-            icon: Icons.male,
-            label: '$maleCount 名 (${maleAvg.toStringAsFixed(1)}回/人)',
+        Expanded(
+          child: _GenderSummary(
+            label: '男子',
+            count: maleCount,
+            average: maleAvg,
             color: AppColors.male,
           ),
-          const SizedBox(width: 6),
-          _CompactBadge(
-            icon: Icons.female,
-            label: '$femaleCount 名 (${femaleAvg.toStringAsFixed(1)}回/人)',
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _GenderSummary(
+            label: '女子',
+            count: femaleCount,
+            average: femaleAvg,
             color: AppColors.female,
           ),
-        ]),
+        ),
       ],
     );
   }
 
   Widget _buildModeToggle() {
-    return SegmentedButton<bool>(
-      segments: const [
-        ButtonSegment(
-            value: true, label: Text('自動'), icon: Icon(Icons.auto_awesome)),
-        ButtonSegment(
-            value: false, label: Text('手動'), icon: Icon(Icons.touch_app))
-      ],
-      selected: {isAutoRecommendMode},
-      onSelectionChanged: (val) => setState(() {
-        isAutoRecommendMode = val.first;
-        _recommendation = null;
-        if (isAutoRecommendMode) {
-          _refreshAutoRecommendedTypes();
-        }
-        _updateRequirement();
-      }),
+    return SizedBox(
+      width: double.infinity,
+      child: SegmentedButton<bool>(
+        segments: const [
+          ButtonSegment(
+              value: true, label: Text('自動'), icon: Icon(Icons.auto_awesome)),
+          ButtonSegment(
+              value: false, label: Text('手動'), icon: Icon(Icons.touch_app))
+        ],
+        selected: {isAutoRecommendMode},
+        onSelectionChanged: (val) => setState(() {
+          isAutoRecommendMode = val.first;
+          _recommendation = null;
+          if (isAutoRecommendMode) {
+            _refreshAutoRecommendedTypes();
+          }
+          _updateRequirement();
+        }),
+      ),
     );
   }
 
@@ -367,9 +373,8 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
   Widget _buildAutoSettingsSection() {
     final reason = _recommendation?.reason;
     return Column(children: [
-      _buildCourtCountDropdown(),
+      _buildCourtCountStepper(),
       const SizedBox(height: 12),
-      const SizedBox(height: 8),
       _buildPolicySelector(),
       const SizedBox(height: 16),
       _MatchTypeSelector(
@@ -538,45 +543,77 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
     );
   }
 
-  Widget _buildCourtCountDropdown() {
+  /// 自動のときのコート数。名前の大きい数字と −・＋ で選ぶ。
+  Widget _buildCourtCountStepper() {
+    void change(int count) => setState(() {
+          autoCourtCount = count;
+          if (isAutoRecommendMode) {
+            _refreshAutoRecommendedTypes();
+          }
+          _updateRequirement();
+        });
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-      const Text('コート数', style: TextStyle(fontWeight: FontWeight.bold)),
-      const SizedBox(width: 16),
-      DropdownButton<int>(
-        value: autoCourtCount,
-        items: List.generate(6, (i) => i + 1)
-            .map((c) => DropdownMenuItem(value: c, child: Text('$c 面')))
-            .toList(),
-        onChanged: (v) {
-          if (v == null) return;
-          setState(() {
-            autoCourtCount = v;
-            if (isAutoRecommendMode) {
-              _refreshAutoRecommendedTypes();
-            }
-            _updateRequirement();
-          });
-        },
+      const Text('コート数',
+          style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.text)),
+      const SizedBox(width: 12),
+      IconButton.outlined(
+        tooltip: 'コートを減らす',
+        onPressed: autoCourtCount > 1 ? () => change(autoCourtCount - 1) : null,
+        icon: const Icon(Icons.remove),
+      ),
+      SizedBox(
+        width: 64,
+        child: Text.rich(
+          TextSpan(children: [
+            TextSpan(
+              text: '$autoCourtCount',
+              style: TextStyle(
+                fontFamily: AppFonts.of(context).number,
+                fontSize: 28,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
+              ),
+            ),
+            const TextSpan(
+              text: ' 面',
+              style: TextStyle(fontSize: 14, color: AppColors.muted),
+            ),
+          ]),
+          textAlign: TextAlign.center,
+        ),
+      ),
+      IconButton.outlined(
+        tooltip: 'コートを増やす',
+        onPressed: autoCourtCount < _maxAutoCourtCount
+            ? () => change(autoCourtCount + 1)
+            : null,
+        icon: const Icon(Icons.add),
       ),
     ]);
   }
 
   Widget _buildPolicySelector() {
-    return SegmentedButton<AutoCourtPolicy>(
-      segments: AutoCourtPolicy.values
-          .map((p) => ButtonSegment(value: p, label: Text(p.displayName)))
-          .toList(),
-      selected: {autoCourtPolicy},
-      onSelectionChanged: (val) => setState(() {
-        autoCourtPolicy = val.first;
-        if (isAutoRecommendMode) {
-          _refreshAutoRecommendedTypes();
-        }
-        _updateRequirement();
-      }),
+    return SizedBox(
+      width: double.infinity,
+      child: SegmentedButton<AutoCourtPolicy>(
+        segments: AutoCourtPolicy.values
+            .map((p) => ButtonSegment(value: p, label: Text(p.displayName)))
+            .toList(),
+        selected: {autoCourtPolicy},
+        onSelectionChanged: (val) => setState(() {
+          autoCourtPolicy = val.first;
+          if (isAutoRecommendMode) {
+            _refreshAutoRecommendedTypes();
+          }
+          _updateRequirement();
+        }),
+      ),
     );
   }
 }
+
+/// 自動で選べるコート数の上限。
+const int _maxAutoCourtCount = 6;
 
 class _MatchTypeSelector extends StatelessWidget {
   final List<MatchType> selectedTypes;
@@ -594,85 +631,286 @@ class _MatchTypeSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('形式を選択', style: TextStyle(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          alignment: WrapAlignment.center,
-          children: MatchType.values
-              .map((type) => _buildAddChip(context, type))
-              .toList(),
+        // 選んだ形式を、試合画面と同じ「N コート」の並びで見せる。
+        Column(
+          key: const ValueKey('selected-courts'),
+          children: [
+            for (final (index, type) in selectedTypes.indexed)
+              _SelectedCourtRow(
+                index: index,
+                type: type,
+                onRemove: () => onRemove(index),
+              ),
+          ],
         ),
-        const SizedBox(height: 20),
-        if (selectedTypes.isNotEmpty)
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.center,
-            children: selectedTypes
-                .asMap()
-                .entries
-                .map((e) => _buildSelectedChip(context, e.key, e.value))
-                .toList(),
+        if (selectedTypes.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+              '下から形式を選んで、コートを追加してください',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.muted),
+            ),
           ),
+        const SizedBox(height: 12),
+        const Text(
+          'コートを追加',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 13,
+            color: AppColors.muted,
+          ),
+        ),
+        const SizedBox(height: 8),
+        LayoutBuilder(builder: (context, constraints) {
+          const gap = 8.0;
+          // 広ければ4つを1行に、狭ければ2つずつ並べる。
+          final perRow = constraints.maxWidth >= 640 ? 4 : 2;
+          final width = (constraints.maxWidth - gap * (perRow - 1)) / perRow;
+          return Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [
+              for (final type in MatchType.values)
+                SizedBox(
+                  width: width,
+                  child: _AddCourtButton(
+                    type: type,
+                    onPressed:
+                        checkRequirement(type) ? () => onAdd(type) : null,
+                  ),
+                ),
+            ],
+          );
+        }),
       ],
-    );
-  }
-
-  Widget _buildAddChip(BuildContext context, MatchType type) {
-    return ActionChip(
-      label: Text(type.displayName,
-          style: const TextStyle(fontWeight: FontWeight.bold)),
-      onPressed: checkRequirement(type) ? () => onAdd(type) : null,
-      avatar: Icon(Icons.add, size: 18, color: _getMatchTypeColor(type)),
-      side: BorderSide(color: _getMatchTypeColor(type)),
-    );
-  }
-
-  Widget _buildSelectedChip(BuildContext context, int index, MatchType type) {
-    return InputChip(
-      label: Text(type.displayName,
-          style: const TextStyle(
-              color: Colors.white, fontWeight: FontWeight.bold)),
-      onDeleted: () => onRemove(index),
-      deleteIconColor: Colors.white,
-      backgroundColor: _getMatchTypeColor(type),
-      side: BorderSide.none,
     );
   }
 }
 
-class _CompactBadge extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
+/// 形式の短い日本語の名前（ボタンや一覧に収まる長さ）。
+String _shortTypeName(MatchType type) => switch (type) {
+      MatchType.maleDoubles => '男子ダブルス',
+      MatchType.femaleDoubles => '女子ダブルス',
+      MatchType.mixedDoubles => '混合ダブルス',
+      MatchType.fixedDoubles => '男女問わず',
+    };
 
-  const _CompactBadge({
-    required this.icon,
-    required this.label,
-    required this.color,
+/// 追加のボタンに出す、いちばん短い名前。
+String _addButtonLabel(MatchType type) => switch (type) {
+      MatchType.maleDoubles => '男子',
+      MatchType.femaleDoubles => '女子',
+      MatchType.mixedDoubles => '混合',
+      MatchType.fixedDoubles => '男女問わず',
+    };
+
+/// 試合形式の略語の札。試合画面のコートの見出しと同じ見た目。
+class _TypePill extends StatelessWidget {
+  final MatchType type;
+  final Color? color;
+
+  const _TypePill({required this.type, this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final typeColor = color ?? _getMatchTypeColor(type);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: typeColor.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(AppRadius.sheetTop),
+      ),
+      child: Text(
+        type.displayName,
+        style: TextStyle(
+          fontFamily: AppFonts.of(context).number,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: typeColor,
+        ),
+      ),
+    );
+  }
+}
+
+/// 選んだ形式の1行。「1 コート  MD 男子ダブルス  ×」。
+class _SelectedCourtRow extends StatelessWidget {
+  final int index;
+  final MatchType type;
+  final VoidCallback onRemove;
+
+  const _SelectedCourtRow({
+    required this.index,
+    required this.type,
+    required this.onRemove,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(left: 12),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(AppRadius.sheetTop),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
+        color: Colors.white,
+        border: Border.all(color: AppColors.outline),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 28,
+            child: Text(
+              '${index + 1}',
+              style: TextStyle(
+                fontFamily: AppFonts.of(context).number,
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
+              ),
+            ),
+          ),
+          const Text(
+            'コート',
+            style: TextStyle(fontSize: 12, color: AppColors.muted),
+          ),
+          const SizedBox(width: 10),
+          _TypePill(type: type),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _shortTypeName(type),
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                color: AppColors.text,
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: '第${index + 1}コートを外す',
+            onPressed: onRemove,
+            icon: const Icon(Icons.close, size: 20, color: AppColors.muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 形式を選んでコートを1つ足すボタン。
+class _AddCourtButton extends StatelessWidget {
+  final MatchType type;
+  final VoidCallback? onPressed;
+
+  const _AddCourtButton({required this.type, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    final color = enabled ? _getMatchTypeColor(type) : AppColors.muted;
+    return OutlinedButton(
+      key: ValueKey('add-court-${type.displayName}'),
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        side: BorderSide(
+          color: enabled ? color.withValues(alpha: 0.5) : AppColors.outline,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-                color: color, fontSize: 12, fontWeight: FontWeight.bold),
+          // 見出し「コートを追加」があるので、＋の印は付けずに名前の幅を取る。
+          _TypePill(type: type, color: color),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              _addButtonLabel(type),
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: enabled ? AppColors.text : AppColors.muted,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 男子・女子の人数と、この試合のあとの平均出場回数。
+class _GenderSummary extends StatelessWidget {
+  final String label;
+  final int count;
+  final double average;
+  final Color color;
+
+  const _GenderSummary({
+    required this.label,
+    required this.count,
+    required this.average,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final number = AppFonts.of(context).number;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.06),
+        border: Border.all(color: AppColors.outline),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 5,
+            height: 36,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(5),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text.rich(TextSpan(children: [
+                  TextSpan(
+                    text: '$label ',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.text,
+                    ),
+                  ),
+                  TextSpan(
+                    text: '$count',
+                    style: TextStyle(
+                      fontFamily: number,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.text,
+                    ),
+                  ),
+                  const TextSpan(
+                    text: ' 人',
+                    style: TextStyle(fontSize: 12, color: AppColors.muted),
+                  ),
+                ])),
+                Text(
+                  '平均 ${average.toStringAsFixed(1)} 回',
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                ),
+              ],
+            ),
           ),
         ],
       ),

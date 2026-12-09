@@ -13,7 +13,8 @@ import 'package:game_member_generator/presentation/widgets/match_history_widgets
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('full-screen board hides the bars and shows larger names',
+  testWidgets(
+      'full-screen board hides the bars, shows larger names and the resting players',
       (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1000, 600);
@@ -60,10 +61,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('第1試合'), findsOneWidget);
-    expect(find.byType(RestingContainer), findsNothing);
+    // 休憩中の人は、全画面でも下に並べる。
+    expect(find.byType(RestingContainer), findsOneWidget);
+    expect(find.text('選手12'), findsOneWidget);
     expect(find.text('次の試合'), findsNothing);
     expect(find.byType(GameCard), findsNWidgets(3));
-    // 帯・休憩欄・ペアの回数を外した分、名前が大きくなる。
+    // 帯・ボタン・ペアの回数を外した分、名前が大きくなる。
     expect(nameSize(), greaterThan(normal * 1.15));
     final lastCard = find.byType(GameCard).last;
     expect(tester.getBottomLeft(lastCard).dy, lessThanOrEqualTo(600));
