@@ -23,6 +23,9 @@ class AppRadius {
 
 class AppTheme {
   /// 画面上部の帯の見出し。全画面で同じ大きさ・太さにそろえる。
+  ///
+  /// 書体は持たないので、帯ではテーマの書体（日本語の書体）を重ねて使う。
+  /// [AppBarTheme.titleTextStyle] には [light] の中でテーマの書体と合わせて渡す。
   static const appBarTitleStyle = TextStyle(
     fontSize: 18,
     fontWeight: FontWeight.w700,
@@ -77,7 +80,10 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         backgroundColor: colorScheme.primary,
         foregroundColor: colorScheme.onPrimary,
-        titleTextStyle: appBarTitleStyle,
+        // 帯の見出しは、テーマの書体を引き継がない。書体を含めて渡さないと、
+        // オフライン用の Web 版では日本語の文字が □ になる。
+        titleTextStyle: (textTheme.titleLarge ?? const TextStyle())
+            .merge(appBarTitleStyle),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.card,
