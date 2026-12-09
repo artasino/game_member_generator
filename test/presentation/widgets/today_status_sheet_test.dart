@@ -58,8 +58,8 @@ void main() {
     final button = find.byTooltip('今日の参加状態');
     expect(button, findsOneWidget);
     // 今日の参加者のうち、状態が付いている3人。欠席者は数えない。
-    expect(
-        find.descendant(of: button, matching: find.text('3')), findsOneWidget);
+    expect(find.descendant(of: button, matching: find.text('遅刻など 3人')),
+        findsOneWidget);
 
     await tester.tap(button);
     await tester.pumpAndSettle();

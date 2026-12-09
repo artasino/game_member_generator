@@ -225,16 +225,18 @@ class _PlayerChipHeader extends StatelessWidget {
                 size: 14, color: Theme.of(context).colorScheme.error),
           ),
         ],
-        const SizedBox(width: AppSpacing.xs),
-        InkResponse(
-          onTap: onOpenMenu,
-          radius: 18,
-          child: Icon(
-            Icons.more_horiz,
-            size: 18,
-            color: token.menuIconColor,
+        if (onOpenMenu != null) ...[
+          const SizedBox(width: AppSpacing.xs),
+          InkResponse(
+            onTap: onOpenMenu,
+            radius: 18,
+            child: Icon(
+              Icons.more_horiz,
+              size: 18,
+              color: token.menuIconColor,
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

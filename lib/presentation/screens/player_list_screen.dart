@@ -724,10 +724,9 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
           subtitle: '計$totalCount名 (男$activeMalesCount 女$activeFemalesCount)',
           titleTrailing: isSearching ? null : _buildTodayStatusButton(),
         ),
-        OutlinedButton.icon(
+        TextButton(
           onPressed: () => _showBulkParticipationTypeSelector(context),
-          icon: const Icon(Icons.groups),
-          label: const Text('参加を一括変更'),
+          child: const Text('参加を一括変更'),
         ),
       ],
     );
@@ -829,7 +828,6 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
               _showActivateDeactivateDialog(context, p.player);
             },
             onLongPress: () => _showPlayerQuickMenu(context, p.player),
-            onOpenMenu: () => _showPlayerQuickMenu(context, p.player),
             showCheckbox: showCheckbox,
             showStats: showStats,
           ),
