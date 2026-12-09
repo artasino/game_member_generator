@@ -497,8 +497,10 @@ class GameCard extends StatelessWidget {
         horizontal: m.panelHorizontalPadding,
         vertical: m.panelVerticalPadding,
       ),
-      decoration: BoxDecoration(
-        color: AppColors.courtSide,
+      // ペアを細い線でうっすら囲み、2人で1組だと分かるようにする。
+      // 線は上に重ねて描き、名前の幅は変えない。
+      foregroundDecoration: BoxDecoration(
+        border: Border.all(color: AppColors.outline, width: max(1, scale)),
         borderRadius: BorderRadius.circular(10 * scale),
       ),
       child: Column(
