@@ -48,26 +48,13 @@ class GenderLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 4,
-          height: 14,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(AppRadius.xs),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            color: color,
-          ),
-        ),
-      ],
+    return Text(
+      label,
+      style: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w800,
+        color: color,
+      ),
     );
   }
 }
@@ -149,17 +136,6 @@ class PlayerChip extends StatelessWidget {
                   _PlayerChipSelectionIcon(token: token),
                   const SizedBox(width: AppSpacing.xs),
                 ],
-                // 試合画面と同じく、名前の左の細い色の線で男女を見せる。
-                Container(
-                  key: const ValueKey('gender-bar'),
-                  width: 4,
-                  height: showStats ? 34 : 18,
-                  decoration: BoxDecoration(
-                    color: token.genderBarColor,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
                 Flexible(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -256,7 +232,7 @@ class _PlayerChipHeader extends StatelessWidget {
           child: Icon(
             Icons.more_horiz,
             size: 18,
-            color: token.nameColor.withValues(alpha: 0.75),
+            color: token.menuIconColor,
           ),
         ),
       ],
@@ -346,7 +322,7 @@ class _PlayerChipVisualToken {
   final Color mustRestIconColor;
   final Color statsStrongTextColor;
   final Color statsTextColor;
-  final Color genderBarColor;
+  final Color menuIconColor;
 
   const _PlayerChipVisualToken({
     required this.opacity,
@@ -359,7 +335,7 @@ class _PlayerChipVisualToken {
     required this.mustRestIconColor,
     required this.statsStrongTextColor,
     required this.statsTextColor,
-    required this.genderBarColor,
+    required this.menuIconColor,
   });
 
   factory _PlayerChipVisualToken.from({
@@ -369,16 +345,15 @@ class _PlayerChipVisualToken {
   }) {
     return _PlayerChipVisualToken(
       // 試合画面のペアの囲みと同じく、白い札を細い線で囲む。
-      // 男女は名前の左の色の線だけで見せ、札は塗らない。
+      // 男女は試合画面と同じく名前の文字の色で見せ、札は塗らない。
       opacity: isActive ? 1.0 : 0.64,
       backgroundColor: AppColors.card,
       borderColor: AppColors.outline,
       borderWidth: 1,
       selectionIcon: isActive ? Icons.check_circle : Icons.circle_outlined,
       selectionIconColor: isActive ? AppColors.primary : colorScheme.outline,
-      genderBarColor:
-          isActive ? genderColor : genderColor.withValues(alpha: 0.48),
-      nameColor: isActive ? AppColors.text : colorScheme.onSurfaceVariant,
+      nameColor: genderColor,
+      menuIconColor: isActive ? AppColors.muted : colorScheme.outline,
       mustRestIconColor: isActive ? AppColors.onRest : colorScheme.outline,
       statsStrongTextColor: isActive ? AppColors.text : colorScheme.outline,
       statsTextColor: isActive ? AppColors.muted : colorScheme.outline,
