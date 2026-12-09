@@ -40,10 +40,14 @@ void main() {
     await tester.pumpAndSettle();
 
     final support = tester.getTopLeft(find.text('サポート')).dy;
-    final encouragement = tester.getTopLeft(find.text('応援')).dy;
-    final appInfo = tester.getTopLeft(find.text('アプリ情報')).dy;
-    expect(support, lessThan(encouragement));
-    expect(encouragement, lessThan(appInfo));
+    final backup = tester.getTopLeft(find.text('データのバックアップ')).dy;
+    expect(support, lessThan(backup));
+    await tester.scrollUntilVisible(find.text('アプリ情報'), 200);
+    expect(tester.getTopLeft(find.text('データのバックアップ')).dy,
+        lessThan(tester.getTopLeft(find.text('応援')).dy));
+    expect(tester.getTopLeft(find.text('応援')).dy,
+        lessThan(tester.getTopLeft(find.text('アプリ情報')).dy));
+    await tester.scrollUntilVisible(find.text('サポート'), -200);
 
     final appGuide = find.text('iPhoneにWebアプリを追加');
     await tester.ensureVisible(appGuide);

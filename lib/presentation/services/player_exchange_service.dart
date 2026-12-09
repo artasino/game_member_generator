@@ -1,16 +1,16 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:csv/csv.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../domain/entities/gender.dart';
 import '../../domain/entities/player.dart';
+import 'text_file_exchange.dart';
 
 class PlayerExchangeService {
+  final TextFileExchange _files = const TextFileExchange();
+
   /// クリップボードにJSONをエクスポート
   Future<void> exportToClipboard(List<Player> players) async {
     if (players.isEmpty) return;
@@ -93,39 +93,15 @@ class PlayerExchangeService {
         content = Csv().encode(rows);
       }
 
-      if (!kIsWeb &&
-          (Platform.isLinux || Platform.isWindows || Platform.isMacOS)) {
-        final String? outputFile = await FilePicker.saveFile(
-          dialogTitle: '保存先を選択してください',
-          fileName: fileName,
-          type: FileType.custom,
-          allowedExtensions: [extension],
-        );
-
-        if (outputFile == null) {
-          debugPrint(
-            '[PlayerExchangeService] exportToFile: save dialog was canceled.',
-          );
-          return;
-        }
-
-        String finalPath = outputFile;
-        if (!outputFile.toLowerCase().endsWith('.$extension')) {
-          finalPath = '$outputFile.$extension';
-        }
-        await File(finalPath).writeAsString(content);
-      } else {
-        final Uint8List bytes = Uint8List.fromList(utf8.encode(content));
-        await SharePlus.instance.share(
-          ShareParams(
-            files: [
-              XFile.fromData(
-                bytes,
-                name: fileName,
-                mimeType: format == 'json' ? 'application/json' : 'text/csv',
-              ),
-            ],
-          ),
+      final saved = await _files.save(
+        content: content,
+        fileName: fileName,
+        extension: extension,
+        mimeType: format == 'json' ? 'application/json' : 'text/csv',
+      );
+      if (!saved) {
+        debugPrint(
+          '[PlayerExchangeService] exportToFile: save dialog was canceled.',
         );
       }
     } catch (error, stackTrace) {
@@ -137,33 +113,15 @@ class PlayerExchangeService {
   /// ファイルからインポート
   Future<List<Player>?> importFromFile() async {
     try {
-      final result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['json', 'csv'],
-        withData: kIsWeb,
-      );
-
-      if (result == null || result.files.isEmpty) {
+      final file = await _files.pick(const ['json', 'csv']);
+      if (file == null) {
         debugPrint(
-          '[PlayerExchangeService] importFromFile: picker canceled or no file selected.',
+          '[PlayerExchangeService] importFromFile: picker canceled or file unavailable.',
         );
         return null;
       }
-
-      final file = result.files.first;
-      final extension = file.extension?.toLowerCase();
-      final String content;
-      if (file.bytes != null) {
-        content = utf8.decode(file.bytes!);
-      } else if (!kIsWeb && file.path != null) {
-        content = await File(file.path!).readAsString();
-      } else {
-        debugPrint(
-          '[PlayerExchangeService] importFromFile: file bytes/path unavailable.'
-          ' extension=$extension, name=${file.name}, size=${file.size}',
-        );
-        return null;
-      }
+      final extension = file.extension;
+      final content = file.content;
       final players =
           parsePlayersForImport(content: content, extension: extension);
       if (players == null) {

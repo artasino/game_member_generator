@@ -12,6 +12,7 @@ import '../../config/app_config.dart';
 import '../../domain/entities/release_note.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import 'backup_section.dart';
 import 'manual_screen.dart';
 import 'shuttle_temperature_screen.dart';
 import 'web_app_install_screen.dart';
@@ -445,6 +446,11 @@ class _OtherScreenState extends State<OtherScreen> {
                 },
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          const _SectionCard(
+            title: 'データのバックアップ',
+            children: [BackupTiles()],
           ),
           const SizedBox(height: 12),
           _SectionCard(
