@@ -251,7 +251,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
           appBar: AppBar(
             title: InkWell(
               onTap: _selectDate,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
               child: Padding(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -338,7 +338,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
           ),
           body: Column(
             children: [
-              _buildModeSelectorHeader(),
+              _buildSummaryHeader(totalAmount, activePlayers),
               Expanded(
                 child: Center(
                   child: ConstrainedBox(
@@ -367,28 +367,36 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
 
   Widget _buildEmptyState() {
     final theme = Theme.of(context);
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(Icons.payments_outlined,
-            size: 64, color: theme.colorScheme.outlineVariant),
-        const SizedBox(height: 16),
-        Text('出費項目がありません',
-            style: TextStyle(
-                color: theme.colorScheme.outline,
-                fontWeight: FontWeight.bold,
-                fontSize: 16)),
-        const SizedBox(height: 8),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32),
-          child: Text(
-            '場所代やシャトル代を入れると、\n'
-            'ひとりあたりの金額を計算します。',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: theme.colorScheme.outline, fontSize: 13),
-          ),
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.payments_outlined,
+                size: 64, color: theme.colorScheme.outlineVariant),
+            const SizedBox(height: AppSpacing.lg),
+            Text('出費項目がありません',
+                style: TextStyle(
+                    color: theme.colorScheme.outline,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16)),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              '場所代やシャトル代を入れると、\n'
+              'ひとりあたりの金額を計算します。',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: theme.colorScheme.outline, fontSize: 13),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            FilledButton.icon(
+              onPressed: _showAddExpenseTypeSelector,
+              icon: const Icon(Icons.add),
+              label: const Text('出費を追加'),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -404,11 +412,78 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
     }
   }
 
-  Widget _buildModeSelectorHeader() {
+  /// 画面上部に、合計とひとりあたりの集金額を大きく出す。
+  /// 均等／男女の切り替えも、この数字のすぐ横に置く。
+  Widget _buildSummaryHeader(double totalAmount, List<Player> activePlayers) {
     final theme = Theme.of(context);
+    final settlement = calculateExpenseSettlement(
+      entries: _entries,
+      activePlayers: activePlayers,
+      useGenderSplit: _useGenderSplit,
+      manualMaleCollection: _manualMaleCollection,
+      manualFemaleCollection: _manualFemaleCollection,
+    );
+    final hasEntries = _entries.isNotEmpty;
+
+    final modeSelector = SegmentedButton<bool>(
+      showSelectedIcon: false,
+      style: const ButtonStyle(visualDensity: VisualDensity.compact),
+      segments: const [
+        ButtonSegment(value: false, label: Text('均等')),
+        ButtonSegment(value: true, label: Text('男女')),
+      ],
+      selected: {_useGenderSplit},
+      onSelectionChanged: (v) {
+        setState(() {
+          _useGenderSplit = v.first;
+          _manualMaleCollection = null;
+          _manualFemaleCollection = null;
+        });
+      },
+    );
+
+    Widget figure(String label, String value, Color color) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label,
+                style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.muted)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(value,
+                  maxLines: 1,
+                  style: TextStyle(
+                      fontSize: 28,
+                      height: 1.2,
+                      fontWeight: FontWeight.w900,
+                      color: color)),
+            ),
+          ],
+        );
+
+    final perPerson = <Widget>[
+      if (_useGenderSplit) ...[
+        Expanded(
+            child: figure(
+                '男子の集金額', '¥${settlement.maleCollection}', AppColors.male)),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+            child: figure(
+                '女子の集金額', '¥${settlement.femaleCollection}', AppColors.female)),
+      ] else
+        Expanded(
+            child: figure(
+                'ひとりの集金額', '¥${settlement.maleCollection}', AppColors.text)),
+    ];
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.md),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         border: Border(
@@ -417,30 +492,39 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
       ),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
-          child: SegmentedButton<bool>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(
-                  value: false,
-                  label: Text('均等',
-                      style: TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 13))),
-              ButtonSegment(
-                  value: true,
-                  label: Text('男女',
-                      style: TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 13))),
-            ],
-            selected: {_useGenderSplit},
-            onSelectionChanged: (v) {
-              setState(() {
-                _useGenderSplit = v.first;
-                _manualMaleCollection = null;
-                _manualFemaleCollection = null;
-              });
-            },
-          ),
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: hasEntries
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: figure(
+                              '合計（${activePlayers.length}人）',
+                              '¥${totalAmount.toStringAsFixed(0)}',
+                              AppColors.primary),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        modeSelector,
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(children: perPerson),
+                    if (settlement.unallocatedEntries.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xs),
+                        child: Text(
+                          '参加者がいないため配分できない費用があります',
+                          style: theme.textTheme.bodySmall
+                              ?.copyWith(color: AppColors.danger),
+                        ),
+                      ),
+                  ],
+                )
+              : Center(child: modeSelector),
         ),
       ),
     );
@@ -535,14 +619,13 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
 
   Widget _buildFeeNavigationPanel(
       double totalAmount, List<Player> activePlayers) {
-    final theme = Theme.of(context);
     final actions = Wrap(
       alignment: WrapAlignment.end,
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: AppSpacing.sm,
       runSpacing: AppSpacing.xs,
       children: [
-        TextButton.icon(
+        OutlinedButton.icon(
           onPressed: _showAddExpenseTypeSelector,
           icon: const Icon(Icons.add),
           label: const Text('出費を追加'),
@@ -555,6 +638,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
       ],
     );
 
+    if (_entries.isEmpty) return const SizedBox.shrink();
     return Material(
       color: AppColors.card,
       child: SafeArea(
@@ -564,24 +648,11 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
             horizontal: AppSpacing.lg,
             vertical: AppSpacing.sm,
           ),
-          child: _entries.isEmpty
-              ? Center(heightFactor: 1, child: actions)
-              : Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.xs,
-                  children: [
-                    Text(
-                      '合計 ¥${totalAmount.toStringAsFixed(0)}',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    actions,
-                  ],
-                ),
+          child: Align(
+            alignment: Alignment.centerRight,
+            heightFactor: 1,
+            child: actions,
+          ),
         ),
       ),
     );
@@ -594,7 +665,8 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(AppRadius.sheetTop)),
       ),
       builder: (context) => _SettlementSheet(
         totalAmount: totalAmount,
@@ -872,7 +944,8 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
       decoration: InputDecoration(
         labelText: label,
         suffixText: suffix,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(AppRadius.lg)),
         filled: true,
         fillColor: AppColors.muted.withValues(alpha: 0.05),
       ),
@@ -1036,7 +1109,7 @@ class _SettlementSheetState extends State<_SettlementSheet> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: theme.colorScheme.primaryContainer.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.sheetTop),
         border:
             Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.2)),
       ),
@@ -1093,7 +1166,7 @@ class _SettlementSheetState extends State<_SettlementSheet> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(color: color.withValues(alpha: 0.1)),
       ),
       child: Row(

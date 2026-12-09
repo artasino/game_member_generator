@@ -329,8 +329,8 @@ extension _PlayerBulkDialogs on _PlayerListScreenState {
                                         decoration: BoxDecoration(
                                           color: genderColor.withValues(
                                               alpha: 0.1),
-                                          borderRadius:
-                                              BorderRadius.circular(4),
+                                          borderRadius: BorderRadius.circular(
+                                              AppRadius.tag),
                                           border: Border.all(
                                               color: genderColor.withValues(
                                                   alpha: 0.5)),
@@ -478,8 +478,8 @@ extension _PlayerBulkDialogs on _PlayerListScreenState {
                                         decoration: BoxDecoration(
                                           color: genderColor.withValues(
                                               alpha: 0.1),
-                                          borderRadius:
-                                              BorderRadius.circular(4),
+                                          borderRadius: BorderRadius.circular(
+                                              AppRadius.tag),
                                           border: Border.all(
                                               color: genderColor.withValues(
                                                   alpha: 0.5)),

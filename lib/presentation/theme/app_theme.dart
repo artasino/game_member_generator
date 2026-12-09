@@ -13,11 +13,22 @@ class AppSpacing {
   static const double fabBottomOffset = 80;
 }
 
+/// 角の丸み。画面ごとにばらばらの値を使わず、ここから選ぶ。
 class AppRadius {
   static const double xs = 2;
+
+  /// 男・女などの小さな札。
+  static const double tag = 4;
   static const double sm = 8;
   static const double md = 10;
+
+  /// カード・ボタン・入力欄。
   static const double lg = 12;
+
+  /// 大きめの入力欄と、カードの中の囲み。
+  static const double xl = 16;
+
+  /// 画面下から出るシートの上の角と、目立たせたい囲み。
   static const double sheetTop = 20;
 }
 
