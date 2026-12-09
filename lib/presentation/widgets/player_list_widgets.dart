@@ -128,9 +128,11 @@ class PlayerChip extends StatelessWidget {
             constraints: BoxConstraints(
               minWidth: showStats ? _kStatsChipMinWidth : 0,
             ),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.sm,
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.sm,
             ),
             decoration: BoxDecoration(
               color: token.backgroundColor,
@@ -147,6 +149,17 @@ class PlayerChip extends StatelessWidget {
                   _PlayerChipSelectionIcon(token: token),
                   const SizedBox(width: AppSpacing.xs),
                 ],
+                // 試合画面と同じく、名前の左の細い色の線で男女を見せる。
+                Container(
+                  key: const ValueKey('gender-bar'),
+                  width: 4,
+                  height: showStats ? 34 : 18,
+                  decoration: BoxDecoration(
+                    color: token.genderBarColor,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
                 Flexible(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -211,10 +224,10 @@ class _PlayerChipHeader extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 15.5,
+                fontFamily: AppFonts.of(context).name,
+                fontSize: 16,
                 height: 1.2,
                 fontWeight: FontWeight.w700,
-                letterSpacing: 0.05,
                 color: token.nameColor,
               ),
             ),
@@ -269,6 +282,7 @@ class _PlayerChipStats extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strong = TextStyle(
+      fontFamily: AppFonts.of(context).number,
       fontWeight: FontWeight.w700,
       color: token.statsStrongTextColor,
     );
@@ -281,9 +295,11 @@ class _PlayerChipStats extends StatelessWidget {
     // 札の幅が広がらないよう、印は使わず1行の文字にする。
     return Text.rich(
       TextSpan(children: [
-        TextSpan(text: '出${stats.totalMatches}', style: strong),
-        const TextSpan(text: '・'),
-        TextSpan(text: '休${stats.totalRests}', style: strong),
+        // 数字の書体には漢字がないので、「出」「休」は日本語の書体のまま描く。
+        const TextSpan(text: '出'),
+        TextSpan(text: '${stats.totalMatches}', style: strong),
+        const TextSpan(text: '・休'),
+        TextSpan(text: '${stats.totalRests}', style: strong),
         if (typeParts.isNotEmpty) TextSpan(text: '  ${typeParts.join(' ')}'),
       ]),
       maxLines: 1,
@@ -330,6 +346,7 @@ class _PlayerChipVisualToken {
   final Color mustRestIconColor;
   final Color statsStrongTextColor;
   final Color statsTextColor;
+  final Color genderBarColor;
 
   const _PlayerChipVisualToken({
     required this.opacity,
@@ -342,6 +359,7 @@ class _PlayerChipVisualToken {
     required this.mustRestIconColor,
     required this.statsStrongTextColor,
     required this.statsTextColor,
+    required this.genderBarColor,
   });
 
   factory _PlayerChipVisualToken.from({
@@ -350,15 +368,18 @@ class _PlayerChipVisualToken {
     required ColorScheme colorScheme,
   }) {
     return _PlayerChipVisualToken(
+      // 試合画面のペアの囲みと同じく、白い札を細い線で囲む。
+      // 参加する人は、名前の後ろに男女の色をうっすら敷く。
       opacity: isActive ? 1.0 : 0.64,
-      backgroundColor: Color.alphaBlend(
-        genderColor.withValues(alpha: isActive ? 0.12 : 0.04),
-        AppColors.card,
-      ),
-      borderColor: genderColor.withValues(alpha: isActive ? 0.8 : 0.55),
-      borderWidth: isActive ? 1.6 : 1.1,
+      backgroundColor: isActive
+          ? Color.alphaBlend(
+              genderColor.withValues(alpha: 0.06), AppColors.card)
+          : AppColors.card,
+      borderColor: AppColors.outline,
+      borderWidth: 1,
       selectionIcon: isActive ? Icons.check_circle : Icons.circle_outlined,
-      selectionIconColor:
+      selectionIconColor: isActive ? AppColors.primary : colorScheme.outline,
+      genderBarColor:
           isActive ? genderColor : genderColor.withValues(alpha: 0.48),
       nameColor: isActive ? AppColors.text : colorScheme.onSurfaceVariant,
       mustRestIconColor: isActive ? AppColors.onRest : colorScheme.outline,
