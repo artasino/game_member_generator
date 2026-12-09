@@ -74,7 +74,8 @@ class AppTheme {
   );
 
   static ThemeData light(BuildContext context) {
-    final colorScheme = ColorScheme.fromSeed(seedColor: Colors.blue).copyWith(
+    final colorScheme =
+        ColorScheme.fromSeed(seedColor: AppColors.primary).copyWith(
       primary: AppColors.primary,
       secondary: Colors.pink.shade600,
       tertiary: Colors.orange.shade700,

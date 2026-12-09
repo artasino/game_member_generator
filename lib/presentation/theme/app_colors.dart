@@ -5,7 +5,7 @@ abstract final class AppColors {
   static const card = Colors.white;
   static const outline = Color(0xFFD8E1ED);
   static const text = Color(0xFF18283E);
-  static const primary = Color(0xFF24569A);
+  static const primary = Color(0xFF3B4A5E);
   static const selected = Color(0xFFE6EFFB);
 
   static const rest = Color(0xFFFFF2D6);
