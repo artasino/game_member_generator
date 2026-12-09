@@ -22,6 +22,20 @@ class AppRadius {
 }
 
 class AppTheme {
+  /// 画面上部の帯の見出し。全画面で同じ大きさ・太さにそろえる。
+  static const appBarTitleStyle = TextStyle(
+    fontSize: 18,
+    fontWeight: FontWeight.w700,
+    color: Colors.white,
+  );
+
+  /// 見出しの下に添える補足（日付・何試合目か）。
+  static const appBarSubtitleStyle = TextStyle(
+    fontSize: 12,
+    fontWeight: FontWeight.w500,
+    color: Colors.white70,
+  );
+
   static ThemeData light(BuildContext context) {
     final colorScheme = ColorScheme.fromSeed(seedColor: Colors.blue).copyWith(
       primary: AppColors.primary,
@@ -63,6 +77,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         backgroundColor: colorScheme.primary,
         foregroundColor: colorScheme.onPrimary,
+        titleTextStyle: appBarTitleStyle,
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.card,

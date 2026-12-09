@@ -258,19 +258,16 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text('費用計算',
-                        style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.2)),
+                    const Text('費用計算', style: AppTheme.appBarTitleStyle),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.calendar_today_outlined, size: 12),
+                        const Icon(Icons.calendar_today_outlined,
+                            size: 12, color: Colors.white70),
                         const SizedBox(width: 4),
                         Text(
                           '${_selectedDate.year}/${_selectedDate.month}/${_selectedDate.day}',
-                          style: const TextStyle(fontSize: 12),
+                          style: AppTheme.appBarSubtitleStyle,
                         ),
                       ],
                     ),

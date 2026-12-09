@@ -75,7 +75,7 @@ void main() {
     final card = find.byType(GameCard).first;
     final initialTop = tester.getTopLeft(card).dy;
     expect(find.text('選手を入れ替える'), findsNothing);
-    await tester.tap(find.byTooltip('試合履歴メニュー'));
+    await tester.tap(find.byTooltip('試合メニュー'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('選手を入れ替える'));
     await tester.pumpAndSettle();
@@ -126,7 +126,7 @@ void main() {
     expect(find.text('第2試合'), findsOneWidget);
     expect(find.byTooltip('元に戻す'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('試合履歴メニュー'));
+    await tester.tap(find.byTooltip('試合メニュー'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('このセッションを削除'));
     await tester.pumpAndSettle();

@@ -285,7 +285,7 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
 
   Widget _buildPopupMenu(Session? session) {
     return PopupMenuButton<String>(
-        tooltip: '試合履歴メニュー',
+        tooltip: '試合メニュー',
         onSelected: (value) async {
           if (value == 'swap_players' && session != null) {
             await _showSwapSourceSelector(session);
@@ -370,7 +370,7 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                 color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
             const SizedBox(height: 16),
             Text(
-              '試合履歴がありません',
+              'まだ試合がありません',
               style: TextStyle(
                   color: colorScheme.outline,
                   fontSize: 18,

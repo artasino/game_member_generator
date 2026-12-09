@@ -181,6 +181,6 @@ class SessionStorageException implements Exception {
   @override
   String toString() => storageFull
       ? 'ブラウザの保存容量が足りないため、試合履歴を保存できませんでした。'
-          '試合履歴の右上のメニューから、不要な試合や全履歴を削除してください。'
+          '試合画面の右上のメニューから、不要な試合や全履歴を削除してください。'
       : '試合履歴を保存できませんでした。もう一度お試しください。';
 }
