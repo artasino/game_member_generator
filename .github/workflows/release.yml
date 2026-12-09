@@ -1,0 +1,56 @@
+name: Release
+
+# release/next.md が master に入ったら、その番号でリリースを公開し、
+# Web版とWindows版を公開する。
+on:
+  push:
+    branches: [ master ]
+    paths: [ release/next.md ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      created: ${{ steps.release.outputs.created }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Publish the release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="$RUNNER_TEMP/release-notes.md"
+          tag=$(python3 .github/scripts/read_release_file.py release/next.md "$notes")
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::notice::$tag はすでに公開済みなので、何もしません。"
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          latest=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
+          if [[ -n "$latest" ]] && [[ "$(printf '%s\n%s\n' "${latest#v}" "${tag#v}" | sort -V | tail -1)" != "${tag#v}" ]]; then
+            echo "::error::$tag は最新のリリース $latest より小さい番号です。"
+            exit 1
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --notes-file "$notes"
+          echo "created=true" >> "$GITHUB_OUTPUT"
+
+  # GITHUB_TOKEN で作ったリリースでは、公開用のワークフローが自動で始まらないので、ここから呼ぶ。
+  deploy:
+    needs: publish
+    if: needs.publish.outputs.created == 'true'
+    uses: ./.github/workflows/deploy_firebase_hosting.yml
+    with:
+      tag: ${{ needs.publish.outputs.tag }}
+    secrets: inherit

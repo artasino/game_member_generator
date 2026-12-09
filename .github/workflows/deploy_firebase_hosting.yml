@@ -3,26 +3,32 @@ name: Build and Deploy
 on:
   release:
     types: [published]
+  # release.yml から、公開したタグを渡して呼ぶ。
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: deploy-${{ inputs.tag || github.event.release.tag_name }}
   cancel-in-progress: true
 
 jobs:
   version:
-    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.vars.outputs.VERSION }}
       build_number: ${{ steps.vars.outputs.BUILD_NUMBER }}
+      tag: ${{ steps.vars.outputs.TAG }}
     steps:
       - name: Extract version info
         id: vars
         env:
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
         run: |
           if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Expected a release tag in the form vMAJOR.MINOR.PATCH"
@@ -30,6 +36,7 @@ jobs:
           fi
           echo "VERSION=${RELEASE_TAG#v}" >> "$GITHUB_OUTPUT"
           echo "BUILD_NUMBER=0" >> "$GITHUB_OUTPUT"
+          echo "TAG=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
 
   deploy-web:
     needs: version
@@ -38,6 +45,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          ref: ${{ needs.version.outputs.tag }}
           fetch-depth: 0
 
       - name: Setup Flutter
@@ -93,6 +101,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.tag }}
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -129,5 +139,5 @@ jobs:
       - name: Upload Windows ZIP to the published release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
         run: gh release upload "$env:RELEASE_TAG" game_member_generator_windows.zip --clobber

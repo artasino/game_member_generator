@@ -21,23 +21,20 @@ jobs:
         run: bash .github/scripts/needs_flutter_ci.sh
 
       - name: Setup Flutter
-        if: steps.changes.outputs.run_flutter == 'true'
+        if: steps.changes.outputs.run_windows == 'true'
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
       - name: Enable Windows build
-        if: steps.changes.outputs.run_flutter == 'true'
+        if: steps.changes.outputs.run_windows == 'true'
         run: flutter config --enable-windows-desktop
 
-      - name: Flutter doctor
-        if: steps.changes.outputs.run_flutter == 'true'
-        run: flutter doctor -v
-
       - name: Install dependencies
-        if: steps.changes.outputs.run_flutter == 'true'
+        if: steps.changes.outputs.run_windows == 'true'
         run: flutter pub get
 
       - name: Build Windows
-        if: steps.changes.outputs.run_flutter == 'true'
+        if: steps.changes.outputs.run_windows == 'true'
         run: flutter build windows
