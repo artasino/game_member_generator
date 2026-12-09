@@ -95,7 +95,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    OutlinedButton chip(String label) =>
+    TextButton chip(String label) =>
         tester.widget(find.byKey(ValueKey('add-court-$label')));
     expect(find.text('試合の設定'), findsOneWidget);
 

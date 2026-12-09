@@ -1068,7 +1068,7 @@ class _SettlementSheetState extends State<_SettlementSheet> {
             label: widget.useGenderSplit ? '男子の集金額' : '1人あたりの集金額',
             suggested: settlement.maleSuggested,
             value: settlement.maleCollection,
-            color: AppColors.male,
+            color: widget.useGenderSplit ? AppColors.male : AppColors.text,
             onChanged: (v) {
               setState(() => _m = int.tryParse(v));
               widget.onManualCollectionChanged(_m, _f);
@@ -1107,39 +1107,31 @@ class _SettlementSheetState extends State<_SettlementSheet> {
 
   Widget _buildSummaryCard(
       ThemeData theme, double total, int collection, double balance) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: AppColors.outline),
-      ),
-      child: Column(
-        children: [
-          _summaryRow('合計出費', '¥${total.toStringAsFixed(0)}', AppColors.muted),
-          const SizedBox(height: 8),
-          _summaryRow('徴収総額', '¥$collection', AppColors.muted),
-          const Divider(height: 24),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('収支（プラスが利益）',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
-              Text(
-                balance >= 0
-                    ? '+¥${balance.toStringAsFixed(0)}'
-                    : '¥${balance.toStringAsFixed(0)}',
-                style: TextStyle(
-                    fontFamily: AppFonts.of(context).number,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                    color:
-                        balance >= 0 ? AppColors.positive : AppColors.danger),
-              ),
-            ],
-          ),
-        ],
-      ),
+    // 箱には入れず、行と線1本で見せる。
+    return Column(
+      children: [
+        _summaryRow('合計出費', '¥${total.toStringAsFixed(0)}', AppColors.text),
+        const SizedBox(height: 8),
+        _summaryRow('徴収総額', '¥$collection', AppColors.text),
+        const Divider(height: 24),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text('収支（プラスが利益）',
+                style: TextStyle(fontWeight: FontWeight.bold)),
+            Text(
+              balance >= 0
+                  ? '+¥${balance.toStringAsFixed(0)}'
+                  : '¥${balance.toStringAsFixed(0)}',
+              style: TextStyle(
+                  fontFamily: AppFonts.of(context).number,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w700,
+                  color: balance >= 0 ? AppColors.positive : AppColors.danger),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -1149,7 +1141,7 @@ class _SettlementSheetState extends State<_SettlementSheet> {
       children: [
         Text(label,
             style: TextStyle(
-                fontSize: 13, fontWeight: FontWeight.bold, color: color)),
+                fontSize: 14, fontWeight: FontWeight.bold, color: color)),
         Text(value,
             style: TextStyle(
                 fontFamily: AppFonts.of(context).number,
@@ -1167,37 +1159,24 @@ class _SettlementSheetState extends State<_SettlementSheet> {
     required Color color,
     required ValueChanged<String> onChanged,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(color.withValues(alpha: 0.06), AppColors.card),
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: AppColors.outline),
-      ),
+    // 箱も色の帯も付けない。男女で分けるときだけ、見出しを男女の色にする。
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          Container(
-            width: 5,
-            height: 36,
-            margin: const EdgeInsets.only(right: 10),
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(5),
-            ),
-          ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(label,
                     style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 14,
                         fontWeight: FontWeight.bold,
                         color: color)),
-                const SizedBox(height: 4),
-                Text('算定額: ¥$suggested',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.muted,
+                const SizedBox(height: 2),
+                Text('算定額 ¥$suggested',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: AppColors.text,
                         )),
               ],
             ),
@@ -1219,7 +1198,6 @@ class _SettlementSheetState extends State<_SettlementSheet> {
                       fontWeight: FontWeight.bold,
                     ),
                 isDense: true,
-                border: InputBorder.none,
               ),
               onChanged: onChanged,
             ),
