@@ -7,6 +7,9 @@ abstract final class AppColors {
   static const text = Color(0xFF18283E);
   static const primary = Color(0xFF24569A);
   static const selected = Color(0xFFE6EFFB);
+
+  /// 試合画面で、コートの片側（ペア）を囲む薄い色。
+  static const courtSide = Color(0xFFEFF4FA);
   static const rest = Color(0xFFFFF2D6);
   static const male = Color(0xFF1565C0);
   static const female = Color(0xFFC2185B);

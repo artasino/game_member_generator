@@ -13,6 +13,27 @@ FONT_SOURCE = (
     "295d98a7a0c17c68f1341eaeea354e7960ea70d3/ofl/notosansjp/"
 )
 FONT_HASH = "c2f3b4d463500a2ddcd3849cded1fceeb9fd6d1c32e6cbecd568453ba50fc68f"
+GOOGLE_FONTS = (
+    "https://raw.githubusercontent.com/google/fonts/"
+    "295d98a7a0c17c68f1341eaeea354e7960ea70d3/ofl/"
+)
+# 試合画面の書体（AppFonts）。選手名は BIZ UDPGothic の太字、数字は Outfit。
+MATCH_FONTS = [
+    (
+        "OfflineBIZUDPGothic",
+        "bizudpgothic/BIZUDPGothic-Bold.ttf",
+        "fonts/BIZUDPGothic-Bold.ttf",
+        "91e6e67841a04533e893885de3643333a803e35242d8b60e343107f506ac5bfa",
+        700,
+    ),
+    (
+        "OfflineOutfit",
+        "outfit/Outfit%5Bwght%5D.ttf",
+        "fonts/Outfit.ttf",
+        "63bf759fb9d5f96edf6909adbfd3c8e6d44f7d1681064d6065dd2d1d258468e7",
+        None,
+    ),
+]
 
 
 def download(url, path, checksum=None):
@@ -29,6 +50,10 @@ def download_fonts():
     assets = BUILD / "assets"
     download(FONT_SOURCE + "NotoSansJP%5Bwght%5D.ttf", assets / font_path, FONT_HASH)
     download(FONT_SOURCE + "OFL.txt", assets / "fonts/OFL-NotoSansJP.txt")
+    for family, source, path, checksum, _ in MATCH_FONTS:
+        download(GOOGLE_FONTS + source, assets / path, checksum)
+        folder = source.split("/")[0]
+        download(GOOGLE_FONTS + folder + "/OFL.txt", assets / f"fonts/OFL-{family}.txt")
 
     # CanvasKit loads these fallback faces separately from FontManifest.json.
     fallback = assets / "font-fallback"
@@ -64,8 +89,14 @@ def download_fonts():
 
     manifest_path = BUILD / "assets/FontManifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest = [face for face in manifest if face["family"] != "OfflineNotoSansJP"]
+    families = {"OfflineNotoSansJP"} | {font[0] for font in MATCH_FONTS}
+    manifest = [face for face in manifest if face["family"] not in families]
     manifest.append({"family": "OfflineNotoSansJP", "fonts": [{"asset": font_path}]})
+    for family, _, path, _, weight in MATCH_FONTS:
+        face = {"asset": path}
+        if weight:
+            face["weight"] = weight
+        manifest.append({"family": family, "fonts": [face]})
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
 

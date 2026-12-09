@@ -21,26 +21,31 @@ Color _getMatchTypeColor(MatchType type) {
 /// カードの見出しと VS の行の高さ（文字の大きさに対する倍率）。
 const double _lineHeight = 1.2;
 
-/// 名前の札の行の高さ（文字の大きさに対する倍率）。
-/// 札の上下の余白を詰め、同じ高さで名前を大きく見せる。
+/// 名前の行の高さ（文字の大きさに対する倍率）。
 const double _nameLineHeight = 1.25;
+
+/// コート番号の行の高さ（文字の大きさに対する倍率）。
+const double _courtNumberLineHeight = 1.1;
 
 /// ペアを組んだ回数を出す場所。
 enum PairInfoPlacement {
   /// 出さない。
   none,
 
-  /// チームの左右（縦向きの画面）。
-  side,
-
-  /// チームの下（横向きの画面）。
+  /// ペアの名前の下（横向きの画面）。1回目も出す。
   below,
+
+  /// ペアの囲みの右上（縦向きの画面）。高さを使わないよう、2回目以上のときだけ出す。
+  corner,
 }
 
 /// 名前の文字の大きさ（画面上の大きさ）から、コートカードの各部の寸法を決める。
 ///
 /// 試合画面は体育館で離れて見るため、使える広さの中で名前がいちばん大きく
 /// なる並べ方と文字の大きさを [CourtLayout.compute] で選ぶ。
+///
+/// カードは、見出し（コート番号・試合形式）の下に、左右のペアの囲みと、
+/// その間のネット（縦の線と VS）を並べる。名前の左には性別の色の線を置く。
 class CourtCardMetrics {
   /// 名前の文字の画面上の大きさ（端末の文字サイズ設定を含む）。
   final double nameSize;
@@ -62,71 +67,89 @@ class CourtCardMetrics {
     required this.scale,
     required this.textScale,
     required this.singleColumn,
-    this.pairInfo = PairInfoPlacement.side,
+    this.pairInfo = PairInfoPlacement.below,
   });
 
   /// [Text] に渡す名前の fontSize。
   double get nameFontSize => nameSize / textScale;
 
-  /// コート名・VS・回数の表示の画面上の大きさ。
+  /// 「コート」・VS・試合形式などの文字の画面上の大きさ。
   double get labelSize => max(14 * scale, nameSize * 0.4);
   double get labelFontSize => labelSize / textScale;
 
-  /// コート名の横の印（試合形式・回数）の文字の画面上の大きさ。
+  /// コート番号の数字の画面上の大きさ。
+  double get courtNumberSize => labelSize * 1.35;
+  double get courtNumberFontSize => courtNumberSize / textScale;
+
+  /// 試合形式の札の文字の画面上の大きさ。
   double get badgeSize => labelSize * 0.8;
   double get badgeFontSize => badgeSize / textScale;
-  double get badgeVerticalPadding => labelSize * 0.15;
-  static const double badgeBorder = 1.5;
-  double get badgeHeight =>
-      badgeSize * _lineHeight + badgeVerticalPadding * 2 + badgeBorder * 2;
+  double get badgeVerticalPadding => labelSize * 0.12;
+  double get badgeHeight => badgeSize * _lineHeight + badgeVerticalPadding * 2;
 
-  double get tagBorder => _tagBorderWidth * scale;
-  double get tagHorizontalPadding => 8 * scale;
+  /// 名前の左に置く、性別の色の線の太さと、名前との間。
+  static double genderBarWidthFor(double nameSize, double scale) =>
+      max(4 * scale, nameSize * 0.12);
+  static double genderBarGapFor(double nameSize, double scale) =>
+      max(6 * scale, nameSize * 0.22);
+  double get genderBarWidth => genderBarWidthFor(nameSize, scale);
+  double get genderBarGap => genderBarGapFor(nameSize, scale);
+
+  /// 名前の札の左右の余白（選んだときの塗りの余白）。
+  static double tagPaddingFor(double scale) => 6 * scale;
+  double get tagHorizontalPadding => tagPaddingFor(scale);
   double get tagHeight => max(
         MatchHistoryLayoutTokens.playerTagHeightBase * scale,
-        nameSize * _nameLineHeight + tagBorder * 2,
+        nameSize * _nameLineHeight,
       );
-  double get tagGap => max(4 * scale, nameSize * 0.15);
+  double get tagGap => max(4 * scale, nameSize * 0.12);
   double get teamHeight => tagHeight * 2 + tagGap;
 
-  /// 回数の印（ペアの回数・同じ4人の回数）の文字の画面上の大きさ。
+  /// 名前の文字が使える幅（札の余白と性別の色の線を除く）。
+  double nameWidth(double cardWidth) =>
+      teamWidth(cardWidth) -
+      panelHorizontalPadding * 2 -
+      tagHorizontalPadding * 2 -
+      genderBarWidth -
+      genderBarGap -
+      cornerCountWidth;
+
+  /// 右上に出すペアの回数のために、名前の横に空けておく幅。
+  double get cornerCountWidth =>
+      pairInfo == PairInfoPlacement.corner ? countSize * 3.2 : 0;
+
+  /// 回数の表示（ペアの回数・同じ4人の回数）の文字の画面上の大きさ。
   double get countSize => labelSize * 0.75;
   double get countFontSize => countSize / textScale;
-  double get countVerticalPadding => countSize * 0.15;
-  double get countHeight =>
-      countSize * _lineHeight + countVerticalPadding * 2 + badgeBorder * 2;
-  double get countGap => 2 * scale;
+  double get countHeight => countSize * _lineHeight;
+  double get countGap => tagGap * 0.5;
 
-  /// チームの左右に置く、ペアの回数の欄の幅。
-  double get sidePairWidth =>
-      pairInfo == PairInfoPlacement.side ? max(22 * scale, countSize * 1.9) : 0;
+  /// ペアの囲みの内側の余白。
+  double get panelHorizontalPadding => max(6 * scale, nameSize * 0.15);
+  double get panelVerticalPadding => max(4 * scale, nameSize * 0.15);
 
-  /// 名前2人分と、その下のペアの回数を合わせた高さ。
+  /// ペアの囲み（名前2人分と、その下のペアの回数）の高さ。
   double get teamBlockHeight =>
+      panelVerticalPadding * 2 +
       teamHeight +
-      (pairInfo == PairInfoPlacement.below ? tagGap + countHeight : 0);
+      (pairInfo == PairInfoPlacement.below ? countGap + countHeight : 0);
 
   double get headerVerticalPadding => 4 * scale;
-
-  /// 見出しの下線の太さ。
-  static const double headerBorder = 1;
   double get headerHeight =>
-      max(labelSize * _lineHeight, badgeHeight) +
-      headerVerticalPadding * 2 +
-      headerBorder;
+      max(courtNumberSize * _courtNumberLineHeight, badgeHeight) +
+      headerVerticalPadding * 2;
   double get bodyPadding => 8 * scale;
 
-  double get vsHorizontalPadding => 8 * scale;
-  double get vsWidth =>
-      vsHorizontalPadding * 2 + max(labelSize * 1.4, countSize * 1.9);
-  double get vsTextHeight => labelSize * _lineHeight;
+  /// ネット（ペアの囲みの間）の幅と線の太さ。
+  double get vsWidth => max(labelSize * 1.8, 24 * scale);
+  double get netLineWidth => max(3 * scale, nameSize * 0.05);
 
   /// カード1枚の高さ。
-  double get cardHeight => headerHeight + bodyPadding * 2 + teamBlockHeight;
+  double get cardHeight => headerHeight + bodyPadding + teamBlockHeight;
 
-  /// カードの幅から、1チームの列の幅を求める。
+  /// カードの幅から、1チームの囲みの幅を求める。
   double teamWidth(double cardWidth) =>
-      (cardWidth - bodyPadding * 2 - vsWidth - sidePairWidth * 2) / 2;
+      (cardWidth - bodyPadding * 2 - vsWidth) / 2;
 }
 
 /// コートの並べ方（列数）と名前の大きさ。
@@ -184,7 +207,7 @@ class CourtLayout {
     required double scale,
     required double textScale,
     required double spacing,
-    PairInfoPlacement pairInfo = PairInfoPlacement.side,
+    PairInfoPlacement pairInfo = PairInfoPlacement.below,
     double nameLength = typicalNameLength,
   }) {
     if (count <= 0 || width <= 0) {
@@ -218,10 +241,7 @@ class CourtLayout {
             pairInfo: pairInfo,
           );
       bool fitsWidth(double size) {
-        final m = metricsFor(size);
-        final inner =
-            m.teamWidth(cardWidth) - (m.tagHorizontalPadding + m.tagBorder) * 2;
-        return inner >= size * nameLength;
+        return metricsFor(size).nameWidth(cardWidth) >= size * nameLength;
       }
 
       bool fits(double size) =>
@@ -323,7 +343,7 @@ class GamesArea extends StatelessWidget {
       pairInfo: !showPairInfo
           ? PairInfoPlacement.none
           : MediaQuery.orientationOf(context) == Orientation.portrait
-              ? PairInfoPlacement.side
+              ? PairInfoPlacement.corner
               : PairInfoPlacement.below,
       nameLength: CourtLayout.nameLengthFor(session.games.expand((g) => [
             g.teamA.player1.name,
@@ -388,6 +408,9 @@ class GamesArea extends StatelessWidget {
   }
 }
 
+const String _pairCountTooltip = 'このペアで組んだ回数（この試合を含む）';
+const String _groupCountTooltip = '同じ4人で試合をした回数（この試合を含む）';
+
 class GameCard extends StatelessWidget {
   final int index;
   final Game game;
@@ -432,38 +455,30 @@ class GameCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = metrics;
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      color: AppColors.card,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12 * scale),
-        side: const BorderSide(color: AppColors.outline),
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(14 * scale),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x14142440),
+            blurRadius: 3,
+            offset: Offset(0, 1),
+          ),
+        ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _buildHeader(),
+          _buildHeader(context),
           Padding(
-            padding: EdgeInsets.all(m.bodyPadding),
+            padding: EdgeInsets.fromLTRB(
+                m.bodyPadding, 0, m.bodyPadding, m.bodyPadding),
             child: Row(
               children: [
-                if (m.pairInfo == PairInfoPlacement.side)
-                  _SidePairInfo(
-                    count: _pairCount(game.teamA),
-                    metrics: m,
-                    alignment: Alignment.centerLeft,
-                  ),
                 Expanded(child: _buildTeam(game.teamA)),
-                _VSDivider(metrics: m, fourPlayerCount: fourPlayerCount),
+                _Net(metrics: m),
                 Expanded(child: _buildTeam(game.teamB)),
-                if (m.pairInfo == PairInfoPlacement.side)
-                  _SidePairInfo(
-                    count: _pairCount(game.teamB),
-                    metrics: m,
-                    alignment: Alignment.centerRight,
-                  ),
               ],
             ),
           ),
@@ -473,272 +488,236 @@ class GameCard extends StatelessWidget {
   }
 
   Widget _buildTeam(Team team) {
-    final column = TeamColumn(
-      team: team,
-      metrics: metrics,
-      selectedPlayer: selectedPlayer,
-      onPlayerTap: onPlayerTap,
-      onPlayerLongPress: onPlayerLongPress,
-    );
-    if (metrics.pairInfo != PairInfoPlacement.below) return column;
+    final m = metrics;
     final count = _pairCount(team);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    // 高さは中身で決まり、計算上は [CourtCardMetrics.teamBlockHeight] になる。
+    // 高さを固定すると、端数のずれで中身があふれることがある。
+    final panel = Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: m.panelHorizontalPadding,
+        vertical: m.panelVerticalPadding,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.courtSide,
+        borderRadius: BorderRadius.circular(10 * scale),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TeamColumn(
+            team: team,
+            metrics: m,
+            selectedPlayer: selectedPlayer,
+            onPlayerTap: onPlayerTap,
+            onPlayerLongPress: onPlayerLongPress,
+          ),
+          if (m.pairInfo == PairInfoPlacement.below) ...[
+            SizedBox(height: m.countGap),
+            SizedBox(
+              height: m.countHeight,
+              child: count > 0
+                  ? Padding(
+                      padding: EdgeInsets.only(
+                        left: m.tagHorizontalPadding +
+                            m.genderBarWidth +
+                            m.genderBarGap,
+                      ),
+                      child: _CountText(
+                        tooltip: _pairCountTooltip,
+                        label: 'ペア',
+                        count: count,
+                        metrics: m,
+                      ),
+                    )
+                  : null,
+            ),
+          ],
+        ],
+      ),
+    );
+    if (m.pairInfo != PairInfoPlacement.corner || count < 2) return panel;
+    return Stack(
       children: [
-        column,
-        SizedBox(height: metrics.tagGap),
-        SizedBox(
-          height: metrics.countHeight,
-          child: count > 0
-              ? _CountBadge(count: count, metrics: metrics, showIcon: true)
-              : null,
+        panel,
+        Positioned(
+          top: m.panelVerticalPadding * 0.5,
+          right: m.panelHorizontalPadding * 0.6,
+          child: _CountText(
+            tooltip: _pairCountTooltip,
+            label: '',
+            count: count,
+            metrics: m,
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(BuildContext context) {
     final m = metrics;
-    return Container(
+    final fonts = AppFonts.of(context);
+    final typeColor = _getMatchTypeColor(game.type);
+    return Padding(
       padding: EdgeInsets.symmetric(
-        horizontal: 12 * scale,
+        horizontal: m.bodyPadding + 4 * scale,
         vertical: m.headerVerticalPadding,
       ),
-      decoration: const BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: AppColors.outline,
-            width: CourtCardMetrics.headerBorder,
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          Flexible(
-            flex: 1000,
-            child: Text(
-              '第${index + 1}コート',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: AppColors.text,
-                fontSize: m.labelFontSize,
-                height: _lineHeight,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          const Spacer(),
-          const SizedBox(width: 8),
-          Tooltip(
-            message: game.type.japaneseName,
-            child: _HeaderBadge(
-              label: game.type.displayName,
-              color: _getMatchTypeColor(game.type),
-              metrics: m,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// コート名の横に置く小さな印。高さを [CourtCardMetrics.badgeHeight] にそろえる。
-class _HeaderBadge extends StatelessWidget {
-  final String label;
-  final Color color;
-  final CourtCardMetrics metrics;
-
-  const _HeaderBadge({
-    required this.label,
-    required this.color,
-    required this.metrics,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final m = metrics;
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: m.badgeSize * 0.6,
-        vertical: m.badgeVerticalPadding,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(m.badgeSize * 0.5),
-        border: Border.all(
-          color: color.withValues(alpha: 0.4),
-          width: CourtCardMetrics.badgeBorder,
-        ),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        style: TextStyle(
-          fontSize: m.badgeFontSize,
-          height: _lineHeight,
-          fontWeight: FontWeight.w900,
-          color: color,
-        ),
-      ),
-    );
-  }
-}
-
-/// ペアを組んだ回数の印（この試合を含む）。1回目は灰色、2回目以上はオレンジ。
-class _CountBadge extends StatelessWidget {
-  final int count;
-  final CourtCardMetrics metrics;
-  final bool showIcon;
-
-  const _CountBadge({
-    required this.count,
-    required this.metrics,
-    this.showIcon = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final m = metrics;
-    final color = count > 1 ? AppColors.repeat : AppColors.firstTime;
-    return Tooltip(
-      message: 'このペアで組んだ回数（この試合を含む）',
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: m.countSize * 0.5,
-          vertical: m.countVerticalPadding,
-        ),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(m.countSize * 0.4),
-          border: Border.all(
-            color: color.withValues(alpha: 0.4),
-            width: CourtCardMetrics.badgeBorder,
-          ),
-        ),
+      child: SizedBox(
+        height: m.headerHeight - m.headerVerticalPadding * 2,
         child: Row(
-          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            if (showIcon) ...[
-              Icon(Icons.people_alt_outlined,
-                  size: m.countSize * _lineHeight, color: color),
-              SizedBox(width: m.countSize * 0.3),
-            ],
-            Text(
-              '$count',
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: m.countFontSize,
-                height: _lineHeight,
-                fontWeight: FontWeight.w900,
-                color: color,
+            Semantics(
+              label: '第${index + 1}コート',
+              child: ExcludeSemantics(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      '${index + 1}',
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontFamily: fonts.number,
+                        color: AppColors.primary,
+                        fontSize: m.courtNumberFontSize,
+                        height: _courtNumberLineHeight,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SizedBox(width: m.labelSize * 0.25),
+                    Text(
+                      'コート',
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: AppColors.muted,
+                        fontSize: m.labelFontSize * 0.8,
+                        height: _lineHeight,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SidePairInfo extends StatelessWidget {
-  final int count;
-  final CourtCardMetrics metrics;
-  final Alignment alignment;
-
-  const _SidePairInfo({
-    required this.count,
-    required this.metrics,
-    required this.alignment,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: metrics.sidePairWidth,
-      child: Align(
-        alignment: alignment,
-        child: count > 0
-            ? FittedBox(
-                fit: BoxFit.scaleDown,
-                child: _CountBadge(count: count, metrics: metrics),
-              )
-            : const SizedBox.shrink(),
-      ),
-    );
-  }
-}
-
-class _VSDivider extends StatelessWidget {
-  final CourtCardMetrics metrics;
-
-  /// この試合を含めて、同じ4人で試合をした回数。
-  final int fourPlayerCount;
-
-  const _VSDivider({required this.metrics, required this.fourPlayerCount});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final m = metrics;
-    final repeated = fourPlayerCount > 1;
-    final badgeHeight =
-        fourPlayerCount > 0 ? m.countGap * 2 + m.countHeight : 0.0;
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: m.vsHorizontalPadding),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'VS',
-            style: TextStyle(
-              fontSize: m.labelFontSize,
-              height: _lineHeight,
-              fontWeight: FontWeight.w900,
-              color: theme.colorScheme.outline.withValues(alpha: 0.4),
-            ),
-          ),
-          if (fourPlayerCount > 0) ...[
-            SizedBox(height: m.countGap),
+            SizedBox(width: m.labelSize * 0.6),
             Tooltip(
-              message: '同じ4人で試合をした回数（この試合を含む）',
+              message: game.type.japaneseName,
               child: Container(
                 padding: EdgeInsets.symmetric(
-                  horizontal: m.countSize * 0.45,
-                  vertical: m.countVerticalPadding,
+                  horizontal: m.badgeSize * 0.6,
+                  vertical: m.badgeVerticalPadding,
                 ),
                 decoration: BoxDecoration(
-                  color: repeated
-                      ? AppColors.repeat
-                      : theme.colorScheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(m.countSize * 0.35),
-                  border: Border.all(
-                    color: repeated
-                        ? AppColors.repeatStrong
-                        : theme.colorScheme.outlineVariant,
-                    width: CourtCardMetrics.badgeBorder,
-                  ),
+                  color: typeColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(m.badgeSize),
                 ),
                 child: Text(
-                  '$fourPlayerCount',
+                  game.type.displayName,
+                  maxLines: 1,
                   style: TextStyle(
-                    fontSize: m.countFontSize,
+                    fontFamily: fonts.number,
+                    fontSize: m.badgeFontSize,
                     height: _lineHeight,
-                    fontWeight: FontWeight.bold,
-                    color: repeated
-                        ? Colors.white
-                        : theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: m.badgeSize * 0.06,
+                    color: typeColor,
                   ),
                 ),
               ),
             ),
-            SizedBox(height: m.countGap),
+            const Spacer(),
+            // 同じ4人の試合は、2回目以上のときだけ知らせる。
+            if (fourPlayerCount > 1)
+              Flexible(
+                flex: 1000,
+                child: _CountText(
+                  tooltip: _groupCountTooltip,
+                  label: '同じ4人',
+                  count: fourPlayerCount,
+                  metrics: m,
+                ),
+              ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 「ペア 2回目」のような回数の表示。2回目以上はオレンジで目立たせる。
+class _CountText extends StatelessWidget {
+  final String tooltip;
+  final String label;
+  final int count;
+  final CourtCardMetrics metrics;
+
+  const _CountText({
+    required this.tooltip,
+    required this.label,
+    required this.count,
+    required this.metrics,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final repeated = count > 1;
+    return Tooltip(
+      message: tooltip,
+      child: Text(
+        label.isEmpty ? '$count回目' : '$label $count回目',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: metrics.countFontSize,
+          height: _lineHeight,
+          fontWeight: repeated ? FontWeight.w700 : FontWeight.w500,
+          color: repeated ? AppColors.repeat : AppColors.muted,
+        ),
+      ),
+    );
+  }
+}
+
+/// 左右のペアの間のネット。縦の線の真ん中に VS を置く。
+class _Net extends StatelessWidget {
+  final CourtCardMetrics metrics;
+
+  const _Net({required this.metrics});
+
+  @override
+  Widget build(BuildContext context) {
+    final m = metrics;
+    return SizedBox(
+      width: m.vsWidth,
+      height: m.teamBlockHeight,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
           Container(
-            width: 1.5,
-            height: max(0.0, m.teamBlockHeight - m.vsTextHeight - badgeHeight),
-            color: theme.colorScheme.outlineVariant,
+            width: m.netLineWidth,
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.85),
+              borderRadius: BorderRadius.circular(m.netLineWidth),
+            ),
+          ),
+          Container(
+            color: AppColors.card,
+            padding: EdgeInsets.symmetric(vertical: m.labelSize * 0.25),
+            child: Text(
+              'VS',
+              maxLines: 1,
+              style: TextStyle(
+                fontFamily: AppFonts.of(context).number,
+                fontSize: m.labelFontSize * 0.8,
+                height: _lineHeight,
+                fontWeight: FontWeight.w700,
+                letterSpacing: m.labelSize * 0.05,
+                color: AppColors.primary,
+              ),
+            ),
           ),
         ],
       ),
@@ -766,18 +745,14 @@ class TeamColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
       final availableWidth = constraints.maxWidth;
-      return Center(
-        child: IntrinsicWidth(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildPlayerTag(team.player1, availableWidth),
-              SizedBox(height: metrics.tagGap),
-              _buildPlayerTag(team.player2, availableWidth),
-            ],
-          ),
-        ),
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildPlayerTag(team.player1, availableWidth),
+          SizedBox(height: metrics.tagGap),
+          _buildPlayerTag(team.player2, availableWidth),
+        ],
       );
     });
   }
@@ -817,18 +792,13 @@ class TeamColumn extends StatelessWidget {
   }
 }
 
-/// 札の背景に重ねる性別の色の濃さ。遠くからでも男女を見分けられるようにする。
-const double _tagBackgroundAlpha = 0.18;
-
-/// 札の枠線の太さ。枠線は性別の色で描く。
-const double _tagBorderWidth = 2;
-
 /// 長い名前を縮めるときの下限（元の大きさに対する割合）。
 const double _minNameScale = 0.7;
 
 /// 長い名前を縮めるときの下限（論理ピクセル）。
 const double _minNameFontSize = 14;
 
+/// コート上の選手名。左に性別の色の線を置く。選んだ選手は紺で塗る。
 class PlayerTag extends StatelessWidget {
   final Player player;
   final bool isSelected;
@@ -852,50 +822,62 @@ class PlayerTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final genderColor = GenderTheme.getColor(player.gender);
-
     final fontSize = preferredFontSize ??
         MatchHistoryLayoutTokens.standardNameFontSize * scale;
-    final horizontalPadding = min(8 * scale, maxWidth / 2);
-    final borderWidth = _tagBorderWidth * scale;
+    final screenSize = MediaQuery.textScalerOf(context).scale(fontSize);
+    final barWidth = CourtCardMetrics.genderBarWidthFor(screenSize, scale);
+    final barGap = CourtCardMetrics.genderBarGapFor(screenSize, scale);
+    final horizontalPadding =
+        min(CourtCardMetrics.tagPaddingFor(scale), maxWidth / 2);
+    final radius = BorderRadius.circular(8 * scale);
 
     return InkWell(
       onTap: onTap,
       onLongPress: onLongPress,
-      borderRadius: BorderRadius.circular(8 * scale),
+      borderRadius: radius,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        alignment: Alignment.center,
         padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
         constraints: BoxConstraints(
-          minWidth: min(max(80 * scale, fontSize * 3), maxWidth),
           maxWidth: maxWidth,
-          // 縮めた長い名前の札も、ほかの札と同じ高さにする。
           minHeight: max(
             MatchHistoryLayoutTokens.playerTagHeightBase * scale,
-            MediaQuery.textScalerOf(context).scale(fontSize) * _nameLineHeight +
-                borderWidth * 2,
+            screenSize * _nameLineHeight,
           ),
         ),
         decoration: BoxDecoration(
-          color: isSelected
-              ? AppColors.primary
-              : genderColor.withValues(alpha: _tagBackgroundAlpha),
-          borderRadius: BorderRadius.circular(8 * scale),
-          border: Border.all(
-            color: isSelected ? AppColors.primary : genderColor,
-            width: borderWidth,
-          ),
+          color: isSelected ? AppColors.primary : Colors.transparent,
+          borderRadius: radius,
         ),
-        child: _FittedName(
-          name: player.name,
-          style: TextStyle(
-            fontSize: fontSize,
-            height: _nameLineHeight,
-            fontWeight: FontWeight.w600,
-            color: isSelected ? Colors.white : AppColors.text,
-          ),
-          minFontSize: max(fontSize * _minNameScale, _minNameFontSize),
-          availableWidth: maxWidth - (horizontalPadding + borderWidth) * 2,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              key: const ValueKey('gender-bar'),
+              width: barWidth,
+              height: screenSize * 0.85,
+              decoration: BoxDecoration(
+                color: isSelected ? Colors.white : genderColor,
+                borderRadius: BorderRadius.circular(barWidth),
+              ),
+            ),
+            SizedBox(width: barGap),
+            Flexible(
+              child: _FittedName(
+                name: player.name,
+                style: TextStyle(
+                  fontFamily: AppFonts.of(context).name,
+                  fontSize: fontSize,
+                  height: _nameLineHeight,
+                  fontWeight: FontWeight.w700,
+                  color: isSelected ? Colors.white : AppColors.text,
+                ),
+                minFontSize: max(fontSize * _minNameScale, _minNameFontSize),
+                availableWidth:
+                    maxWidth - horizontalPadding * 2 - barWidth - barGap,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -929,9 +911,9 @@ class _FittedName extends StatelessWidget {
     final maxShrink = max(1.0, style.fontSize! / minFontSize);
     // 元の大きさで描いた名前を、最大 maxShrink 分の1まで縮める。
     // その幅にも収まらない分は Text が省略記号で切る。
-    // 札の幅を揃える処理が内在サイズを使うため、LayoutBuilder は使わない。
     return FittedBox(
       fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: max(0.0, availableWidth) * maxShrink,

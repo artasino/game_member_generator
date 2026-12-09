@@ -63,7 +63,8 @@ void main() {
     expect(find.byType(RestingContainer), findsNothing);
     expect(find.text('次の試合'), findsNothing);
     expect(find.byType(GameCard), findsNWidgets(3));
-    expect(nameSize(), greaterThan(normal * 1.2));
+    // 帯・休憩欄・ペアの回数を外した分、名前が大きくなる。
+    expect(nameSize(), greaterThan(normal * 1.15));
     final lastCard = find.byType(GameCard).last;
     expect(tester.getBottomLeft(lastCard).dy, lessThanOrEqualTo(600));
 

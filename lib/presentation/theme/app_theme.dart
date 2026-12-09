@@ -32,6 +32,29 @@ class AppRadius {
   static const double sheetTop = 20;
 }
 
+/// 試合画面の書体。名前は遠くから読みやすい UD 書体、数字は欧文の書体にする。
+/// テーマに入っていないとき（テストなど）は、標準の書体で描く。
+@immutable
+class AppFonts extends ThemeExtension<AppFonts> {
+  /// 選手名の書体。
+  final String? name;
+
+  /// コート番号・VS・試合形式の書体。
+  final String? number;
+
+  const AppFonts({this.name, this.number});
+
+  static AppFonts of(BuildContext context) =>
+      Theme.of(context).extension<AppFonts>() ?? const AppFonts();
+
+  @override
+  AppFonts copyWith({String? name, String? number}) =>
+      AppFonts(name: name ?? this.name, number: number ?? this.number);
+
+  @override
+  AppFonts lerp(AppFonts? other, double t) => t < 0.5 ? this : other ?? this;
+}
+
 class AppTheme {
   /// 画面上部の帯の見出し。全画面で同じ大きさ・太さにそろえる。
   ///
@@ -80,7 +103,17 @@ class AppTheme {
             labelLarge: GoogleFonts.kanit(fontWeight: FontWeight.bold),
           );
 
+    // オフライン用の Web 版は、書体を同梱する（prepare_web_offline.py）。
+    final fonts = offlineFont
+        ? const AppFonts(name: 'OfflineBIZUDPGothic', number: 'OfflineOutfit')
+        : AppFonts(
+            name: GoogleFonts.bizUDPGothic(fontWeight: FontWeight.w700)
+                .fontFamily,
+            number: GoogleFonts.outfit(fontWeight: FontWeight.w700).fontFamily,
+          );
+
     return ThemeData(
+      extensions: [fonts],
       colorScheme: colorScheme,
       fontFamily: offlineFont ? 'OfflineNotoSansJP' : null,
       useMaterial3: true,
