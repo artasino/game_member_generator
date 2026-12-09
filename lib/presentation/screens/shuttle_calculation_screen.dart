@@ -457,9 +457,10 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
               child: Text(value,
                   maxLines: 1,
                   style: TextStyle(
-                      fontSize: 28,
+                      fontFamily: AppFonts.of(context).number,
+                      fontSize: 30,
                       height: 1.2,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                       color: color)),
             ),
           ],
@@ -593,8 +594,9 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                   Text(
                     '¥${entry.total.toStringAsFixed(0)}',
                     style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
+                      fontFamily: AppFonts.of(context).number,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
                       color: theme.colorScheme.primary,
                     ),
                   ),
@@ -1108,10 +1110,9 @@ class _SettlementSheetState extends State<_SettlementSheet> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: theme.colorScheme.primaryContainer.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(AppRadius.sheetTop),
-        border:
-            Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.2)),
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: AppColors.outline),
       ),
       child: Column(
         children: [
@@ -1129,8 +1130,9 @@ class _SettlementSheetState extends State<_SettlementSheet> {
                     ? '+¥${balance.toStringAsFixed(0)}'
                     : '¥${balance.toStringAsFixed(0)}',
                 style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
+                    fontFamily: AppFonts.of(context).number,
+                    fontSize: 26,
+                    fontWeight: FontWeight.w700,
                     color:
                         balance >= 0 ? AppColors.positive : AppColors.danger),
               ),
@@ -1150,7 +1152,10 @@ class _SettlementSheetState extends State<_SettlementSheet> {
                 fontSize: 13, fontWeight: FontWeight.bold, color: color)),
         Text(value,
             style: TextStyle(
-                fontSize: 16, fontWeight: FontWeight.bold, color: color)),
+                fontFamily: AppFonts.of(context).number,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: color)),
       ],
     );
   }
@@ -1165,12 +1170,21 @@ class _SettlementSheetState extends State<_SettlementSheet> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.05),
+        color: Color.alphaBlend(color.withValues(alpha: 0.06), AppColors.card),
         borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: color.withValues(alpha: 0.1)),
+        border: Border.all(color: AppColors.outline),
       ),
       child: Row(
         children: [
+          Container(
+            width: 5,
+            height: 36,
+            margin: const EdgeInsets.only(right: 10),
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(5),
+            ),
+          ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1194,9 +1208,16 @@ class _SettlementSheetState extends State<_SettlementSheet> {
               initialValue: value.toString(),
               keyboardType: TextInputType.number,
               textAlign: TextAlign.end,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
-              decoration: const InputDecoration(
+              style: TextStyle(
+                  fontFamily: AppFonts.of(context).number,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700),
+              decoration: InputDecoration(
                 suffixText: '円',
+                // 数字の書体には漢字がないので、「円」は日本語の書体で描く。
+                suffixStyle: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                 isDense: true,
                 border: InputBorder.none,
               ),
@@ -1228,7 +1249,10 @@ class _SettlementSheetState extends State<_SettlementSheet> {
                   Text(e.key,
                       style: const TextStyle(fontWeight: FontWeight.bold)),
                   Text('¥${e.value.toStringAsFixed(0)}',
-                      style: const TextStyle(fontWeight: FontWeight.w900)),
+                      style: TextStyle(
+                          fontFamily: AppFonts.of(context).number,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700)),
                 ],
               ),
             )),
