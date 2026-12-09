@@ -79,15 +79,17 @@ void main() {
     required Size area,
     double textScale = 1,
     double scale = 1,
+    double extraScreenHeight = 100,
   }) async {
     final sessions = history ?? [session];
-    await tester.binding.setSurfaceSize(Size(area.width, area.height + 100));
+    final screen = Size(area.width, area.height + extraScreenHeight);
+    await tester.binding.setSurfaceSize(screen);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: MediaQuery(
           data: MediaQueryData(
-            size: Size(area.width, area.height + 100),
+            size: screen,
             textScaler: TextScaler.linear(textScale),
           ),
           child: Align(
@@ -288,9 +290,13 @@ void main() {
         .widget<Text>(find.descendant(of: tooltip, matching: find.byType(Text)))
         .data!;
 
-    // 縦向きは高さを使わないよう、2回目以上だけをペアの右上に出す。
+    // 縦向きで高さが足りないときは、2回目以上だけをペアの右上に出す。
+    // （画面は縦向きのまま、コートに使える高さだけを狭くする）
     await showCourts(tester,
-        session: second, history: [first, second], area: const Size(358, 600));
+        session: second,
+        history: [first, second],
+        area: const Size(358, 200),
+        extraScreenHeight: 400);
     expect(firstCard(tester).metrics.pairInfo, PairInfoPlacement.corner);
     final pairs = find.byTooltip(pairTip);
     expect([for (var i = 0; i < 3; i++) countIn(pairs.at(i))],
@@ -300,6 +306,11 @@ void main() {
     final groups = find.byTooltip(groupTip);
     expect(groups, findsOneWidget);
     expect(countIn(groups), '同じ4人 2回目');
+
+    // 縦向きでも高さに余裕があり、名前を大きくできるときは名前の下に出す。
+    await showCourts(tester,
+        session: second, history: [first, second], area: const Size(358, 600));
+    expect(firstCard(tester).metrics.pairInfo, PairInfoPlacement.below);
 
     // 横向きは、1回目も含めてペアの名前の下に出す。
     await showCourts(tester,

@@ -4,7 +4,7 @@ class MatchHistoryLayoutTokens {
   const MatchHistoryLayoutTokens._();
 
   static const double standardNameFontSize = 20;
-  static const double playerTagHeightBase = 32.0;
+  static const double playerTagHeightBase = 20.0;
   static const double gameCardSpacing = 12.0;
 }
 
@@ -74,7 +74,7 @@ class CourtCardMetrics {
   double get nameFontSize => nameSize / textScale;
 
   /// 「コート」・VS・試合形式などの文字の画面上の大きさ。
-  double get labelSize => max(14 * scale, nameSize * 0.4);
+  double get labelSize => max(11 * scale, nameSize * 0.4);
   double get labelFontSize => labelSize / textScale;
 
   /// コート番号の数字の画面上の大きさ。
@@ -82,7 +82,7 @@ class CourtCardMetrics {
   double get courtNumberFontSize => courtNumberSize / textScale;
 
   /// 試合形式の札の文字の画面上の大きさ。
-  double get badgeSize => labelSize * 0.8;
+  double get badgeSize => max(10 * scale, labelSize * 0.8);
   double get badgeFontSize => badgeSize / textScale;
   double get badgeVerticalPadding => labelSize * 0.12;
   double get badgeHeight => badgeSize * _lineHeight + badgeVerticalPadding * 2;
@@ -119,14 +119,14 @@ class CourtCardMetrics {
       pairInfo == PairInfoPlacement.corner ? countSize * 3.2 : 0;
 
   /// 回数の表示（ペアの回数・同じ4人の回数）の文字の画面上の大きさ。
-  double get countSize => labelSize * 0.75;
+  double get countSize => max(10.5 * scale, labelSize * 0.75);
   double get countFontSize => countSize / textScale;
   double get countHeight => countSize * _lineHeight;
   double get countGap => tagGap * 0.5;
 
   /// ペアの囲みの内側の余白。
   double get panelHorizontalPadding => max(6 * scale, nameSize * 0.15);
-  double get panelVerticalPadding => max(4 * scale, nameSize * 0.15);
+  double get panelVerticalPadding => max(3 * scale, nameSize * 0.15);
 
   /// ペアの囲み（名前2人分と、その下のペアの回数）の高さ。
   double get teamBlockHeight =>
@@ -134,11 +134,11 @@ class CourtCardMetrics {
       teamHeight +
       (pairInfo == PairInfoPlacement.below ? countGap + countHeight : 0);
 
-  double get headerVerticalPadding => 4 * scale;
+  double get headerVerticalPadding => 3 * scale;
   double get headerHeight =>
       max(courtNumberSize * _courtNumberLineHeight, badgeHeight) +
       headerVerticalPadding * 2;
-  double get bodyPadding => 8 * scale;
+  double get bodyPadding => 6 * scale;
 
   /// ネット（ペアの囲みの間）の幅と線の太さ。
   double get vsWidth => max(labelSize * 1.8, 24 * scale);
@@ -194,10 +194,14 @@ class CourtLayout {
   final double cardWidth;
   final CourtCardMetrics metrics;
 
+  /// 高さに収まらず、縦にスクロールして見せるか。
+  final bool scrolls;
+
   const CourtLayout({
     required this.columns,
     required this.cardWidth,
     required this.metrics,
+    this.scrolls = false,
   });
 
   static CourtLayout compute({
@@ -297,6 +301,7 @@ class CourtLayout {
           singleColumn: true,
           pairInfo: pairInfo,
         ),
+        scrolls: true,
       );
     }
     return best!;
@@ -333,25 +338,38 @@ class GamesArea extends StatelessWidget {
   Widget build(BuildContext context) {
     final spacing = MatchHistoryLayoutTokens.gameCardSpacing * scale;
     final textScale = MediaQuery.textScalerOf(context).scale(100) / 100;
-    final layout = CourtLayout.compute(
-      count: session.games.length,
-      width: screenWidth,
-      height: availableHeight,
-      scale: scale,
-      textScale: textScale,
-      spacing: spacing,
-      pairInfo: !showPairInfo
-          ? PairInfoPlacement.none
-          : MediaQuery.orientationOf(context) == Orientation.portrait
-              ? PairInfoPlacement.corner
-              : PairInfoPlacement.below,
-      nameLength: CourtLayout.nameLengthFor(session.games.expand((g) => [
-            g.teamA.player1.name,
-            g.teamA.player2.name,
-            g.teamB.player1.name,
-            g.teamB.player2.name,
-          ])),
-    );
+    final nameLength = CourtLayout.nameLengthFor(session.games.expand((g) => [
+          g.teamA.player1.name,
+          g.teamA.player2.name,
+          g.teamB.player1.name,
+          g.teamB.player2.name,
+        ]));
+    CourtLayout layoutFor(PairInfoPlacement pairInfo) => CourtLayout.compute(
+          count: session.games.length,
+          width: screenWidth,
+          height: availableHeight,
+          scale: scale,
+          textScale: textScale,
+          spacing: spacing,
+          pairInfo: pairInfo,
+          nameLength: nameLength,
+        );
+    final CourtLayout layout;
+    if (!showPairInfo) {
+      layout = layoutFor(PairInfoPlacement.none);
+    } else if (MediaQuery.orientationOf(context) == Orientation.portrait) {
+      // 縦向きは幅が足りなくなりやすいので、ふだんは回数を囲みの右上に出す。
+      // 高さに余裕があり、名前の下に出したほうが名前を大きくできるときは下に出す。
+      final corner = layoutFor(PairInfoPlacement.corner);
+      final below = layoutFor(PairInfoPlacement.below);
+      final belowIsBetter = corner.scrolls
+          ? !below.scrolls
+          : !below.scrolls &&
+              below.metrics.nameSize > corner.metrics.nameSize * 1.05;
+      layout = belowIsBetter ? below : corner;
+    } else {
+      layout = layoutFor(PairInfoPlacement.below);
+    }
 
     return Wrap(
       spacing: spacing,
