@@ -207,7 +207,10 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _buildGenderStatsHeader(),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: _buildGenderStatsHeader(),
+              ),
               const SizedBox(height: 16),
               _buildModeToggle(),
               if (_availablePartnerPairs.isNotEmpty)
@@ -271,25 +274,21 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
             (femaleCount > 0 ? femaleMatchCount / femaleCount : 0)
         : recommendation.projectedFemaleAverage ?? 0.0;
 
-    return Row(
+    // 箱には入れず、1行の文字で見せる。男女の色は人数の数字だけに付ける。
+    return Wrap(
+      spacing: 24,
+      runSpacing: 4,
       children: [
-        Expanded(
-          child: _GenderSummary(
+        _GenderCount(
             label: '男子',
             count: maleCount,
             average: maleAvg,
-            color: AppColors.male,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _GenderSummary(
+            color: AppColors.male),
+        _GenderCount(
             label: '女子',
             count: femaleCount,
             average: femaleAvg,
-            color: AppColors.female,
-          ),
-        ),
+            color: AppColors.female),
       ],
     );
   }
@@ -298,11 +297,10 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
     return SizedBox(
       width: double.infinity,
       child: SegmentedButton<bool>(
+        showSelectedIcon: false,
         segments: const [
-          ButtonSegment(
-              value: true, label: Text('自動'), icon: Icon(Icons.auto_awesome)),
-          ButtonSegment(
-              value: false, label: Text('手動'), icon: Icon(Icons.touch_app))
+          ButtonSegment(value: true, label: Text('自動')),
+          ButtonSegment(value: false, label: Text('手動')),
         ],
         selected: {isAutoRecommendMode},
         onSelectionChanged: (val) => setState(() {
@@ -576,7 +574,7 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
             ),
             const TextSpan(
               text: ' 面',
-              style: TextStyle(fontSize: 14, color: AppColors.muted),
+              style: TextStyle(fontSize: 14, color: AppColors.text),
             ),
           ]),
           textAlign: TextAlign.center,
@@ -596,6 +594,7 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
     return SizedBox(
       width: double.infinity,
       child: SegmentedButton<AutoCourtPolicy>(
+        showSelectedIcon: false,
         segments: AutoCourtPolicy.values
             .map((p) => ButtonSegment(value: p, label: Text(p.displayName)))
             .toList(),
@@ -633,66 +632,52 @@ class _MatchTypeSelector extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 選んだ形式を、試合画面と同じコート番号つきの小さな札で並べる。
-        // 1行に何面も並べて、コートが多くても縦に長くならないようにする。
-        LayoutBuilder(
+        const Divider(height: 1),
+        const SizedBox(height: 12),
+        // 選んだ形式は、箱に入れずに「1 WD　2 XD」と文字で並べる。
+        Wrap(
           key: const ValueKey('selected-courts'),
-          builder: (context, constraints) {
-            const gap = 6.0;
-            const minTileWidth = 80.0;
-            final perRow = ((constraints.maxWidth + gap) / (minTileWidth + gap))
-                .floor()
-                .clamp(1, 6);
-            final width = (constraints.maxWidth - gap * (perRow - 1)) / perRow;
-            return Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [
-                for (final (index, type) in selectedTypes.indexed)
-                  SizedBox(
-                    width: width,
-                    child: _SelectedCourtTile(
-                      index: index,
-                      type: type,
-                      onRemove: () => onRemove(index),
-                    ),
-                  ),
-              ],
-            );
-          },
+          spacing: 14,
+          runSpacing: 4,
+          children: [
+            for (final (index, type) in selectedTypes.indexed)
+              _SelectedCourt(
+                index: index,
+                type: type,
+                onRemove: () => onRemove(index),
+              ),
+          ],
         ),
         if (selectedTypes.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: Text(
               '下の形式を押して、コートを追加してください',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.muted),
+              style: TextStyle(color: AppColors.text),
             ),
           ),
-        const SizedBox(height: 12),
-        const Text(
-          'コートを追加',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 13,
-            color: AppColors.muted,
-          ),
-        ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Row(
           children: [
-            for (final (i, type) in MatchType.values.indexed) ...[
-              if (i > 0) const SizedBox(width: 6),
+            const Text(
+              '追加',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: AppColors.text,
+              ),
+            ),
+            const SizedBox(width: 4),
+            for (final type in MatchType.values)
               Expanded(
                 child: _AddCourtButton(
                   type: type,
                   onPressed: checkRequirement(type) ? () => onAdd(type) : null,
                 ),
               ),
-            ],
           ],
         ),
+        const SizedBox(height: 4),
+        const Divider(height: 1),
       ],
     );
   }
@@ -706,41 +691,13 @@ String _shortTypeName(MatchType type) => switch (type) {
       MatchType.fixedDoubles => '男女問わず',
     };
 
-/// 試合形式の略語の札。試合画面のコートの見出しと同じ見た目。
-class _TypePill extends StatelessWidget {
-  final MatchType type;
-
-  const _TypePill({required this.type});
-
-  @override
-  Widget build(BuildContext context) {
-    final typeColor = _getMatchTypeColor(type);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: typeColor.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(AppRadius.sheetTop),
-      ),
-      child: Text(
-        type.displayName,
-        style: TextStyle(
-          fontFamily: AppFonts.of(context).number,
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-          color: typeColor,
-        ),
-      ),
-    );
-  }
-}
-
-/// 選んだ形式の札。「1 MD ×」。形式の日本語の名前は長押しで出す。
-class _SelectedCourtTile extends StatelessWidget {
+/// 選んだコートの1つ。「1 WD ×」。形式の日本語の名前は長押しで出す。
+class _SelectedCourt extends StatelessWidget {
   final int index;
   final MatchType type;
   final VoidCallback onRemove;
 
-  const _SelectedCourtTile({
+  const _SelectedCourt({
     required this.index,
     required this.type,
     required this.onRemove,
@@ -748,56 +705,47 @@ class _SelectedCourtTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final number = AppFonts.of(context).number;
     return Tooltip(
       message: '第${index + 1}コート：${_shortTypeName(type)}',
-      child: Container(
-        height: 40,
-        padding: const EdgeInsets.only(left: 10),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: AppColors.outline),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '${index + 1}',
-                      style: TextStyle(
-                        fontFamily: AppFonts.of(context).number,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    _TypePill(type: type),
-                  ],
-                ),
-              ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Text(
+            '${index + 1}',
+            style: TextStyle(
+              fontFamily: number,
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+              color: AppColors.text,
             ),
-            IconButton(
-              tooltip: '第${index + 1}コートを外す',
-              onPressed: onRemove,
-              visualDensity: VisualDensity.compact,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-              icon: const Icon(Icons.close, size: 18, color: AppColors.muted),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            type.displayName,
+            style: TextStyle(
+              fontFamily: number,
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              color: _getMatchTypeColor(type),
             ),
-          ],
-        ),
+          ),
+          IconButton(
+            tooltip: '第${index + 1}コートを外す',
+            onPressed: onRemove,
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 40),
+            icon: const Icon(Icons.close, size: 16, color: AppColors.muted),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// 形式を選んでコートを1つ足すボタン。「＋MD」。
+/// 形式を選んでコートを1つ足すボタン。「＋MD」。枠も塗りも付けない。
 class _AddCourtButton extends StatelessWidget {
   final MatchType type;
   final VoidCallback? onPressed;
@@ -806,41 +754,28 @@ class _AddCourtButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final enabled = onPressed != null;
-    final color = enabled ? _getMatchTypeColor(type) : AppColors.muted;
+    final color =
+        onPressed != null ? _getMatchTypeColor(type) : AppColors.outline;
     return Tooltip(
       message: '${_shortTypeName(type)}を追加',
-      child: OutlinedButton(
+      child: TextButton(
         key: ValueKey('add-court-${type.displayName}'),
         onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, 40),
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          backgroundColor:
-              enabled ? color.withValues(alpha: 0.06) : Colors.transparent,
-          side: BorderSide(
-            color: enabled ? color.withValues(alpha: 0.5) : AppColors.outline,
-          ),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        style: TextButton.styleFrom(
+          minimumSize: const Size(0, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          foregroundColor: color,
         ),
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.add, size: 16, color: color),
-              const SizedBox(width: 2),
-              Text(
-                type.displayName,
-                style: TextStyle(
-                  fontFamily: AppFonts.of(context).number,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: color,
-                ),
-              ),
-            ],
+          child: Text(
+            '+ ${type.displayName}',
+            style: TextStyle(
+              fontFamily: AppFonts.of(context).number,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
           ),
         ),
       ),
@@ -848,14 +783,14 @@ class _AddCourtButton extends StatelessWidget {
   }
 }
 
-/// 男子・女子の人数と、この試合のあとの平均出場回数。
-class _GenderSummary extends StatelessWidget {
+/// 「男子 10人　平均 1.6回」。
+class _GenderCount extends StatelessWidget {
   final String label;
   final int count;
   final double average;
   final Color color;
 
-  const _GenderSummary({
+  const _GenderCount({
     required this.label,
     required this.count,
     required this.average,
@@ -865,60 +800,28 @@ class _GenderSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final number = AppFonts.of(context).number;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.06),
-        border: Border.all(color: AppColors.outline),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 5,
-            height: 36,
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(5),
-            ),
+    return Text.rich(TextSpan(
+      style: const TextStyle(fontSize: 14, color: AppColors.text),
+      children: [
+        TextSpan(
+            text: '$label ',
+            style: const TextStyle(fontWeight: FontWeight.bold)),
+        TextSpan(
+          text: '$count',
+          style: TextStyle(
+            fontFamily: number,
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+            color: color,
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text.rich(TextSpan(children: [
-                  TextSpan(
-                    text: '$label ',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.text,
-                    ),
-                  ),
-                  TextSpan(
-                    text: '$count',
-                    style: TextStyle(
-                      fontFamily: number,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.text,
-                    ),
-                  ),
-                  const TextSpan(
-                    text: ' 人',
-                    style: TextStyle(fontSize: 12, color: AppColors.muted),
-                  ),
-                ])),
-                Text(
-                  '平均 ${average.toStringAsFixed(1)} 回',
-                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+        ),
+        const TextSpan(text: '人　平均 '),
+        TextSpan(
+          text: average.toStringAsFixed(1),
+          style: TextStyle(fontFamily: number, fontWeight: FontWeight.w700),
+        ),
+        const TextSpan(text: '回'),
+      ],
+    ));
   }
 }
