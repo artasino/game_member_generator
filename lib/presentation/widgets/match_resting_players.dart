@@ -1,5 +1,15 @@
 part of 'match_history_widgets.dart';
 
+/// 休憩欄の文字の大きさ。タブレットでは少し離れても読めるよう大きくする。
+double _restingFontSize(BuildContext context) =>
+    MediaQuery.sizeOf(context).shortestSide >= 600 ? 17 : 14;
+
+/// 休憩欄の札の内側の余白。
+EdgeInsets _restingChipPadding(double fontSize) => EdgeInsets.symmetric(
+      horizontal: fontSize * 0.85,
+      vertical: fontSize * 0.4,
+    );
+
 class RestingContainer extends StatelessWidget {
   final Session session;
   final PlayerStatsPool pool;
@@ -24,12 +34,13 @@ class RestingContainer extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final sortedResting = _sortedResting();
+    final fontSize = _restingFontSize(context);
     final label = Text(
       '休憩 (${session.restingPlayers.length}名)',
       style: TextStyle(
           fontWeight: FontWeight.bold,
-          fontSize: 13,
-          color: theme.colorScheme.secondary),
+          fontSize: fontSize,
+          color: AppColors.muted),
     );
 
     return Container(
@@ -157,6 +168,7 @@ class RestingOverflowChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final fontSize = _restingFontSize(context);
     return Semantics(
       button: true,
       label: '休憩中のほか$hiddenCount名を表示',
@@ -164,7 +176,7 @@ class RestingOverflowChip extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          padding: _restingChipPadding(fontSize),
           decoration: BoxDecoration(
             color: theme.colorScheme.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(AppRadius.sheetTop),
@@ -174,7 +186,7 @@ class RestingOverflowChip extends StatelessWidget {
             '＋$hiddenCount名',
             style: TextStyle(
               fontWeight: FontWeight.bold,
-              fontSize: 13,
+              fontSize: fontSize,
               color: theme.colorScheme.onSurface,
             ),
           ),
@@ -398,11 +410,13 @@ class RestingChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final color = GenderTheme.getColor(player.gender);
+    final fontSize = _restingFontSize(context);
+    final iconSize = fontSize * 1.05;
     return GestureDetector(
       onTap: onTap,
       onLongPress: onLongPress,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: _restingChipPadding(fontSize),
         decoration: BoxDecoration(
           color: isSelected
               ? theme.colorScheme.primaryContainer
@@ -420,29 +434,31 @@ class RestingChip extends StatelessWidget {
               Tooltip(
                 message: '早退',
                 child: Icon(Icons.exit_to_app,
-                    size: 14, color: theme.colorScheme.error),
+                    size: iconSize, color: theme.colorScheme.error),
               ),
               const SizedBox(width: 4),
             ] else ...[
               if (player.isMustRest) ...[
-                const Icon(Icons.coffee_outlined,
-                    size: 14, color: AppColors.oneRoundRest),
+                Icon(Icons.coffee_outlined,
+                    size: iconSize, color: AppColors.oneRoundRest),
                 const SizedBox(width: 4),
               ],
               if (isRestingByConstraint) ...[
-                const Icon(Icons.child_care,
-                    size: 14, color: AppColors.childcare),
+                Icon(Icons.child_care,
+                    size: iconSize, color: AppColors.childcare),
                 const SizedBox(width: 4),
               ],
               if (consecutiveRests >= 2) ...[
-                Icon(Icons.bedtime, size: 14, color: color),
+                Icon(Icons.bedtime, size: iconSize, color: color),
                 const SizedBox(width: 4),
                 Text(
                   '$consecutiveRests',
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: color,
-                      ),
+                  style: TextStyle(
+                    fontFamily: AppFonts.of(context).number,
+                    fontSize: fontSize * 0.9,
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
                 ),
                 const SizedBox(width: 4),
               ],
@@ -450,8 +466,9 @@ class RestingChip extends StatelessWidget {
             Text(
               player.name,
               style: TextStyle(
+                fontFamily: AppFonts.of(context).name,
                 fontWeight: FontWeight.bold,
-                fontSize: 13,
+                fontSize: fontSize,
                 color: isSelected
                     ? theme.colorScheme.onPrimaryContainer
                     : Colors.black87,

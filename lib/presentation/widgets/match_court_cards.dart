@@ -4,8 +4,14 @@ class MatchHistoryLayoutTokens {
   const MatchHistoryLayoutTokens._();
 
   static const double standardNameFontSize = 20;
-  static const double playerTagHeightBase = 32.0;
+  static const double playerTagHeightBase = 20.0;
   static const double gameCardSpacing = 12.0;
+
+  /// 広さに余裕があるときのコートどうしの間。
+  static const double roomyCardSpacing = 20.0;
+
+  /// 高さが余るときに、コートどうしの間へさらに足す幅の上限。
+  static const double maxExtraCardGap = 16.0;
 }
 
 /// 試合形式に応じたテーマカラーを取得
@@ -62,19 +68,23 @@ class CourtCardMetrics {
   /// ペアを組んだ回数を出す場所。
   final PairInfoPlacement pairInfo;
 
+  /// 広さに余裕があり、カードの内側の余白を広く取るか。
+  final bool spacious;
+
   const CourtCardMetrics({
     required this.nameSize,
     required this.scale,
     required this.textScale,
     required this.singleColumn,
     this.pairInfo = PairInfoPlacement.below,
+    this.spacious = false,
   });
 
   /// [Text] に渡す名前の fontSize。
   double get nameFontSize => nameSize / textScale;
 
   /// 「コート」・VS・試合形式などの文字の画面上の大きさ。
-  double get labelSize => max(14 * scale, nameSize * 0.4);
+  double get labelSize => max(11 * scale, nameSize * 0.4);
   double get labelFontSize => labelSize / textScale;
 
   /// コート番号の数字の画面上の大きさ。
@@ -82,7 +92,7 @@ class CourtCardMetrics {
   double get courtNumberFontSize => courtNumberSize / textScale;
 
   /// 試合形式の札の文字の画面上の大きさ。
-  double get badgeSize => labelSize * 0.8;
+  double get badgeSize => max(10 * scale, labelSize * 0.8);
   double get badgeFontSize => badgeSize / textScale;
   double get badgeVerticalPadding => labelSize * 0.12;
   double get badgeHeight => badgeSize * _lineHeight + badgeVerticalPadding * 2;
@@ -119,14 +129,14 @@ class CourtCardMetrics {
       pairInfo == PairInfoPlacement.corner ? countSize * 3.2 : 0;
 
   /// 回数の表示（ペアの回数・同じ4人の回数）の文字の画面上の大きさ。
-  double get countSize => labelSize * 0.75;
+  double get countSize => max(10.5 * scale, labelSize * 0.75);
   double get countFontSize => countSize / textScale;
   double get countHeight => countSize * _lineHeight;
   double get countGap => tagGap * 0.5;
 
   /// ペアの囲みの内側の余白。
   double get panelHorizontalPadding => max(6 * scale, nameSize * 0.15);
-  double get panelVerticalPadding => max(4 * scale, nameSize * 0.15);
+  double get panelVerticalPadding => max(3 * scale, nameSize * 0.15);
 
   /// ペアの囲み（名前2人分と、その下のペアの回数）の高さ。
   double get teamBlockHeight =>
@@ -134,11 +144,14 @@ class CourtCardMetrics {
       teamHeight +
       (pairInfo == PairInfoPlacement.below ? countGap + countHeight : 0);
 
-  double get headerVerticalPadding => 4 * scale;
+  double get headerVerticalPadding => 3 * scale;
   double get headerHeight =>
       max(courtNumberSize * _courtNumberLineHeight, badgeHeight) +
       headerVerticalPadding * 2;
-  double get bodyPadding => 8 * scale;
+
+  /// カードの内側の余白。コートどうしの間（[MatchHistoryLayoutTokens]）より
+  /// 狭くして、コートのまとまりが分かるようにする。
+  double get bodyPadding => (spacious ? 10 : 6) * scale;
 
   /// ネット（ペアの囲みの間）の幅と線の太さ。
   double get vsWidth => max(labelSize * 1.8, 24 * scale);
@@ -194,10 +207,14 @@ class CourtLayout {
   final double cardWidth;
   final CourtCardMetrics metrics;
 
+  /// 高さに収まらず、縦にスクロールして見せるか。
+  final bool scrolls;
+
   const CourtLayout({
     required this.columns,
     required this.cardWidth,
     required this.metrics,
+    this.scrolls = false,
   });
 
   static CourtLayout compute({
@@ -209,6 +226,7 @@ class CourtLayout {
     required double spacing,
     PairInfoPlacement pairInfo = PairInfoPlacement.below,
     double nameLength = typicalNameLength,
+    bool spacious = false,
   }) {
     if (count <= 0 || width <= 0) {
       return CourtLayout(
@@ -221,6 +239,7 @@ class CourtLayout {
           textScale: textScale,
           singleColumn: true,
           pairInfo: pairInfo,
+          spacious: spacious,
         ),
       );
     }
@@ -239,6 +258,7 @@ class CourtLayout {
             textScale: textScale,
             singleColumn: columns == 1,
             pairInfo: pairInfo,
+            spacious: spacious,
           );
       bool fitsWidth(double size) {
         return metricsFor(size).nameWidth(cardWidth) >= size * nameLength;
@@ -296,7 +316,9 @@ class CourtLayout {
           textScale: textScale,
           singleColumn: true,
           pairInfo: pairInfo,
+          spacious: spacious,
         ),
+        scrolls: true,
       );
     }
     return best!;
@@ -331,53 +353,112 @@ class GamesArea extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final spacing = MatchHistoryLayoutTokens.gameCardSpacing * scale;
     final textScale = MediaQuery.textScalerOf(context).scale(100) / 100;
-    final layout = CourtLayout.compute(
-      count: session.games.length,
-      width: screenWidth,
-      height: availableHeight,
-      scale: scale,
-      textScale: textScale,
-      spacing: spacing,
-      pairInfo: !showPairInfo
-          ? PairInfoPlacement.none
-          : MediaQuery.orientationOf(context) == Orientation.portrait
-              ? PairInfoPlacement.corner
-              : PairInfoPlacement.below,
-      nameLength: CourtLayout.nameLengthFor(session.games.expand((g) => [
-            g.teamA.player1.name,
-            g.teamA.player2.name,
-            g.teamB.player1.name,
-            g.teamB.player2.name,
-          ])),
-    );
+    final nameLength = CourtLayout.nameLengthFor(session.games.expand((g) => [
+          g.teamA.player1.name,
+          g.teamA.player2.name,
+          g.teamB.player1.name,
+          g.teamB.player2.name,
+        ]));
+    final portrait = MediaQuery.orientationOf(context) == Orientation.portrait;
 
-    return Wrap(
-      spacing: spacing,
-      runSpacing: spacing,
-      alignment: WrapAlignment.center,
-      children: session.games.asMap().entries.map((e) {
-        final game = e.value;
-        return SizedBox(
-          width: layout.cardWidth.clamp(0, screenWidth),
-          child: GameCard(
-            index: e.key,
-            game: game,
-            fourPlayerCount: _calculateFourPlayerMatchCount(game),
-            pool: pool,
-            scale: scale,
-            metrics: layout.metrics,
-            session: session,
-            selectedPlayer: selectedPlayer,
-            onPlayerTap: onPlayerTap,
-            onPlayerLongPress: onPlayerLongPress,
-            showPairInfo: showPairInfo,
-          ),
+    CourtLayout layoutFor(
+      PairInfoPlacement pairInfo, {
+      required bool spacious,
+    }) =>
+        CourtLayout.compute(
+          count: session.games.length,
+          width: screenWidth,
+          height: availableHeight,
+          scale: scale,
+          textScale: textScale,
+          spacing: _spacingFor(spacious),
+          pairInfo: pairInfo,
+          nameLength: nameLength,
+          spacious: spacious,
         );
-      }).toList(),
+
+    CourtLayout chooseLayout({required bool spacious}) {
+      if (!showPairInfo) {
+        return layoutFor(PairInfoPlacement.none, spacious: spacious);
+      }
+      if (!portrait) {
+        return layoutFor(PairInfoPlacement.below, spacious: spacious);
+      }
+      // 縦向きは幅が足りなくなりやすいので、ふだんは回数を囲みの右上に出す。
+      // 高さに余裕があり、名前の下に出したほうが名前を大きくできるときは下に出す。
+      final corner = layoutFor(PairInfoPlacement.corner, spacious: spacious);
+      final below = layoutFor(PairInfoPlacement.below, spacious: spacious);
+      final belowIsBetter = corner.scrolls
+          ? !below.scrolls
+          : !below.scrolls &&
+              below.metrics.nameSize > corner.metrics.nameSize * 1.05;
+      return belowIsBetter ? below : corner;
+    }
+
+    // コートの間とカードの内側の余白は、名前をほとんど小さくせずに済むときだけ広げる。
+    final compact = chooseLayout(spacious: false);
+    final roomy = chooseLayout(spacious: true);
+    final useRoomy = !roomy.scrolls &&
+        roomy.metrics.nameSize >= compact.metrics.nameSize * 0.95;
+    final layout = useRoomy ? roomy : compact;
+    final spacing = _spacingFor(useRoomy);
+
+    // 高さが余るときは、コートの間を少し広げ、残りを上下に分けて中央に置く。
+    var runSpacing = spacing;
+    var topPadding = 0.0;
+    final rows = (session.games.length / layout.columns).ceil();
+    if (!layout.scrolls &&
+        rows > 0 &&
+        availableHeight > 0 &&
+        availableHeight.isFinite) {
+      final used = rows * layout.metrics.cardHeight + (rows - 1) * runSpacing;
+      final extra = availableHeight - used;
+      if (extra > 0) {
+        final extraGap = rows > 1
+            ? min(extra / (rows + 1),
+                MatchHistoryLayoutTokens.maxExtraCardGap * scale)
+            : 0.0;
+        runSpacing += extraGap;
+        topPadding = (extra - extraGap * (rows - 1)) / 2;
+      }
+    }
+
+    return Padding(
+      padding: EdgeInsets.only(top: topPadding),
+      child: Wrap(
+        spacing: spacing,
+        runSpacing: runSpacing,
+        alignment: WrapAlignment.center,
+        children: session.games.asMap().entries.map((e) {
+          final game = e.value;
+          return SizedBox(
+            width: layout.cardWidth.clamp(0, screenWidth),
+            child: GameCard(
+              index: e.key,
+              game: game,
+              fourPlayerCount: _calculateFourPlayerMatchCount(game),
+              pool: pool,
+              scale: scale,
+              metrics: layout.metrics,
+              session: session,
+              selectedPlayer: selectedPlayer,
+              onPlayerTap: onPlayerTap,
+              onPlayerLongPress: onPlayerLongPress,
+              showPairInfo: showPairInfo,
+            ),
+          );
+        }).toList(),
+      ),
     );
   }
+
+  /// コートどうしの間。
+  double _spacingFor(bool spacious) =>
+      (spacious
+          ? MatchHistoryLayoutTokens.roomyCardSpacing
+          : MatchHistoryLayoutTokens.gameCardSpacing) *
+      scale;
 
   int _calculateFourPlayerMatchCount(Game game) {
     final targetIds = {
@@ -803,7 +884,10 @@ class TeamColumn extends StatelessWidget {
 }
 
 /// 長い名前を縮めるときの下限（元の大きさに対する割合）。
-const double _minNameScale = 0.7;
+///
+/// 札の幅は4文字の名前が収まるように決める。「鈴木 健太」のように間に
+/// 空白がある4文字までは少しだけ縮めて収め、5文字以上は縮めずに省略する。
+const double _minNameScale = 0.85;
 
 /// 長い名前を縮めるときの下限（論理ピクセル）。
 const double _minNameFontSize = 14;
