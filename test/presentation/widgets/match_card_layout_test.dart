@@ -288,16 +288,25 @@ void main() {
         .widget<Text>(find.descendant(of: tooltip, matching: find.byType(Text)))
         .data!;
 
+    // 縦向きは高さを使わないよう、2回目以上だけをペアの右上に出す。
     await showCourts(tester,
-        session: second, history: [first, second], area: const Size(788, 600));
+        session: second, history: [first, second], area: const Size(358, 600));
+    expect(firstCard(tester).metrics.pairInfo, PairInfoPlacement.corner);
     final pairs = find.byTooltip(pairTip);
-    expect(pairs, findsNWidgets(4));
-    expect([for (var i = 0; i < 4; i++) countIn(pairs.at(i))],
-        ['2', '2', '2', '1']);
+    expect([for (var i = 0; i < 3; i++) countIn(pairs.at(i))],
+        ['2回目', '2回目', '2回目']);
+    expect(pairs, findsNWidgets(3));
+    // 同じ4人の試合は、2回目以上のコートだけ見出しに出す。
     final groups = find.byTooltip(groupTip);
-    expect(groups, findsNWidgets(2));
-    expect(countIn(groups.at(0)), '2');
-    expect(countIn(groups.at(1)), '1');
+    expect(groups, findsOneWidget);
+    expect(countIn(groups), '同じ4人 2回目');
+
+    // 横向きは、1回目も含めてペアの名前の下に出す。
+    await showCourts(tester,
+        session: second, history: [first, second], area: const Size(1148, 560));
+    expect([for (var i = 0; i < 4; i++) countIn(find.byTooltip(pairTip).at(i))],
+        ['ペア 2回目', 'ペア 2回目', 'ペア 2回目', 'ペア 1回目']);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('landscape shows the pair count under each team', (tester) async {

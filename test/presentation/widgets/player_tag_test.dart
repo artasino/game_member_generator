@@ -48,15 +48,18 @@ void main() {
     (Gender.male, AppColors.male),
     (Gender.female, AppColors.female),
   ]) {
-    testWidgets('$gender tag uses the gender color for border and background',
+    testWidgets('$gender tag shows the gender color as a bar beside the name',
         (tester) async {
       await pumpTag(tester, name: '田中', gender: gender);
 
-      final decoration = decorationOf(tester);
-      final border = decoration.border! as Border;
-      expect(border.top.color, color);
-      expect(border.top.width, 2);
-      expect(decoration.color, color.withValues(alpha: 0.18));
+      final bar = tester
+          .widget<Container>(find.byKey(const ValueKey('gender-bar')))
+          .decoration! as BoxDecoration;
+      expect(bar.color, color);
+      // 札そのものは塗らず、名前だけを見せる。
+      expect(decorationOf(tester).color, Colors.transparent);
+      expect(tester.getRect(find.byKey(const ValueKey('gender-bar'))).right,
+          lessThan(tester.getRect(find.text('田中')).left));
     });
   }
 
@@ -79,7 +82,7 @@ void main() {
     const name = 'ABCDEFGHIJKLMNOPQRST';
     await pumpTag(tester, name: name);
 
-    // 枠に収めるには 130 / 400 まで縮める必要があるが、7割で止まる。
+    // 枠に収めるには 128 / 400 まで縮める必要があるが、7割で止まる。
     expect(nameScale(tester, name), moreOrLessEquals(0.7, epsilon: 0.01));
     final paragraph = tester.renderObject<RenderParagraph>(find.text(name));
     expect(paragraph.didExceedMaxLines, isTrue);
@@ -91,12 +94,12 @@ void main() {
     const name = 'ABCDEFGH';
     await pumpTag(tester, name: name);
 
-    // 枠の中の幅は 150 - (余白 8 + 枠線 2) * 2 = 130。
+    // 名前の幅は 150 - 余白 6 * 2 - 性別の線 4 - 線との間 6 = 128。
     final textWidth =
         tester.renderObject<RenderBox>(find.text(name)).size.width;
-    expect(textWidth, greaterThan(130));
+    expect(textWidth, greaterThan(128));
     expect(nameScale(tester, name),
-        moreOrLessEquals(130 / textWidth, epsilon: 0.001));
+        moreOrLessEquals(128 / textWidth, epsilon: 0.001));
     final paragraph = tester.renderObject<RenderParagraph>(find.text(name));
     expect(paragraph.didExceedMaxLines, isFalse);
   });
