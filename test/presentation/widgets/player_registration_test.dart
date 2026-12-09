@@ -1,7 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:game_member_generator/domain/entities/game.dart';
 import 'package:game_member_generator/domain/entities/gender.dart';
+import 'package:game_member_generator/domain/entities/match_type.dart';
 import 'package:game_member_generator/domain/entities/player.dart';
+import 'package:game_member_generator/domain/entities/session.dart';
+import 'package:game_member_generator/domain/entities/team.dart';
 import 'package:game_member_generator/infrastructure/persistence/repository_provider_web.dart';
 import 'package:game_member_generator/presentation/di/app_scope.dart';
 import 'package:game_member_generator/presentation/screens/player_list_screen.dart';
@@ -200,7 +204,7 @@ void main() {
 
     await openLateArrival();
     final field = find.widgetWithText(TextFormField, '何試合目から参加');
-    expect(tester.widget<TextFormField>(field).initialValue, '1');
+    expect(tester.widget<TextFormField>(field).controller!.text, '1');
     await tester.enterText(field, '0');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
@@ -213,12 +217,75 @@ void main() {
         3);
 
     await openLateArrival();
-    expect(tester.widget<TextFormField>(field).initialValue, '3');
+    expect(tester.widget<TextFormField>(field).controller!.text, '3');
     await tester.tap(find.text('遅刻を解除'));
     await tester.pumpAndSettle();
     final member = (await repositories.playerRepository.getAll()).single;
     expect(member.lateArrivalRound, isNull);
     expect(member.isActive, isTrue);
+  });
+
+  testWidgets('late arrival offers the next and the following match',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final repositories = await createRepositories();
+    const others = [
+      Player(id: 'a', name: 'A', yomigana: 'a', gender: Gender.male),
+      Player(id: 'b', name: 'B', yomigana: 'b', gender: Gender.male),
+      Player(id: 'c', name: 'C', yomigana: 'c', gender: Gender.male),
+      Player(id: 'd', name: 'D', yomigana: 'd', gender: Gender.male),
+    ];
+    await repositories.playerRepository.addAll([
+      ...others,
+      const Player(
+        id: 'member',
+        name: '田中',
+        yomigana: 'たなか',
+        gender: Gender.male,
+        isActive: true,
+      ),
+    ]);
+    for (final round in [1, 2]) {
+      await repositories.sessionRepository.add(Session(round, [
+        Game(MatchType.maleDoubles, Team(others[0], others[1]),
+            Team(others[2], others[3])),
+      ]));
+    }
+    await tester.pumpWidget(AppScope(
+      repositories: repositories,
+      child: const MaterialApp(home: PlayerListScreen()),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.text('田中').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('遅刻'));
+    await tester.pumpAndSettle();
+
+    final field = find.widgetWithText(TextFormField, '何試合目から参加');
+    final next = find.widgetWithText(ChoiceChip, '次の試合から（第3試合）');
+    final following = find.widgetWithText(ChoiceChip, 'その次から（第4試合）');
+    expect(tester.widget<TextFormField>(field).controller!.text, '3');
+    expect(tester.widget<ChoiceChip>(next).selected, isTrue);
+    expect(tester.widget<ChoiceChip>(following).selected, isFalse);
+
+    await tester.tap(following);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextFormField>(field).controller!.text, '4');
+    expect(tester.widget<ChoiceChip>(following).selected, isTrue);
+
+    // 自由入力もできる。入力が選択肢と違えば、どちらも選ばれていない。
+    await tester.enterText(field, '6');
+    await tester.pumpAndSettle();
+    expect(tester.widget<ChoiceChip>(next).selected, isFalse);
+    expect(tester.widget<ChoiceChip>(following).selected, isFalse);
+
+    await tester.tap(following);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    final member = (await repositories.playerRepository.getAll())
+        .firstWhere((p) => p.id == 'member');
+    expect(member.lateArrivalRound, 4);
   });
 
   testWidgets('daily removal can be undone and registration deletion confirms',
