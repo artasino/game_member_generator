@@ -746,8 +746,9 @@ class _CountText extends StatelessWidget {
         style: TextStyle(
           fontSize: metrics.countFontSize,
           height: _lineHeight,
+          // 2回目以上は太い濃い文字で目立たせる。色は男女や形式に使うので足さない。
           fontWeight: repeated ? FontWeight.w700 : FontWeight.w500,
-          color: repeated ? AppColors.repeat : AppColors.muted,
+          color: repeated ? AppColors.text : AppColors.muted,
         ),
       ),
     );

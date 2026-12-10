@@ -19,7 +19,7 @@ extension _PlayerStatusSheet on _PlayerListScreenState {
       child: TextButton(
         onPressed: () => _showTodayStatusSheet(context),
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.repeat,
+          foregroundColor: AppColors.primary,
           padding: const EdgeInsets.symmetric(horizontal: 6),
           minimumSize: const Size(0, 24),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,

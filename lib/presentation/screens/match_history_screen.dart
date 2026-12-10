@@ -165,7 +165,8 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
             automaticallyImplyLeading: false,
             centerTitle: true,
             toolbarHeight: 56,
-            backgroundColor: isSwapping ? colorScheme.tertiary : null,
+            // 入れ替え中は、色を足さずに帯を濃くして、文字で知らせる。
+            backgroundColor: isSwapping ? AppColors.text : null,
             leading: isSwapping
                 ? null
                 : IconButton(
@@ -513,11 +514,10 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                 children: [
                   Tooltip(
                     message: tooltip,
-                    child: TextButton.icon(
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: Text(
-                          constraints.maxWidth >= 420 ? 'この試合を作り直す' : '作り直す'),
+                    child: TextButton(
                       onPressed: recreate,
+                      child: Text(
+                          constraints.maxWidth >= 420 ? 'この試合を作り直す' : '作り直す'),
                     ),
                   ),
                   Tooltip(
@@ -550,6 +550,12 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
 
   void _handleTap(Session session, Player p) async {
     if (_selectedPlayer == null) {
+      // 札に収まらず省略した名前は、押すとフルネームを出す。
+      if (CourtLayout.nameWidthUnits(p.name) > CourtLayout.maxNameLength) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(p.name)));
+      }
       return;
     }
     var changes = const <CourtTypeChange>[];

@@ -93,7 +93,6 @@ class AppTheme {
         ColorScheme.fromSeed(seedColor: AppColors.primary).copyWith(
       primary: AppColors.primary,
       secondary: Colors.pink.shade600,
-      tertiary: Colors.orange.shade700,
       // 面の色は青みを入れず、白と薄いグレーだけにする。
       // 選んだ状態はテーマ色を薄くした色で示す。
       surface: AppColors.card,

@@ -204,9 +204,10 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
           const Text('シャトル在庫',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
           const Spacer(),
-          TextButton(
+          TextButton.icon(
             onPressed: () => _showAddEditDialog(),
-            child: const Text('+ 追加'),
+            icon: const Icon(Icons.add),
+            label: const Text('追加'),
           ),
         ],
       ),
@@ -308,9 +309,10 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
           const Text('在庫はまだ登録されていません',
               style: TextStyle(color: AppColors.muted)),
           const SizedBox(height: 16),
-          FilledButton(
+          FilledButton.icon(
             onPressed: () => _showAddEditDialog(),
-            child: const Text('在庫を追加'),
+            icon: const Icon(Icons.add),
+            label: const Text('在庫を追加'),
           ),
         ],
       ),

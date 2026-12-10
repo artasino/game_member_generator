@@ -171,13 +171,12 @@ class _OtherScreenState extends State<OtherScreen> {
                 ),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: TextButton.icon(
+                  child: TextButton(
                     onPressed: () {
                       Navigator.of(context).pop();
                       _showReleaseHistory();
                     },
-                    icon: const Icon(Icons.history),
-                    label: Text('すべての履歴を見る'),
+                    child: Text('すべての履歴を見る'),
                   ),
                 ),
               ],

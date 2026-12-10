@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_member_generator/domain/entities/court_settings.dart';
 import 'package:game_member_generator/domain/entities/expense_item.dart';
@@ -13,6 +15,7 @@ import 'package:game_member_generator/domain/repository/session_repository/sessi
 import 'package:game_member_generator/infrastructure/persistence/app_repositories.dart';
 import 'package:game_member_generator/infrastructure/persistence/repository_provider_web.dart';
 import 'package:game_member_generator/presentation/services/app_backup_service.dart';
+import 'package:game_member_generator/presentation/settings/app_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const players = [
@@ -67,6 +70,36 @@ Future<void> fill(AppRepositories r) async {
 }
 
 void main() {
+  tearDown(() => appSettings.value = const AppSettings());
+
+  test('a backup carries the display and expense settings', () async {
+    SharedPreferences.setMockInitialValues({});
+    final source = await createRepositories();
+    const chosen = AppSettings(
+        themeColor: ThemeColorOption.sumi,
+        genderColor: GenderColorOption.blueOrange,
+        roundingUnit: 50);
+    appSettings.value = chosen;
+    final content = (await AppBackupService(source).collect()).encode();
+
+    appSettings.value = const AppSettings();
+    await AppBackupService(source).restore(AppBackup.decode(content));
+    expect(appSettings.value, chosen);
+  });
+
+  test('a backup made before settings existed keeps the current settings',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final source = await createRepositories();
+    final old = (await AppBackupService(source).collect()).toJson()
+      ..remove('settings');
+    const current = AppSettings(textSize: TextSizeOption.large);
+    appSettings.value = current;
+
+    await AppBackupService(source).restore(AppBackup.decode(jsonEncode(old)));
+    expect(appSettings.value, current);
+  });
+
   test('a backup restores members, history, settings, expenses and shuttles',
       () async {
     SharedPreferences.setMockInitialValues({});

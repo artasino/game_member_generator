@@ -827,9 +827,8 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                   ),
                   const SizedBox(height: 8),
                   Center(
-                    child: TextButton.icon(
-                      icon: const Icon(Icons.inventory_2_outlined, size: 16),
-                      label: const Text('在庫から単価を読み込む'),
+                    child: TextButton(
+                      child: const Text('在庫から単価を読み込む'),
                       onPressed: () async {
                         final s = await _pickStock();
                         if (s == null || !context.mounted || !mounted) return;

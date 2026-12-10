@@ -140,7 +140,6 @@ extension _PlayerBulkDialogs on _PlayerListScreenState {
                           style: TextStyle(fontSize: 14)),
                       value: isMustRest,
                       onChanged: (v) => setState(() => isMustRest = v),
-                      activeThumbColor: Theme.of(context).colorScheme.tertiary,
                     ),
                   ],
                 ),
