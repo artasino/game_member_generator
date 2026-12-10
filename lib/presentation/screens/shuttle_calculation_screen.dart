@@ -15,6 +15,7 @@ import '../../domain/repository/shuttle_stock_repository.dart';
 import '../../domain/repository/shuttle_usage_repository.dart';
 import '../../domain/services/expense_settlement.dart';
 import '../di/app_scope.dart';
+import '../settings/app_settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
@@ -419,6 +420,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
       useGenderSplit: _useGenderSplit,
       manualMaleCollection: _manualMaleCollection,
       manualFemaleCollection: _manualFemaleCollection,
+      roundingUnit: appSettings.value.roundingUnit,
     );
     final hasEntries = _entries.isNotEmpty;
 
@@ -963,6 +965,7 @@ class _SettlementSheetState extends State<_SettlementSheet> {
       useGenderSplit: widget.useGenderSplit,
       manualMaleCollection: _m,
       manualFemaleCollection: _f,
+      roundingUnit: appSettings.value.roundingUnit,
     );
 
     return SingleChildScrollView(

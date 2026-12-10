@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../settings/app_settings.dart';
 import 'app_colors.dart';
 
 class AppSpacing {
@@ -73,6 +74,20 @@ class AppTheme {
     color: Colors.white70,
   );
 
+  /// 選手名の書体の名前。オフライン用の Web 版では同梱した書体を使う
+  /// （prepare_web_offline.py）。
+  static String? nameFontFamily(NameFontOption option) {
+    const offlineFont = kIsWeb && bool.fromEnvironment('OFFLINE_WEB_FONT');
+    return switch (option) {
+      NameFontOption.udGothic => offlineFont
+          ? 'OfflineBIZUDPGothic'
+          : GoogleFonts.bizUDPGothic(fontWeight: FontWeight.w700).fontFamily,
+      NameFontOption.maruGothic => offlineFont
+          ? 'OfflineZenMaruGothic'
+          : GoogleFonts.zenMaruGothic(fontWeight: FontWeight.w700).fontFamily,
+    };
+  }
+
   static ThemeData light(BuildContext context) {
     final colorScheme =
         ColorScheme.fromSeed(seedColor: AppColors.primary).copyWith(
@@ -120,13 +135,13 @@ class AppTheme {
           );
 
     // オフライン用の Web 版は、書体を同梱する（prepare_web_offline.py）。
-    final fonts = offlineFont
-        ? const AppFonts(name: 'OfflineBIZUDPGothic', number: 'OfflineOutfit')
-        : AppFonts(
-            name: GoogleFonts.bizUDPGothic(fontWeight: FontWeight.w700)
-                .fontFamily,
-            number: GoogleFonts.outfit(fontWeight: FontWeight.w700).fontFamily,
-          );
+    // 選手名の書体は設定で選ぶ。
+    final fonts = AppFonts(
+      name: nameFontFamily(appSettings.value.nameFont),
+      number: offlineFont
+          ? 'OfflineOutfit'
+          : GoogleFonts.outfit(fontWeight: FontWeight.w700).fontFamily,
+    );
 
     return ThemeData(
       extensions: [fonts],
@@ -204,7 +219,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.sm),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+          borderSide: BorderSide(color: AppColors.primary, width: 1.5),
         ),
       ),
       cardTheme: CardThemeData(

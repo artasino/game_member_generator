@@ -17,13 +17,20 @@ GOOGLE_FONTS = (
     "https://raw.githubusercontent.com/google/fonts/"
     "295d98a7a0c17c68f1341eaeea354e7960ea70d3/ofl/"
 )
-# 試合画面の書体（AppFonts）。選手名は BIZ UDPGothic の太字、数字は Outfit。
+# 試合画面の書体（AppFonts）。選手名は BIZ UDPGothic か Zen Maru Gothic（設定で選ぶ）の太字、数字は Outfit。
 MATCH_FONTS = [
     (
         "OfflineBIZUDPGothic",
         "bizudpgothic/BIZUDPGothic-Bold.ttf",
         "fonts/BIZUDPGothic-Bold.ttf",
         "91e6e67841a04533e893885de3643333a803e35242d8b60e343107f506ac5bfa",
+        700,
+    ),
+    (
+        "OfflineZenMaruGothic",
+        "zenmarugothic/ZenMaruGothic-Bold.ttf",
+        "fonts/ZenMaruGothic-Bold.ttf",
+        "fe24426b9c8b5523a0146a8235c8674eccf0493af354a53ec895c3596d9eb745",
         700,
     ),
     (
