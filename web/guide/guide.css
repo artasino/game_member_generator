@@ -1,14 +1,14 @@
 :root {
   color-scheme: light;
   font-family: system-ui, "Hiragino Sans", "Yu Gothic", sans-serif;
-  color: #192d3a;
-  background: #f5f8fa;
+  color: #18283e;
+  background: #fff;
   line-height: 1.75;
 }
 
 * { box-sizing: border-box; }
-a { color: #155594; }
-a:focus-visible { outline: 3px solid #1763a9; outline-offset: 4px; }
+a { color: #3b4a5e; }
+a:focus-visible { outline: 3px solid #3b4a5e; outline-offset: 4px; }
 body { margin: 0; }
 h1, h2, p, figure, dl, dd { margin: 0; }
 h1, h2 { line-height: 1.35; overflow-wrap: anywhere; }
@@ -17,29 +17,29 @@ h2 { font-size: clamp(1.3rem, 3vw, 1.75rem); }
 p + p { margin-block-start: .75rem; }
 
 .container { width: min(68rem, calc(100% - 2rem)); margin-inline: auto; }
-.site-header { background: #fff; border-bottom: 1px solid #d8e3eb; }
+.site-header { background: #fff; border-bottom: 1px solid #dde2e8; }
 .topbar, nav { display: flex; flex-wrap: wrap; align-items: center; }
 .topbar { justify-content: space-between; gap: .5rem 1.5rem; padding-block: .75rem; }
 nav { gap: .25rem 1rem; }
 .brand { font-weight: 750; }
-nav a[aria-current="page"] { color: #192d3a; font-weight: 700; }
+nav a[aria-current="page"] { color: #18283e; font-weight: 700; }
 
 main { padding-block: clamp(2rem, 6vw, 5rem); }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 18rem); align-items: center; gap: clamp(1.5rem, 5vw, 4rem); }
 .intro { font-size: 1.12rem; margin-block: 1rem 1.25rem; }
-.button { display: inline-block; padding: .65rem 1.2rem; border-radius: .55rem; background: #155594; color: #fff; font-weight: 700; text-decoration: none; }
-.button:hover { background: #0e4479; }
-.family { margin-block-start: 1.75rem; padding: 1.15rem; background: #e3f2ef; border-radius: .75rem; }
+.button { display: inline-block; padding: .65rem 1.2rem; border-radius: .55rem; background: #3b4a5e; color: #fff; font-weight: 700; text-decoration: none; }
+.button:hover { background: #2b3644; }
+.family { margin-block-start: 2rem; padding-block-start: 1.25rem; border-top: 1px solid #dde2e8; }
 .family h2 { font-size: 1.25rem; }
 .family p, section > p:first-of-type { margin-block-start: .55rem; }
 figure { width: min(100%, 18rem); justify-self: center; }
-figure img { display: block; width: 100%; height: auto; border: 1px solid #c8d8e3; border-radius: .85rem; }
+figure img { display: block; width: 100%; height: auto; border: 1px solid #dde2e8; border-radius: .85rem; }
 figcaption { margin-block-start: .3rem; text-align: center; font-size: .9rem; }
 
 section { margin-block-start: 2.5rem; }
 section .button { margin-block-start: 1rem; }
-.features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin-block-start: .85rem; }
-.features div { padding: 1rem; border: 1px solid #d8e3eb; border-radius: .75rem; background: #fff; }
+.features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; margin-block-start: 1rem; }
+.features div { padding-block-start: .75rem; border-top: 1px solid #dde2e8; }
 .features dt { font-weight: 750; }
 .features dd { margin-block-start: .35rem; }
 
@@ -53,10 +53,10 @@ section .button { margin-block-start: 1rem; }
 .match-example caption { text-align: start; margin-block-end: .3rem; }
 .match-example th, .match-example td {
   padding: .45rem .6rem;
-  border: 1px solid #d8e3eb;
+  border-bottom: 1px solid #dde2e8;
   text-align: start;
 }
-.match-example th { background: #eaf2f8; }
+.match-example th { font-weight: 700; color: #6b778a; border-bottom-color: #18283e; }
 
 @media (max-width: 44rem) {
   .hero, .features { grid-template-columns: 1fr; }

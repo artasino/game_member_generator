@@ -8,93 +8,79 @@ class ManualScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text('使い方ガイド')),
+      backgroundColor: AppColors.card,
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
           _GuideSection(
+            first: true,
             title: '当日の早見表',
-            icon: Icons.checklist,
             items: [
               '開始前：「メンバー」で今日の参加者をオンにし、「試合」から最初の試合を作ります。',
-              '試合間：参加・休憩の変更を反映し、「試合」の＋から次の試合を作ります。「スタート」の後、コートと休憩欄を確認します。',
+              '試合間：参加・休憩の変更を反映し、「試合」の「次の試合」から次の試合を作ります。「スタート」の後、コートと休憩欄を確認します。',
               '終了後：「費用計算」の「出費を追加」で明細を入力し、「支払調整」で集金額を確認します。',
             ],
           ),
-          const SizedBox(height: 12),
-          Card(
-            child: ExpansionTile(
-              leading: const Icon(Icons.help_outline),
-              title: Text('状況別の操作例'),
-              children: [
-                _Situation(
-                    title: '遅刻した人が到着した',
-                    body:
-                        '参加中のメンバーを長押しするか、⋯を押して「遅刻」を選び、何試合目から参加するか入力します。同じメニューから変更や解除もできます。開始前は出場にも休憩にも入らず、開始の試合では種目と同時出場制限を守れる範囲で優先されます。次の試合からは参加後の出場機会を基準にします。到着がずれたら次の試合を作る前に番号を修正し、次回の練習前に遅刻設定を見直してください。'),
-                _Situation(
-                    title: '次の試合だけ休む',
-                    body:
-                        '「メンバー」で対象者の「一時休み」をオンにします。休んだ試合が終わったら、次の試合を作る前にオフにします。一時休み中も、自動種目選択で使う平均出場回数には含まれます。'),
-                _Situation(
-                    title: '途中で帰る人がいる',
-                    body:
-                        '「メンバー」で対象者の「早退」をオンにします。以降の試合の出場候補と、自動種目選択で使う平均出場回数の集計対象から外れます。それまでの出場記録は残ります。'),
-                _Situation(
-                  title: '育児で2人が同時に出られない',
+          _SituationSection(
+            children: [
+              _Situation(
+                  title: '遅刻した人が到着した',
                   body:
-                      '「メンバー情報を編集」の「同時出場制限」で相手を指定します。試合の設定で休む人の名前をタップし、「休む側を選ぶ」で指定して「適用」を押します。もう一方は出場候補に残ります。',
-                ),
-                _Situation(
-                  title: '試合発表後にけが人が出た',
+                      '参加中のメンバーを長押しして「遅刻」を選び、何試合目から参加するか入力します。同じメニューから変更や解除もできます。開始前は出場にも休憩にも入らず、開始の試合では種目と同時出場制限を守れる範囲で優先されます。次の試合からは参加後の出場機会を基準にします。到着がずれたら次の試合を作る前に番号を修正し、次回の練習前に遅刻設定を見直してください。'),
+              _Situation(
+                  title: '次の試合だけ休む',
                   body:
-                      '「試合」の右上の「⋯ → 選手を入れ替える」か、選手名の長押しから、休憩欄の交代相手を選びます。入れ替えは表示中の試合に反映されます。次の試合以降も休む場合は「一時休み」または「早退」を設定します。',
-                ),
-              ],
-            ),
+                      '「メンバー」で対象者の「一時休み」をオンにします。休んだ試合が終わったら、次の試合を作る前にオフにします。一時休み中も、自動種目選択で使う平均出場回数には含まれます。'),
+              _Situation(
+                  title: '途中で帰る人がいる',
+                  body:
+                      '「メンバー」で対象者の「早退」をオンにします。以降の試合の出場候補と、自動種目選択で使う平均出場回数の集計対象から外れます。それまでの出場記録は残ります。'),
+              _Situation(
+                title: '育児で2人が同時に出られない',
+                body:
+                    '「メンバー情報を編集」の「同時出場制限」で相手を指定します。試合の設定で休む人の名前をタップし、「休む側を選ぶ」で指定して「適用」を押します。もう一方は出場候補に残ります。',
+              ),
+              _Situation(
+                title: '試合発表後にけが人が出た',
+                body:
+                    '「試合」の右上の「⋯ → 選手を入れ替える」か、選手名の長押しから、休憩欄の交代相手を選びます。入れ替えは表示中の試合に反映されます。次の試合以降も休む場合は「一時休み」または「早退」を設定します。',
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
           _GuideSection(
             title: '参加メンバーを準備する',
-            icon: Icons.group_add,
             items: [
-              '「メンバー」の右上の＋から登録します。カードをタップして当日の参加を切り替え、⋯または長押しでメニューを開きます。「今日の参加から外す」は直後に取り消せます。登録を消すときは「メンバー情報を編集 → メンバー登録を削除」で氏名を確認します。CSV・JSONの読み込みと書き出しは右上のメニューにあります。',
+              '「メンバー」の右上の＋から登録します。カードをタップして当日の参加を切り替え、長押しでメニューを開きます。「今日の参加から外す」は直後に取り消せます。登録を消すときは「メンバー情報を編集 → メンバー登録を削除」で氏名を確認します。CSV・JSONの読み込みと書き出しは右上のメニューにあります。',
               '子守りなどで同時に出場できない2人は、メンバー編集の「同時出場制限」で相手を選びます。自動生成では2人を同じラウンドに出場させません。',
               '次のラウンドだけ休む人は、メンバーのメニューから「一時休み」を選びます。以降のラウンドすべてを休む場合は「早退」を選びます。',
             ],
           ),
-          const SizedBox(height: 12),
           _GuideSection(
             title: '試合を作成する',
-            icon: Icons.sports_tennis,
             items: [
-              '「試合」で「最初の試合を作成」を押します。次のラウンドは右下の＋、表示中のラウンドを作り直すときは更新アイコンを使います。',
+              '「試合」で「最初の試合を作成」を押します。次のラウンドは右下の「次の試合」、表示中のラウンドを作り直すときは「作り直す」を使います。',
               '設定画面の「自動」ではコート数から形式が提案され、「手動」ではコートごとに形式を選べます。「スタート」で作成し、コート別の組み合わせと休憩メンバーを確認します。',
               '同じ出場メンバーが続くときに確認が表示されることがあります。連続休みを避けるルールを続けるか、表示された人数と休みの長さを確認して今回だけ入れ替えるかを選べます。',
               '離れて見せるときは、右上の全画面アイコンでコートだけを大きく映せます。もう一度アイコンを押すと戻ります。',
             ],
           ),
-          const SizedBox(height: 12),
           _GuideSection(
             title: '選手を手動で交代する',
-            icon: Icons.swap_horiz,
             items: [
               '表示中のラウンドで、交代する選手を長押しします。右上の「⋯ → 選手を入れ替える」から最初の選手を選ぶこともできます。次に交代相手をタップします。',
               '例として、けがをした選手と休憩欄の選手を交代できます。手動交代では、試合形式や同時出場制限を外れる交代も運営者の判断で行えます。',
               '交代相手を選ぶ前なら「終了」で入れ替え操作を閉じます。交代後に直前の操作を取り消すには、画面上部の「元に戻す」アイコンから「戻す」を押します。',
             ],
           ),
-          const SizedBox(height: 12),
           _GuideSection(
             title: '試合を生成できないとき',
-            icon: Icons.help_outline,
             items: [
               '人数不足が表示されたら、当日の参加設定と一時休み・早退を確認します。人数に合わせてコートを減らすか、試合形式を見直します。',
               '同時出場制限で組めない場合は、ペアの片方が休めるようにコート数や形式を見直します。',
             ],
           ),
-          const SizedBox(height: 12),
           _GuideSection(
             title: '練習会の費用を精算する',
-            icon: Icons.calculate,
             items: [
               '「費用計算」の「出費を追加」から、コート代やシャトル・ボール代などを入力します。消耗品は在庫から選ぶか、単価と使用数を入力できます。',
               '明細をタップして立替者を設定します。費用ごとに分担対象を指定するときは「男女」を選び、明細で対象を指定します。',
@@ -103,7 +89,6 @@ class ManualScreen extends StatelessWidget {
           ),
           _GuideSection(
             title: 'データをバックアップする',
-            icon: Icons.restore,
             items: [
               '「その他」の「バックアップを書き出す」で、メンバー・試合履歴・費用・シャトル在庫などを1つのファイルに保存します。機種変更やサイトデータの削除の前に書き出してください。',
               '「バックアップから復元」で保存したファイルを選ぶと、今のデータがすべてバックアップの内容に置き換わります。',
@@ -111,6 +96,58 @@ class ManualScreen extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 見出し。上に線を引いて区切り、箱やアイコンは付けない。
+class _Heading extends StatelessWidget {
+  final String title;
+  final bool first;
+
+  const _Heading(this.title, {this.first = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(top: first ? 12 : 28, bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!first) ...[
+            const Divider(height: 0),
+            const SizedBox(height: 20),
+          ],
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: AppColors.text,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SituationSection extends StatelessWidget {
+  final List<_Situation> children;
+
+  const _SituationSection({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _Heading('こんなときは'),
+        ...children,
+      ],
     );
   }
 }
@@ -123,65 +160,46 @@ class _Situation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(title: Text(title), subtitle: Text(body));
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(fontWeight: FontWeight.w700, height: 1.6),
+          ),
+          const SizedBox(height: 2),
+          Text(body, style: const TextStyle(height: 1.7)),
+        ],
+      ),
+    );
   }
 }
 
 class _GuideSection extends StatelessWidget {
   final String title;
-  final IconData icon;
   final List<String> items;
+  final bool first;
 
   const _GuideSection({
     required this.title,
-    required this.icon,
     required this.items,
+    this.first = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, color: theme.colorScheme.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            for (final item in items)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.only(top: 4),
-                      child: Icon(Icons.check_circle,
-                          size: 16, color: AppColors.positive),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(item)),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Heading(title, first: first),
+        for (final item in items)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(item, style: const TextStyle(height: 1.7)),
+          ),
+      ],
     );
   }
 }

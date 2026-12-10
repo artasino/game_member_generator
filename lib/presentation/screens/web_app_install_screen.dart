@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+
 class WebAppInstallScreen extends StatelessWidget {
   const WebAppInstallScreen({super.key});
 
@@ -14,20 +17,35 @@ class WebAppInstallScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text('iPhoneにWebアプリを追加')),
+      backgroundColor: AppColors.card,
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
-          Card(
-            child: Column(
-              children: [
-                for (final (index, step) in steps.indexed)
-                  ListTile(
-                    leading: CircleAvatar(child: Text('${index + 1}')),
-                    title: Text(step),
+          for (final (index, step) in steps.indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 20),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 32,
+                    child: Text(
+                      '${index + 1}',
+                      style: TextStyle(
+                        fontFamily: AppFonts.of(context).number,
+                        fontSize: 24,
+                        height: 1.1,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
                   ),
-              ],
+                  Expanded(
+                    child: Text(step, style: const TextStyle(height: 1.7)),
+                  ),
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );

@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
 import '../../domain/entities/player.dart';
 import '../../domain/entities/shuttle_stock.dart';
@@ -69,9 +68,10 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
                               )),
                   const Spacer(),
                   if (stock != null)
-                    IconButton.filledTonal(
-                      icon: const Icon(Icons.delete_outline,
-                          color: AppColors.danger),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                          foregroundColor: AppColors.danger),
+                      child: const Text('削除'),
                       onPressed: () async {
                         final confirm = await showDialog<bool>(
                           context: context,
@@ -107,10 +107,7 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
                 decoration: InputDecoration(
                   labelText: '名称',
                   hintText: '例: ヨネックス エアロセンサ 700',
-                  prefixIcon: const Icon(Icons.drive_file_rename_outline),
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.xl)),
-                  filled: true,
+                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 20),
@@ -123,10 +120,8 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
                     child: TextField(
                       controller: priceController,
                       decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.payments_outlined),
                         suffixText: '円',
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.xl)),
+                        border: const OutlineInputBorder(),
                       ),
                       keyboardType: TextInputType.number,
                     ),
@@ -152,10 +147,7 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
               DropdownButtonFormField<String>(
                 initialValue: selectedPayerId,
                 decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.person_outline),
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.xl)),
-                  filled: true,
+                  border: OutlineInputBorder(),
                 ),
                 items: [
                   const DropdownMenuItem(value: null, child: Text('未指定')),
@@ -165,7 +157,7 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
                 onChanged: (v) => setDialogState(() => selectedPayerId = v),
               ),
               const SizedBox(height: 32),
-              FilledButton.icon(
+              FilledButton(
                 onPressed: () async {
                   final name = nameController.text;
                   final price = double.tryParse(priceController.text) ?? 0;
@@ -185,13 +177,10 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
                   Navigator.pop(context);
                   _refresh();
                 },
-                icon: const Icon(Icons.check),
-                label: const Text('保存する'),
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.all(16),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.xl)),
                 ),
+                child: const Text('保存する'),
               ),
             ],
           ),
@@ -204,7 +193,7 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
     return Text(
       title,
       style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: Theme.of(context).colorScheme.primary,
+            color: AppColors.muted,
             fontWeight: FontWeight.bold,
           ),
     );
@@ -212,28 +201,16 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return AlertDialog(
-      titlePadding: const EdgeInsets.fromLTRB(24, 24, 16, 8),
+      titlePadding: const EdgeInsets.fromLTRB(24, 20, 12, 8),
       title: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.primaryContainer,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-            ),
-            child: Icon(Icons.inventory_2_rounded,
-                color: theme.colorScheme.onPrimaryContainer),
-          ),
-          const SizedBox(width: 16),
           const Text('シャトル在庫',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
           const Spacer(),
-          IconButton.filledTonal(
-            icon: const Icon(Icons.add),
+          TextButton(
             onPressed: () => _showAddEditDialog(),
+            child: const Text('+ 追加'),
           ),
         ],
       ),
@@ -253,122 +230,20 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
                   }
                   final stocks = snapshot.data ?? [];
                   if (stocks.isEmpty) {
-                    return _buildEmptyState(theme);
+                    return _buildEmptyState();
                   }
-
-                  return ListView.builder(
-                    padding: const EdgeInsets.all(16),
+                  // 箱には入れず、線で区切った行として並べる。
+                  return ListView.separated(
                     itemCount: stocks.length,
-                    itemBuilder: (context, index) {
-                      final stock = stocks[index];
-                      final payer = widget.activePlayers
-                          .where((p) => p.id == stock.payerId)
-                          .firstOrNull;
-
-                      return Card(
-                        elevation: 0,
-                        margin: const EdgeInsets.only(bottom: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(AppRadius.sheetTop),
-                          side: BorderSide(
-                              color: theme.colorScheme.outlineVariant),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: widget.isSelectionMode
-                              ? () => Navigator.pop(context, stock)
-                              : () => _showAddEditDialog(stock: stock),
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Row(
-                              children: [
-                                CircleAvatar(
-                                  radius: 24,
-                                  backgroundColor:
-                                      theme.colorScheme.surfaceContainer,
-                                  child: Icon(Symbols.badminton,
-                                      size: 24,
-                                      color: theme.colorScheme.primary),
-                                ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(stock.name,
-                                          style: const TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 16)),
-                                      const SizedBox(height: 4),
-                                      Row(
-                                        children: [
-                                          Text(
-                                            '¥${stock.unitPrice.toStringAsFixed(0)}',
-                                            style: TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w900,
-                                              color: theme.colorScheme.primary,
-                                            ),
-                                          ),
-                                          Text(
-                                            ' / ${stock.isPerDozen ? 'ダース' : '個'}',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: theme
-                                                  .colorScheme.onSurfaceVariant,
-                                            ),
-                                          ),
-                                          if (payer != null) ...[
-                                            const SizedBox(width: 8),
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      horizontal: 8,
-                                                      vertical: 2),
-                                              decoration: BoxDecoration(
-                                                color: theme.colorScheme
-                                                    .surfaceContainerHighest,
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                        AppRadius.tag),
-                                              ),
-                                              child: Text(
-                                                payer.name,
-                                                style: theme
-                                                    .textTheme.labelMedium
-                                                    ?.copyWith(
-                                                  fontWeight: FontWeight.w500,
-                                                  color: theme.colorScheme
-                                                      .onSurfaceVariant,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Icon(
-                                  widget.isSelectionMode
-                                      ? Icons.check_circle_outline
-                                      : Icons.chevron_right,
-                                  color: widget.isSelectionMode
-                                      ? theme.colorScheme.primary
-                                      : theme.colorScheme.outline,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    },
+                    separatorBuilder: (context, index) =>
+                        const Divider(height: 1),
+                    itemBuilder: (context, index) =>
+                        _buildStockRow(stocks[index]),
                   );
                 },
               ),
             ),
+            const Divider(height: 1),
           ],
         ),
       ),
@@ -381,30 +256,65 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
     );
   }
 
-  Widget _buildEmptyState(ThemeData theme) {
+  Widget _buildStockRow(ShuttleStock stock) {
+    final payer =
+        widget.activePlayers.where((p) => p.id == stock.payerId).firstOrNull;
+    return InkWell(
+      onTap: widget.isSelectionMode
+          ? () => Navigator.pop(context, stock)
+          : () => _showAddEditDialog(stock: stock),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(stock.name,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 16)),
+                  if (payer != null)
+                    Text('${payer.name}が購入',
+                        style: const TextStyle(
+                            fontSize: 12, color: AppColors.muted)),
+                ],
+              ),
+            ),
+            Text.rich(
+              TextSpan(children: [
+                TextSpan(
+                  text: '¥${stock.unitPrice.toStringAsFixed(0)}',
+                  style: TextStyle(
+                    fontFamily: AppFonts.of(context).number,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                TextSpan(
+                  text: ' / ${stock.isPerDozen ? 'ダース' : '個'}',
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                ),
+              ]),
+              style: const TextStyle(color: AppColors.text),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainer,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(Icons.inventory_2_outlined,
-                size: 48, color: theme.colorScheme.outline),
-          ),
+          const Text('在庫はまだ登録されていません',
+              style: TextStyle(color: AppColors.muted)),
           const SizedBox(height: 16),
-          Text('登録された在庫はありません',
-              style: TextStyle(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w500)),
-          const SizedBox(height: 16),
-          FilledButton.icon(
+          FilledButton(
             onPressed: () => _showAddEditDialog(),
-            icon: const Icon(Icons.add),
-            label: const Text('在庫を追加'),
+            child: const Text('在庫を追加'),
           ),
         ],
       ),

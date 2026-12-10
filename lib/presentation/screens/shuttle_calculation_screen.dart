@@ -6,7 +6,6 @@ import 'package:game_member_generator/presentation/notifiers/player_notifier.dar
 import 'package:game_member_generator/presentation/notifiers/session_notifier.dart';
 
 import '../../domain/entities/expense_item.dart';
-import '../../domain/entities/gender.dart';
 import '../../domain/entities/match_type.dart';
 import '../../domain/entities/player.dart';
 import '../../domain/entities/shuttle_stock.dart';
@@ -18,6 +17,7 @@ import '../../domain/services/expense_settlement.dart';
 import '../di/app_scope.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../widgets/common_widgets.dart';
 import '../widgets/shuttle_history_dialog.dart';
 import '../widgets/shuttle_stock_dialog.dart';
 
@@ -197,13 +197,14 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
           ),
           for (final type in ExpenseType.values)
             ListTile(
-              leading: Icon(type.icon, color: type.color),
+              leading: Icon(type.icon, color: AppColors.muted),
               title: Text(type == ExpenseType.shuttle ? '消耗品を手入力' : type.label),
               onTap: () =>
                   Navigator.pop(context, (type: type, fromStock: false)),
             ),
           ListTile(
-            leading: const Icon(Icons.inventory_2_outlined),
+            leading:
+                const Icon(Icons.inventory_2_outlined, color: AppColors.muted),
             title: const Text('消耗品を在庫から選ぶ'),
             subtitle: const Text('名称・単価・支払人を自動入力'),
             onTap: () => Navigator.pop(
@@ -366,19 +367,15 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
   }
 
   Widget _buildEmptyState() {
-    final theme = Theme.of(context);
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.payments_outlined,
-                size: 64, color: theme.colorScheme.outlineVariant),
-            const SizedBox(height: AppSpacing.lg),
-            Text('出費項目がありません',
+            const Text('出費はまだありません',
                 style: TextStyle(
-                    color: theme.colorScheme.outline,
+                    color: AppColors.text,
                     fontWeight: FontWeight.bold,
                     fontSize: 16)),
             const SizedBox(height: AppSpacing.sm),
@@ -386,7 +383,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
               '場所代やシャトル代を入れると、\n'
               'ひとりあたりの金額を計算します。',
               textAlign: TextAlign.center,
-              style: TextStyle(color: theme.colorScheme.outline, fontSize: 13),
+              style: const TextStyle(color: AppColors.muted, fontSize: 13),
             ),
             const SizedBox(height: AppSpacing.xl),
             FilledButton.icon(
@@ -765,19 +762,14 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                       return Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: ChoiceChip(
-                          avatar: CircleAvatar(
-                            backgroundColor: p.gender == Gender.male
-                                ? AppColors.male
-                                : AppColors.female,
-                            child: Text(
-                              p.name.substring(0, 1),
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .labelSmall
-                                  ?.copyWith(color: Colors.white),
+                          // 男女は、ほかの画面と同じく名前の文字の色で見せる。
+                          label: Text(
+                            p.name,
+                            style: TextStyle(
+                              color: GenderTheme.getColor(p.gender),
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                          label: Text(p.name),
                           selected: entry.payerId == p.id,
                           onSelected: (_) => update(() => entry.payerId = p.id),
                         ),
@@ -1067,10 +1059,9 @@ class _SettlementSheetState extends State<_SettlementSheet> {
           SizedBox(
             width: double.infinity,
             height: 54,
-            child: FilledButton.icon(
+            child: FilledButton(
               onPressed: widget.onConfirm,
-              icon: const Icon(Icons.check_circle_outline),
-              label: const Text('支払確定・記録を保存',
+              child: const Text('支払確定・記録を保存',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             ),
           ),

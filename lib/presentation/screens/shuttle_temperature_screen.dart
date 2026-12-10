@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+
 class ShuttleTemperatureScreen extends StatelessWidget {
   const ShuttleTemperatureScreen({super.key});
 
@@ -35,6 +38,7 @@ class ShuttleTemperatureScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text('温度とシャトル早見表')),
+      backgroundColor: AppColors.card,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -44,36 +48,35 @@ class ShuttleTemperatureScreen extends StatelessWidget {
               children: [
                 Text('ヨネックス水鳥シャトル', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 12),
-                Card(
-                  margin: EdgeInsets.zero,
-                  clipBehavior: Clip.antiAlias,
-                  child: Table(
-                    columnWidths: const {1: FlexColumnWidth(1.4)},
-                    defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-                    border: TableBorder(
-                      horizontalInside: BorderSide(
-                        color: theme.colorScheme.outlineVariant,
-                      ),
+                Table(
+                  columnWidths: const {1: FlexColumnWidth(1.4)},
+                  defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                  border: const TableBorder(
+                    horizontalInside: BorderSide(color: AppColors.outline),
+                    bottom: BorderSide(color: AppColors.outline),
+                  ),
+                  children: [
+                    TableRow(
+                      children: [
+                        _cell('温度表示番号', _headStyle),
+                        _cell('適正温度', _headStyle),
+                      ],
                     ),
-                    children: [
+                    for (final (index, range) in ranges.indexed)
                       TableRow(
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.secondaryContainer,
-                        ),
                         children: [
-                          _cell('温度表示番号', theme.textTheme.titleSmall),
-                          _cell('適正温度', theme.textTheme.titleSmall),
+                          _cell(
+                            '${index + 1}',
+                            TextStyle(
+                              fontFamily: AppFonts.of(context).number,
+                              fontSize: 24,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          _cell(range, theme.textTheme.titleMedium),
                         ],
                       ),
-                      for (final (index, range) in ranges.indexed)
-                        TableRow(
-                          children: [
-                            _cell('${index + 1}', theme.textTheme.titleLarge),
-                            _cell(range, theme.textTheme.titleMedium),
-                          ],
-                        ),
-                    ],
-                  ),
+                  ],
                 ),
                 const SizedBox(height: 16),
                 Text(
@@ -95,6 +98,12 @@ class ShuttleTemperatureScreen extends StatelessWidget {
       ),
     );
   }
+
+  static const _headStyle = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w700,
+    color: AppColors.muted,
+  );
 
   Widget _cell(String text, TextStyle? style) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
