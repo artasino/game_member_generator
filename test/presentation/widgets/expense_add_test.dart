@@ -61,11 +61,11 @@ void main() {
     expect(state!.entries.single.total, 1200);
     tester.view.physicalSize = const Size(320, 844);
     await tester.pumpAndSettle();
-    // 合計は画面上部に大きく出し、ひとりあたりの金額も添える。
-    expect(find.text('合計（0人）'), findsOneWidget);
-    expect(find.text('ひとりの集金額'), findsOneWidget);
+    // ひとりの集金額を画面上部に大きく出し、合計を下に添える。
+    expect(find.text('合計 ¥1200（0人）', findRichText: true), findsOneWidget);
+    expect(find.textContaining('ひとり ¥', findRichText: true), findsOneWidget);
     expect(find.text('参加者がいないため配分できない費用があります'), findsOneWidget);
-    final total = find.text('合計（0人）');
+    final total = find.text('合計 ¥1200（0人）', findRichText: true);
     final addExpense = find.text('出費を追加');
     final settle = find.text('支払調整');
     expect(settle.hitTestable(), findsOneWidget);

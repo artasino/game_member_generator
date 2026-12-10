@@ -702,16 +702,18 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
     required bool isSearching,
   }) {
     final totalCount = activeMalesCount + activeFemalesCount;
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 12,
-      runSpacing: 8,
+    // 一括変更は見出しの右端に置く。
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AppSectionHeader(
-          title: isSearching ? '該当する参加者' : '本日の参加メンバー',
-          subtitle: '計$totalCount名 (男$activeMalesCount 女$activeFemalesCount)',
-          titleTrailing: isSearching ? null : _buildTodayStatusButton(),
+        Expanded(
+          child: AppSectionHeader(
+            title: isSearching ? '該当する参加者' : '本日の参加メンバー',
+            subtitle: '計$totalCount名 (男$activeMalesCount 女$activeFemalesCount)',
+            titleTrailing: isSearching ? null : _buildTodayStatusButton(),
+          ),
         ),
+        const SizedBox(width: AppSpacing.sm),
         TextButton(
           onPressed: () => _showBulkParticipationTypeSelector(context),
           child: const Text('参加を一括変更'),
@@ -803,12 +805,8 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
     bool showCheckbox = false,
     bool showStats = false,
   }) {
-    return Wrap(
-      key: key,
-      spacing: 10,
-      runSpacing: 10,
-      children: players.map((p) {
-        return GestureDetector(
+    const spacing = 10.0;
+    Widget chip(PlayerWithStats p) => GestureDetector(
           onSecondaryTap: () => _showPlayerQuickMenu(context, p.player),
           child: PlayerChip(
             playerWithStats: p,
@@ -820,7 +818,34 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
             showStats: showStats,
           ),
         );
-      }).toList(),
+
+    if (!showStats) {
+      return Wrap(
+        key: key,
+        spacing: spacing,
+        runSpacing: spacing,
+        children: players.map(chip).toList(),
+      );
+    }
+
+    // 回数を出す札は同じ幅にそろえ、右端にすき間を残さず行いっぱいに並べる。
+    return LayoutBuilder(
+      key: key,
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final columns =
+            ((width + spacing) / (PlayerChip.statsMinWidth + spacing))
+                .floor()
+                .clamp(1, 99);
+        final chipWidth = (width - spacing * (columns - 1)) / columns;
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: players
+              .map((p) => SizedBox(width: chipWidth, child: chip(p)))
+              .toList(),
+        );
+      },
     );
   }
 

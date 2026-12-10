@@ -18,7 +18,7 @@ const _kPlayerChipAnimationCurve = Curves.easeOutCubic;
 const double _kMinTextSize = 12;
 
 /// 回数を出すメンバーの札の最小の幅。名前の長さで札の幅がばらつかないようにする。
-const double _kStatsChipMinWidth = 136;
+const double _kStatsChipMinWidth = PlayerChip.statsMinWidth;
 
 class SectionHeader extends StatelessWidget {
   final String title;
@@ -60,6 +60,9 @@ class GenderLabel extends StatelessWidget {
 }
 
 class PlayerChip extends StatelessWidget {
+  /// 回数を出す札の最小の幅。並べるときは、この幅以上で行いっぱいに広げる。
+  static const double statsMinWidth = 136;
+
   final PlayerWithStats playerWithStats;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
