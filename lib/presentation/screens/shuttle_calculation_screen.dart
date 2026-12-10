@@ -727,7 +727,6 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                   initialValue: entry.name,
                   decoration: const InputDecoration(
                     labelText: '項目名',
-                    border: OutlineInputBorder(),
                   ),
                   onChanged: (v) => update(() => entry.name = v),
                 ),
@@ -912,10 +911,6 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
       decoration: InputDecoration(
         labelText: label,
         suffixText: suffix,
-        border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppRadius.lg)),
-        filled: true,
-        fillColor: AppColors.muted.withValues(alpha: 0.05),
       ),
       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
       onChanged: onChanged,

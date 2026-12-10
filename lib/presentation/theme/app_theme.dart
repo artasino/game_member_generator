@@ -79,6 +79,21 @@ class AppTheme {
       primary: AppColors.primary,
       secondary: Colors.pink.shade600,
       tertiary: Colors.orange.shade700,
+      // 面の色は青みを入れず、白と薄いグレーだけにする。
+      // 選んだ状態はテーマ色を薄くした色で示す。
+      surface: AppColors.card,
+      onSurface: AppColors.text,
+      surfaceTint: Colors.transparent,
+      surfaceContainerLowest: AppColors.card,
+      surfaceContainerLow: AppColors.card,
+      surfaceContainer: AppColors.background,
+      surfaceContainerHigh: AppColors.sunken,
+      surfaceContainerHighest: AppColors.sunken,
+      primaryContainer: AppColors.selected,
+      onPrimaryContainer: AppColors.text,
+      secondaryContainer: AppColors.selected,
+      onSecondaryContainer: AppColors.text,
+      outlineVariant: AppColors.outline,
     );
     const offlineFont = kIsWeb && bool.fromEnvironment('OFFLINE_WEB_FONT');
     final baseTextTheme = Theme.of(context).textTheme;
@@ -160,6 +175,36 @@ class AppTheme {
         side: BorderSide(color: colorScheme.outlineVariant),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
+      ),
+      dialogTheme: const DialogThemeData(
+        backgroundColor: AppColors.card,
+        surfaceTintColor: Colors.transparent,
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.card,
+        modalBackgroundColor: AppColors.card,
+        surfaceTintColor: Colors.transparent,
+        dragHandleColor: AppColors.outline,
+      ),
+      popupMenuTheme: const PopupMenuThemeData(
+        color: AppColors.card,
+        surfaceTintColor: Colors.transparent,
+      ),
+      // 入力欄は、白い地に細い線の箱でそろえる。
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: AppColors.card,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderSide: const BorderSide(color: AppColors.outline),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
         ),
       ),
       cardTheme: CardThemeData(

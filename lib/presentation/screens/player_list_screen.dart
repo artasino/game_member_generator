@@ -502,9 +502,6 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.search),
             hintText: '名前・よみがなで検索...',
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppSpacing.md),
-            ),
             suffixIcon: searchQuery.isEmpty
                 ? null
                 : IconButton(
@@ -515,9 +512,6 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                     icon: const Icon(Icons.close),
                     tooltip: '検索をクリア',
                   ),
-            filled: true,
-            fillColor: theme.colorScheme.surfaceContainerHighest
-                .withValues(alpha: 0.35),
           ),
           onChanged: (value) {
             _searchQueryNotifier.value = value.trim();

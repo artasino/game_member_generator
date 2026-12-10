@@ -44,7 +44,6 @@ extension _PlayerEditDialog on _PlayerListScreenState {
                         errorText: nameError,
                         errorMaxLines: 3,
                         hintText: '例: 山田 太郎',
-                        border: OutlineInputBorder(),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -53,7 +52,6 @@ extension _PlayerEditDialog on _PlayerListScreenState {
                       decoration: InputDecoration(
                         labelText: 'よみがな',
                         hintText: '例: やまだ たろう',
-                        border: OutlineInputBorder(),
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -420,9 +418,6 @@ extension _PlayerEditDialog on _PlayerListScreenState {
                           decoration: InputDecoration(
                             hintText: 'ペア候補を検索...',
                             prefixIcon: const Icon(Icons.search),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(AppRadius.lg),
-                            ),
                             contentPadding: const EdgeInsets.symmetric(
                                 horizontal: AppSpacing.lg),
                           ),

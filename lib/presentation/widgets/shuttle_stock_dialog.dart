@@ -107,7 +107,6 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
                 decoration: InputDecoration(
                   labelText: '名称',
                   hintText: '例: ヨネックス エアロセンサ 700',
-                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 20),
@@ -121,7 +120,6 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
                       controller: priceController,
                       decoration: InputDecoration(
                         suffixText: '円',
-                        border: const OutlineInputBorder(),
                       ),
                       keyboardType: TextInputType.number,
                     ),
@@ -146,9 +144,7 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 initialValue: selectedPayerId,
-                decoration: InputDecoration(
-                  border: OutlineInputBorder(),
-                ),
+                decoration: InputDecoration(),
                 items: [
                   const DropdownMenuItem(value: null, child: Text('未指定')),
                   ...widget.activePlayers.map((p) =>

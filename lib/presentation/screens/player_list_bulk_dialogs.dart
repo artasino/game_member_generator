@@ -82,7 +82,6 @@ extension _PlayerBulkDialogs on _PlayerListScreenState {
                                 decoration: InputDecoration(
                                   labelText: '名前',
                                   hintText: '例: 山田 太郎',
-                                  border: OutlineInputBorder(),
                                 ),
                               ),
                               const SizedBox(height: 8),
@@ -91,7 +90,6 @@ extension _PlayerBulkDialogs on _PlayerListScreenState {
                                 decoration: InputDecoration(
                                   labelText: 'よみがな',
                                   hintText: '例: やまだ たろう',
-                                  border: OutlineInputBorder(),
                                 ),
                               ),
                               const SizedBox(height: 8),
@@ -282,7 +280,6 @@ extension _PlayerBulkDialogs on _PlayerListScreenState {
                       decoration: InputDecoration(
                         hintText: '名前・よみがなで検索',
                         prefixIcon: Icon(Icons.search),
-                        border: OutlineInputBorder(),
                       ),
                       onChanged: (v) => setState(() => query = v.trim()),
                     ),
@@ -428,7 +425,6 @@ extension _PlayerBulkDialogs on _PlayerListScreenState {
                       decoration: InputDecoration(
                         hintText: '名前・よみがなで検索',
                         prefixIcon: Icon(Icons.search),
-                        border: OutlineInputBorder(),
                       ),
                       onChanged: (v) => setState(() => query = v.trim()),
                     ),
