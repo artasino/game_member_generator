@@ -162,9 +162,7 @@ class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.card,
         surfaceTintColor: Colors.transparent,
-        // 選んでいるタブは、囲みを付けずに文字とアイコンを濃く太くして示す。
-        indicatorColor: Colors.transparent,
-        indicatorShape: const RoundedRectangleBorder(),
+        indicatorColor: AppColors.primary,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final style = textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w500,
@@ -176,13 +174,13 @@ class AppTheme {
               fontWeight: FontWeight.w700,
             );
           }
-          return style.copyWith(color: AppColors.muted);
+          return style.copyWith(color: colorScheme.onSurfaceVariant);
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return IconThemeData(color: colorScheme.primary, size: 24);
+            return IconThemeData(color: colorScheme.onPrimary, size: 22);
           }
-          return const IconThemeData(color: AppColors.muted, size: 22);
+          return IconThemeData(color: colorScheme.onSurfaceVariant, size: 22);
         }),
       ),
       chipTheme: ChipThemeData(
