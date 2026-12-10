@@ -13,6 +13,20 @@ extension _PlayerMemberMenu on _PlayerListScreenState {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // どの人のメニューかを、名前（男女の色）で示す。
+                Container(
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text(
+                    player.name,
+                    style: TextStyle(
+                      fontFamily: AppFonts.of(context).name,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: GenderTheme.getColor(player.gender),
+                    ),
+                  ),
+                ),
                 ListTile(
                   leading: const Icon(Icons.edit_outlined),
                   title: const Text('メンバー情報を編集'),
@@ -24,7 +38,7 @@ extension _PlayerMemberMenu on _PlayerListScreenState {
                 SwitchListTile(
                   secondary: const Icon(Icons.coffee_outlined),
                   title: const Text('一時休み'),
-                  subtitle: const Text('次の1試合のみお休み（回数最適化の人数からは削除しない）'),
+                  subtitle: const Text('次の1試合だけ休む'),
                   value: player.isMustRest,
                   onChanged: (v) async {
                     Navigator.pop(sheetContext);
@@ -35,10 +49,9 @@ extension _PlayerMemberMenu on _PlayerListScreenState {
                   },
                 ),
                 SwitchListTile(
-                  secondary: Icon(Icons.exit_to_app,
-                      color: Theme.of(context).colorScheme.error),
+                  secondary: const Icon(Icons.exit_to_app),
                   title: const Text('早退'),
-                  subtitle: const Text('これ以降の全試合お休み（回数最適化の人数から削除）'),
+                  subtitle: const Text('これ以降の試合に出ない'),
                   value: player.isEarlyDeparture,
                   onChanged: (v) async {
                     Navigator.pop(sheetContext);

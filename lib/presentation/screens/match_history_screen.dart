@@ -12,6 +12,7 @@ import '../../domain/entities/session.dart';
 import '../../domain/services/match_alternative.dart';
 import '../di/app_scope.dart';
 import '../notifiers/session_notifier.dart';
+import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/match_alternatives_dialog.dart';
 import 'match_board_screen.dart';
@@ -365,24 +366,19 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.history_rounded,
-                size: 80,
-                color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
-            const SizedBox(height: 16),
             Text(
               'まだ試合がありません',
-              style: TextStyle(
-                  color: colorScheme.outline,
+              style: const TextStyle(
+                  color: AppColors.text,
                   fontSize: 18,
-                  fontWeight: FontWeight.w900),
+                  fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 24),
-            FilledButton.icon(
+            FilledButton(
               onPressed: _sessionNotifier.isGenerating || _isActionCoolingDown
                   ? null
                   : () => _showSettings(false),
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('最初の試合を作成'),
+              child: const Text('最初の試合を作成'),
             ),
           ],
         ),

@@ -2,15 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 enum ExpenseType {
-  shuttle('消耗品', Symbols.badminton, Colors.orange),
-  court('場所代', Icons.stadium, Colors.blue),
-  other('その他', Icons.more_horiz, Colors.teal);
+  shuttle('消耗品', Symbols.badminton),
+  court('場所代', Icons.stadium),
+  other('その他', Icons.more_horiz);
 
   final String label;
   final IconData icon;
-  final Color color;
 
-  const ExpenseType(this.label, this.icon, this.color);
+  const ExpenseType(this.label, this.icon);
 }
 
 enum SplitTarget {

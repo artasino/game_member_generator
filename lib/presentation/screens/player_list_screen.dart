@@ -269,9 +269,6 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.people_outline,
-                size: 80, color: colorScheme.outline.withValues(alpha: 0.5)),
-            const SizedBox(height: AppSpacing.lg),
             Text(
               'メンバーが登録されていません',
               style: theme.textTheme.titleLarge?.copyWith(
@@ -281,7 +278,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'まずはメンバーを1人ずつ登録するか、\n一括登録・インポートを試してみましょう。',
+              '1人ずつ、または何人かまとめて登録できます。',
               textAlign: TextAlign.center,
               style: TextStyle(color: colorScheme.onSurfaceVariant),
             ),
@@ -290,31 +287,28 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
               width: 240,
               child: Column(
                 children: [
-                  FilledButton.icon(
+                  FilledButton(
                     onPressed: () => _showAddEditDialog(context),
-                    icon: const Icon(Icons.person_add),
-                    label: const Text('メンバーを1人登録'),
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(double.infinity, 50),
                     ),
+                    child: const Text('メンバーを1人登録'),
                   ),
                   const SizedBox(height: 12),
-                  OutlinedButton.icon(
+                  OutlinedButton(
                     onPressed: () => _showBulkAddDialog(context),
-                    icon: const Icon(Icons.playlist_add),
-                    label: const Text('複数まとめて登録'),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(double.infinity, 50),
                     ),
+                    child: const Text('複数まとめて登録'),
                   ),
                   const SizedBox(height: 12),
-                  TextButton.icon(
+                  TextButton(
                     onPressed: () => _showImportOptions(context),
-                    icon: const Icon(Icons.file_download),
-                    label: const Text('ファイル等から読込'),
                     style: TextButton.styleFrom(
                       minimumSize: const Size(double.infinity, 50),
                     ),
+                    child: const Text('ファイルから読み込む'),
                   ),
                 ],
               ),

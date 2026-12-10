@@ -69,12 +69,12 @@ extension _PlayerEditDialog on _PlayerListScreenState {
                         segments: const <ButtonSegment<Gender>>[
                           ButtonSegment<Gender>(
                             value: Gender.male,
-                            icon: Icon(Icons.male),
+                            label: Text('男性'),
                             tooltip: '男性',
                           ),
                           ButtonSegment<Gender>(
                             value: Gender.female,
-                            icon: Icon(Icons.female),
+                            label: Text('女性'),
                             tooltip: '女性',
                           ),
                         ],
@@ -189,44 +189,29 @@ extension _PlayerEditDialog on _PlayerListScreenState {
                           }
                         },
                       ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('一時休み',
-                                style: TextStyle(
-                                    fontSize: 14, fontWeight: FontWeight.bold)),
-                            value: isMustRest,
-                            onChanged: (v) {
-                              setState(() {
-                                isMustRest = v;
-                                if (v) isEarlyDeparture = false;
-                              });
-                            },
-                            activeThumbColor:
-                                Theme.of(context).colorScheme.tertiary,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('早退',
-                                style: TextStyle(
-                                    fontSize: 14, fontWeight: FontWeight.bold)),
-                            value: isEarlyDeparture,
-                            onChanged: (v) {
-                              setState(() {
-                                isEarlyDeparture = v;
-                                if (v) isMustRest = false;
-                              });
-                            },
-                            activeThumbColor:
-                                Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                      ],
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('一時休み'),
+                      subtitle: const Text('次の1試合だけ休む'),
+                      value: isMustRest,
+                      onChanged: (v) {
+                        setState(() {
+                          isMustRest = v;
+                          if (v) isEarlyDeparture = false;
+                        });
+                      },
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('早退'),
+                      subtitle: const Text('これ以降の試合に出ない'),
+                      value: isEarlyDeparture,
+                      onChanged: (v) {
+                        setState(() {
+                          isEarlyDeparture = v;
+                          if (v) isMustRest = false;
+                        });
+                      },
                     ),
                     if (player != null)
                       Align(
@@ -479,39 +464,21 @@ extension _PlayerEditDialog on _PlayerListScreenState {
                                   currentPartnerId == candidate.id;
 
                               return ListTile(
-                                leading: CircleAvatar(
-                                  backgroundColor:
-                                      candidate.gender == Gender.male
-                                          ? Theme.of(context)
-                                              .colorScheme
-                                              .primary
-                                              .withValues(alpha: 0.1)
-                                          : Theme.of(context)
-                                              .colorScheme
-                                              .secondary
-                                              .withValues(alpha: 0.1),
-                                  child: Icon(
-                                    candidate.gender == Gender.male
-                                        ? Icons.male
-                                        : Icons.female,
-                                    size: 16,
-                                    color: candidate.gender == Gender.male
-                                        ? Theme.of(context).colorScheme.primary
-                                        : Theme.of(context)
-                                            .colorScheme
-                                            .secondary,
+                                title: Text(
+                                  candidate.name,
+                                  style: TextStyle(
+                                    color:
+                                        GenderTheme.getColor(candidate.gender),
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                title: Text(candidate.name),
                                 subtitle: Text(
                                   candidate.yomigana,
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                                 trailing: isCurrentPartner
-                                    ? Icon(Icons.check_circle,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary)
+                                    ? const Icon(Icons.check,
+                                        color: AppColors.primary)
                                     : null,
                                 onTap: () {
                                   onSelected(candidate.id);
