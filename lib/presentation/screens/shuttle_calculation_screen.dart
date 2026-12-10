@@ -441,44 +441,51 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
       },
     );
 
-    Widget figure(String label, String value, Color color) => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(label,
-                style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.muted)),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(value,
-                  maxLines: 1,
+    // 集める額だけを大きく出す。見出しは小さな注釈にせず、金額と同じ行に並べる。
+    final numberFont = AppFonts.of(context).number;
+    Widget amount(String label, String value, Color color) => FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text.rich(
+            TextSpan(children: [
+              TextSpan(
+                  text: '$label ',
                   style: TextStyle(
-                      fontFamily: AppFonts.of(context).number,
-                      fontSize: 30,
-                      height: 1.2,
+                      fontSize: 17, fontWeight: FontWeight.w700, color: color)),
+              TextSpan(
+                  text: value,
+                  style: TextStyle(
+                      fontFamily: numberFont,
+                      fontSize: 32,
                       fontWeight: FontWeight.w700,
                       color: color)),
-            ),
-          ],
+            ]),
+            maxLines: 1,
+            style: const TextStyle(height: 1.2),
+          ),
         );
 
-    final perPerson = <Widget>[
-      if (_useGenderSplit) ...[
-        Expanded(
-            child: figure(
-                '男子の集金額', '¥${settlement.maleCollection}', AppColors.male)),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-            child: figure(
-                '女子の集金額', '¥${settlement.femaleCollection}', AppColors.female)),
-      ] else
-        Expanded(
-            child: figure(
-                'ひとりの集金額', '¥${settlement.maleCollection}', AppColors.text)),
-    ];
+    final perPerson = _useGenderSplit
+        ? Wrap(
+            spacing: AppSpacing.lg,
+            children: [
+              amount('男子', '¥${settlement.maleCollection}', AppColors.male),
+              amount('女子', '¥${settlement.femaleCollection}', AppColors.female),
+            ],
+          )
+        : amount('ひとり', '¥${settlement.maleCollection}', AppColors.text);
+
+    final totalLine = Text.rich(
+      TextSpan(children: [
+        const TextSpan(text: '合計 '),
+        TextSpan(
+            text: '¥${totalAmount.toStringAsFixed(0)}',
+            style: TextStyle(fontFamily: numberFont)),
+        TextSpan(text: '（${activePlayers.length}人）'),
+      ]),
+      style: const TextStyle(
+          fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text),
+    );
 
     return Container(
       width: double.infinity,
@@ -499,20 +506,15 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Expanded(
-                          child: figure(
-                              '合計（${activePlayers.length}人）',
-                              '¥${totalAmount.toStringAsFixed(0)}',
-                              AppColors.primary),
-                        ),
+                        Expanded(child: perPerson),
                         const SizedBox(width: AppSpacing.md),
                         modeSelector,
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Row(children: perPerson),
+                    const SizedBox(height: AppSpacing.xs),
+                    totalLine,
                     if (settlement.unallocatedEntries.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: AppSpacing.xs),
