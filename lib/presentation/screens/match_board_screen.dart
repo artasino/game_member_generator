@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../di/app_scope.dart';
+import '../settings/app_settings.dart';
 import '../theme/app_colors.dart';
 import '../widgets/match_history_widgets.dart';
 import 'match_history_screen.dart' show LayoutScale;
@@ -114,6 +115,7 @@ class _MatchBoardScreenState extends State<MatchBoardScreen> {
                                       max(0.0, viewport.maxHeight - _padding),
                                   onPlayerTap: (_) {},
                                   onPlayerLongPress: (_) {},
+                                  showPairInfo: appSettings.value.showPairCount,
                                 ),
                               ),
                             ),

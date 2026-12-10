@@ -14,6 +14,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import 'backup_section.dart';
 import 'manual_screen.dart';
+import 'settings_section.dart';
 import 'shuttle_temperature_screen.dart';
 import 'web_app_install_screen.dart';
 
@@ -384,6 +385,14 @@ class _OtherScreenState extends State<OtherScreen> {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 20),
         children: [
+          const _SectionCard(
+            title: '表示',
+            children: [DisplaySettingsTiles()],
+          ),
+          const _SectionCard(
+            title: '費用',
+            children: [ExpenseSettingsTiles()],
+          ),
           _SectionCard(
             title: 'サポート',
             children: [

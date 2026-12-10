@@ -29,6 +29,23 @@ void main() {
     expect(result.payerTotals, {'男子': 301});
   });
 
+  test('集金額を設定した単位で切り上げる', () {
+    for (final (unit, expected) in [
+      (1, 151),
+      (10, 160),
+      (50, 200),
+      (500, 500)
+    ]) {
+      final result = calculateExpenseSettlement(
+        entries: [entry],
+        activePlayers: [male, female],
+        useGenderSplit: false,
+        roundingUnit: unit,
+      );
+      expect(result.maleCollection, expected, reason: '$unit円単位');
+    }
+  });
+
   test('男女別では対象者がいない明細を未配分とする', () {
     final result = calculateExpenseSettlement(
       entries: [entry],

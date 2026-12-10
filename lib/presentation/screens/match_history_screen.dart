@@ -12,6 +12,7 @@ import '../../domain/entities/session.dart';
 import '../../domain/services/match_alternative.dart';
 import '../di/app_scope.dart';
 import '../notifiers/session_notifier.dart';
+import '../settings/app_settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/match_alternatives_dialog.dart';
@@ -426,6 +427,7 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                       onPlayerTap: (p) => _handleTap(session, p),
                       onPlayerLongPress: (p) =>
                           setState(() => _selectedPlayer = p),
+                      showPairInfo: appSettings.value.showPairCount,
                     ),
                   );
                 }),

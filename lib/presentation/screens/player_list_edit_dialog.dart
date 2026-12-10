@@ -472,7 +472,7 @@ extension _PlayerEditDialog on _PlayerListScreenState {
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                                 trailing: isCurrentPartner
-                                    ? const Icon(Icons.check,
+                                    ? Icon(Icons.check,
                                         color: AppColors.primary)
                                     : null,
                                 onTap: () {

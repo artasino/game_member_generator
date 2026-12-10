@@ -20,7 +20,9 @@ ExpenseSettlement calculateExpenseSettlement({
   required bool useGenderSplit,
   int? manualMaleCollection,
   int? manualFemaleCollection,
+  int roundingUnit = 100,
 }) {
+  assert(roundingUnit > 0);
   final totalAmount = entries.fold(0.0, (sum, entry) => sum + entry.total);
   final maleCount = activePlayers.where((p) => p.gender == Gender.male).length;
   final femaleCount =
@@ -67,8 +69,10 @@ ExpenseSettlement calculateExpenseSettlement({
   final mSuggested = maleShare.ceil();
   final fSuggested = femaleShare.ceil();
 
-  final mCol = manualMaleCollection ?? ((mSuggested / 100).ceil() * 100);
-  final fCol = manualFemaleCollection ?? ((fSuggested / 100).ceil() * 100);
+  // 算定額を、設定した単位（既定は100円）で切り上げて集金額にする。
+  int roundUp(int amount) => (amount / roundingUnit).ceil() * roundingUnit;
+  final mCol = manualMaleCollection ?? roundUp(mSuggested);
+  final fCol = manualFemaleCollection ?? roundUp(fSuggested);
   final totalCollection = (mCol * maleCount) + (fCol * femaleCount);
   final balance = totalCollection - totalAmount;
 

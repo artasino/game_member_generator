@@ -41,7 +41,7 @@ class MatchAlternativesDialog extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const TabBar(
+              TabBar(
                 labelPadding: EdgeInsets.symmetric(horizontal: 4),
                 labelColor: AppColors.primary,
                 unselectedLabelColor: AppColors.text,
