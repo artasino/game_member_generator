@@ -214,9 +214,7 @@ extension _PlayerEditDialog on _PlayerListScreenState {
                     if (player != null)
                       Align(
                         alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          icon: const Icon(Icons.delete_outline),
-                          label: const Text('メンバー登録を削除'),
+                        child: TextButton(
                           style: TextButton.styleFrom(
                             foregroundColor:
                                 Theme.of(context).colorScheme.error,
@@ -234,6 +232,7 @@ extension _PlayerEditDialog on _PlayerListScreenState {
                               saving = false;
                             }
                           },
+                          child: const Text('メンバー登録を削除'),
                         ),
                       ),
                   ],

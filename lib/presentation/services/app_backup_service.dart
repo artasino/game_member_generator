@@ -7,6 +7,7 @@ import '../../domain/entities/player.dart';
 import '../../domain/entities/session.dart';
 import '../../domain/entities/shuttle_stock.dart';
 import '../../domain/entities/shuttle_usage_record.dart';
+import '../settings/app_settings.dart';
 
 /// バックアップのファイルが読めないときの理由。[message] は画面にそのまま出す。
 class BackupFormatException implements Exception {
@@ -18,7 +19,8 @@ class BackupFormatException implements Exception {
   String toString() => message;
 }
 
-/// アプリのデータ一式。メンバー・試合履歴・試合の設定・費用・シャトルの在庫と消費記録。
+/// アプリのデータ一式。メンバー・試合履歴・試合の設定・費用・シャトルの在庫と消費記録、
+/// 表示と費用の設定。
 class AppBackup {
   static const app = 'game_member_generator';
   static const formatVersion = 1;
@@ -31,6 +33,9 @@ class AppBackup {
   final List<ShuttleStock> shuttleStocks;
   final List<ShuttleUsageRecord> shuttleUsageRecords;
 
+  /// 表示と費用の設定。設定を入れる前の版で作ったバックアップにはない。
+  final AppSettings? settings;
+
   const AppBackup({
     required this.createdAt,
     required this.players,
@@ -39,6 +44,7 @@ class AppBackup {
     required this.expense,
     required this.shuttleStocks,
     required this.shuttleUsageRecords,
+    this.settings,
   });
 
   Map<String, dynamic> toJson() => {
@@ -52,6 +58,7 @@ class AppBackup {
         'shuttleStocks': shuttleStocks.map((s) => s.toJson()).toList(),
         'shuttleUsageRecords':
             shuttleUsageRecords.map((r) => r.toJson()).toList(),
+        if (settings != null) 'settings': settings!.toJson(),
       };
 
   String encode() => const JsonEncoder.withIndent(' ').convert(toJson());
@@ -82,6 +89,7 @@ class AppBackup {
               .map((item) => Map<String, dynamic>.from(item as Map))
               .toList();
       final expense = decoded['expense'];
+      final settings = decoded['settings'];
       return AppBackup(
         createdAt: DateTime.parse(decoded['createdAt'] as String),
         players: list('players').map(Player.fromJson).toList(),
@@ -97,6 +105,9 @@ class AppBackup {
         shuttleUsageRecords: list('shuttleUsageRecords')
             .map(ShuttleUsageRecord.fromJson)
             .toList(),
+        settings: settings is Map
+            ? AppSettings.fromJson(Map<String, dynamic>.from(settings))
+            : null,
       );
     } catch (_) {
       throw const BackupFormatException('バックアップのファイルが壊れているため、読み込めません。');
@@ -118,6 +129,7 @@ class AppBackupService {
         expense: await repositories.expenseRepository.get(),
         shuttleStocks: await repositories.shuttleStockRepository.getAll(),
         shuttleUsageRecords: await repositories.shuttleUsageRepository.getAll(),
+        settings: appSettings.value,
       );
 
   /// 今のデータをすべて [backup] の内容に置き換える。
@@ -160,5 +172,8 @@ class AppBackupService {
     for (final record in backup.shuttleUsageRecords) {
       await usage.save(record);
     }
+
+    // 設定のない古いバックアップからは、今の設定をそのまま使う。
+    if (backup.settings != null) await appSettings.update(backup.settings!);
   }
 }

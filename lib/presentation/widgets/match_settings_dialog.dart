@@ -431,10 +431,9 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
               for (final player in [first, second])
                 if (_specifiedRestIds.contains(player.id)) player.name,
           ];
-    return TextButton.icon(
+    return TextButton(
       onPressed: _showPartnerRestChoices,
-      icon: const Icon(Icons.edit_outlined, size: 16),
-      label: Text(
+      child: Text(
         names.isEmpty ? '休む側を選ぶ' : '同時出場制限による選外候補:\n${names.join(', ')}',
         textAlign: TextAlign.center,
       ),

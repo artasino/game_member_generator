@@ -5,6 +5,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../di/app_scope.dart';
 import '../settings/app_settings.dart';
+import '../theme/app_colors.dart';
 import 'match_history_screen.dart';
 import 'other_screen.dart';
 import 'player_list_screen.dart';
@@ -87,14 +88,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         children: _screens,
       ),
       bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-              blurRadius: 10,
-              offset: const Offset(0, -2),
-            ),
-          ],
+        // ほかの区切りと同じく、影ではなく細い線で区切る。
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: AppColors.outline)),
         ),
         child: NavigationBar(
           selectedIndex: _selectedIndex,
