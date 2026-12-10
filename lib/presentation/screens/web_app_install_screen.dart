@@ -17,7 +17,6 @@ class WebAppInstallScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text('iPhoneにWebアプリを追加')),
-      backgroundColor: AppColors.card,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [

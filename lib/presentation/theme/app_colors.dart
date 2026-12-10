@@ -1,12 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 abstract final class AppColors {
-  static const background = Color(0xFFF4F7FC);
+  static const background = Color(0xFFF5F6F8);
   static const card = Colors.white;
-  static const outline = Color(0xFFD8E1ED);
+  static const outline = Color(0xFFDDE1E6);
   static const text = Color(0xFF18283E);
   static const primary = Color(0xFF3B4A5E);
-  static const selected = Color(0xFFE6EFFB);
+  static const selected = Color(0xFFE8EBEF);
+
+  /// ダイアログ・シートの中の、少しだけ沈んだ面（検索欄の地など）。
+  static const sunken = Color(0xFFF1F3F5);
 
   static const rest = Color(0xFFFFF2D6);
   static const male = Color(0xFF1565C0);

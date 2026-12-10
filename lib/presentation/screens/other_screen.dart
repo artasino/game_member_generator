@@ -377,7 +377,6 @@ class _OtherScreenState extends State<OtherScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.card,
       appBar: AppBar(
         title: Text('その他'),
         centerTitle: true,

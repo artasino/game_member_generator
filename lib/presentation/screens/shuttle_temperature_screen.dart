@@ -38,7 +38,6 @@ class ShuttleTemperatureScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text('温度とシャトル早見表')),
-      backgroundColor: AppColors.card,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
