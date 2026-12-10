@@ -17,7 +17,14 @@ GOOGLE_FONTS = (
     "https://raw.githubusercontent.com/google/fonts/"
     "295d98a7a0c17c68f1341eaeea354e7960ea70d3/ofl/"
 )
-# 試合画面の書体（AppFonts）。選手名は BIZ UDPGothic か Zen Maru Gothic（設定で選ぶ）の太字、数字は Outfit。
+# M PLUS Rounded 1c は上の版に無いので、新しい版から取る。
+GOOGLE_FONTS_NEWER = (
+    "https://raw.githubusercontent.com/google/fonts/"
+    "1179807583d55291a13604e30b6affd988d08bb4/ofl/"
+)
+# 試合画面の書体（AppFonts）。選手名は設定で選ぶ書体の太字（BIZ UDPGothic・
+# Zen Maru Gothic・M PLUS Rounded 1c。Noto Sans JP は画面の文字と同じものを使う）、
+# 数字は Outfit。
 MATCH_FONTS = [
     (
         "OfflineBIZUDPGothic",
@@ -34,6 +41,13 @@ MATCH_FONTS = [
         700,
     ),
     (
+        "OfflineMPLUSRounded1c",
+        GOOGLE_FONTS_NEWER + "mplusrounded1c/MPLUSRounded1c-Bold.ttf",
+        "fonts/MPLUSRounded1c-Bold.ttf",
+        "c698330e24aadd0da80cab1f321eee9c052d41b66ef84e7e5379e81fb084a890",
+        700,
+    ),
+    (
         "OfflineOutfit",
         "outfit/Outfit%5Bwght%5D.ttf",
         "fonts/Outfit.ttf",
@@ -41,6 +55,13 @@ MATCH_FONTS = [
         None,
     ),
 ]
+
+LICENSE_NOTICES = {
+    "OfflineMPLUSRounded1c": (
+        "Copyright 2016 The Rounded M+ Project Authors.",
+        GOOGLE_FONTS_NEWER + "mplus1p/OFL.txt",
+    ),
+}
 
 
 def download(url, path, checksum=None):
@@ -58,9 +79,18 @@ def download_fonts():
     download(FONT_SOURCE + "NotoSansJP%5Bwght%5D.ttf", assets / font_path, FONT_HASH)
     download(FONT_SOURCE + "OFL.txt", assets / "fonts/OFL-NotoSansJP.txt")
     for family, source, path, checksum, _ in MATCH_FONTS:
-        download(GOOGLE_FONTS + source, assets / path, checksum)
-        folder = source.split("/")[0]
-        download(GOOGLE_FONTS + folder + "/OFL.txt", assets / f"fonts/OFL-{family}.txt")
+        url = source if source.startswith("https://") else GOOGLE_FONTS + source
+        download(url, assets / path, checksum)
+        license_path = assets / f"fonts/OFL-{family}.txt"
+        if family in LICENSE_NOTICES:
+            # 書体のフォルダに OFL.txt が無いので、同じ OFL の本文に書体の著作権表示を付ける。
+            copyright, license_url = LICENSE_NOTICES[family]
+            download(license_url, license_path)
+            body = license_path.read_text(encoding="utf-8").split("\n", 1)[1]
+            license_path.write_text(copyright + "\n" + body, encoding="utf-8")
+        else:
+            folder = url.rsplit("/", 2)[1]
+            download(url.rsplit("/", 2)[0] + "/" + folder + "/OFL.txt", license_path)
 
     # CanvasKit loads these fallback faces separately from FontManifest.json.
     fallback = assets / "font-fallback"

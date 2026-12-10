@@ -19,7 +19,9 @@ enum ThemeColorOption {
 /// 選手の名前の書体。
 enum NameFontOption {
   udGothic('UDゴシック'),
-  maruGothic('丸ゴシック');
+  maruGothic('丸ゴシック'),
+  notoSans('標準ゴシック'),
+  roundedBold('太い丸ゴシック');
 
   final String label;
 

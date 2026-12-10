@@ -85,6 +85,12 @@ class AppTheme {
       NameFontOption.maruGothic => offlineFont
           ? 'OfflineZenMaruGothic'
           : GoogleFonts.zenMaruGothic(fontWeight: FontWeight.w700).fontFamily,
+      NameFontOption.notoSans => offlineFont
+          ? 'OfflineNotoSansJP'
+          : GoogleFonts.notoSansJp(fontWeight: FontWeight.w700).fontFamily,
+      NameFontOption.roundedBold => offlineFont
+          ? 'OfflineMPLUSRounded1c'
+          : GoogleFonts.mPlusRounded1c(fontWeight: FontWeight.w700).fontFamily,
     };
   }
 
