@@ -8,7 +8,9 @@ import 'package:game_member_generator/infrastructure/persistence/app_repositorie
 import 'infrastructure/persistence/repository_provider.dart';
 import 'presentation/di/app_scope.dart';
 import 'presentation/screens/main_navigation_screen.dart';
+import 'presentation/services/browser_theme_color.dart';
 import 'presentation/settings/app_settings.dart';
+import 'presentation/theme/app_colors.dart';
 import 'presentation/theme/app_theme.dart';
 
 void main() async {
@@ -45,6 +47,7 @@ class _MyAppState extends State<MyApp> {
   void initState() {
     super.initState();
     appSettings.addListener(_onSettingsChanged);
+    setBrowserThemeColor(AppColors.primary);
   }
 
   @override
@@ -56,6 +59,7 @@ class _MyAppState extends State<MyApp> {
   /// 色や書体は、テーマを使わずに直接読んでいる画面もある。
   /// 開いている画面の状態は保ったまま、すべてを描き直す。
   void _onSettingsChanged() {
+    setBrowserThemeColor(AppColors.primary);
     setState(() {});
     void rebuild(Element element) {
       element.markNeedsBuild();
