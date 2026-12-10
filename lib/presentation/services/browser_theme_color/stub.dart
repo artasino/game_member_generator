@@ -1,0 +1,1 @@
+void setBrowserThemeColor(String hex) {}

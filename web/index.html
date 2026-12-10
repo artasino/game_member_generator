@@ -78,13 +78,36 @@
   </div>
 
   <script>
+    // 上側の色（ブラウザの帯と、iPhone のホーム画面版のぼかし部分）を
+    // アプリのテーマの色に合わせる。アプリからも設定を変えたときに呼ばれる。
+    window.gmgSetThemeColor = (color) => {
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
+      const topEdge = document.getElementById('ios-pwa-top-edge');
+      if (topEdge) topEdge.style.backgroundColor = color;
+    };
+
     (() => {
       if (navigator.standalone === true) {
         const topEdge = document.createElement('div');
         topEdge.id = 'ios-pwa-top-edge';
         topEdge.setAttribute('aria-hidden', 'true');
         document.body.prepend(topEdge);
+      }
 
+      // アプリが立ち上がる前から、保存してあるテーマの色にしておく。
+      // 色は lib/presentation/settings/app_settings.dart の ThemeColorOption と同じ。
+      const themeColors = { slate: '#3b4a5e', sumi: '#2b3138', kogecha: '#5a4636' };
+      try {
+        let saved = localStorage.getItem('flutter.gmg.settings.v1');
+        if (saved) {
+          saved = JSON.parse(saved);
+          if (typeof saved === 'string') saved = JSON.parse(saved);
+          const color = themeColors[saved?.themeColor];
+          if (color) window.gmgSetThemeColor(color);
+        }
+      } catch (_) {}
+
+      if (navigator.standalone === true) {
         // Match Flutter's Cupertino back gesture zone. Cancel WebKit's
         // competing history swipe while Flutter handles the pointer events.
         // https://github.com/flutter/flutter/issues/114324
