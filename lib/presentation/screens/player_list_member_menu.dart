@@ -162,6 +162,9 @@ extension _PlayerMemberMenu on _PlayerListScreenState {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         content: Text('${player.name}さんを今日の参加から外しました'),
+        // ボタン付きの通知は、指定しないと閉じるまで残り続ける。
+        persist: false,
+        duration: const Duration(seconds: 5),
         action: SnackBarAction(
           label: '元に戻す',
           onPressed: () => _playerNotifier.setActiveBulk([player.id], true),

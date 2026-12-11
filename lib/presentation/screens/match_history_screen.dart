@@ -611,6 +611,8 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
   }
 
   void _showSettings(bool isRecalc) async {
+    // 「元に戻す」の通知が出ていたら、作成の前に閉じる。
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
     final targetIndexBefore = _currentIndex;
     final selection = await showDialog<MatchSettingsSelection>(
       context: context,
@@ -802,6 +804,9 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
         SnackBar(
           content: Text('第$sessionIndex試合を削除しました'),
           behavior: SnackBarBehavior.floating,
+          // ボタン付きの通知は、指定しないと閉じるまで残り続ける。
+          persist: false,
+          duration: const Duration(seconds: 5),
           action: SnackBarAction(
             label: '元に戻す',
             onPressed: () async {
