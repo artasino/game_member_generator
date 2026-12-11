@@ -68,10 +68,10 @@ class RestRotationPlanner {
     final compareRest =
         fixedMaleCount == null ? _compareRest : compareConsecutiveRestStreaks;
 
-    // A lower bound for the next round with the same court settings. Players
-    // who already rested get the available places in longest-streak order.
-    // Exclusion partners cannot both take a place, so resting both of them
-    // now makes one of them rest again next round.
+    // 同じコート設定で次のラウンドを作ったときに、連続で休むことになる人の
+    // 休み回数（少なくともこれだけは避けられない）。今休む人と休み指定の人から、
+    // 連続休みの長い順に空き枠へ入れる。男女の上限や同時出場制限で入れない人は
+    // 次も休みになる。
     List<int> projectedRests(Iterable<PlayerWithStats> bench) {
       var males = 0;
       var females = 0;
@@ -170,16 +170,10 @@ class RestRotationPlanner {
     };
     final arrivalCount = baselineIds.intersection(arrivalIds).length;
     final baselineRepetition = repetition(baselineIds);
-    // 同時出場制限の2人がそろって休むと、次のラウンドで片方がまた休むことになる。
-    // そうなる組み方なら、今のラウンドの選び方を探し直す。
-    final restsWholePair = players.any((p) {
-      if (baselineIds.contains(p.id)) return false;
-      final partner = linkedPartner(p);
-      return partner != null && !baselineIds.contains(partner);
-    });
-    if (baseline.longestRest < 2 &&
-        baselineRepetition == 0 &&
-        !restsWholePair) {
+    // 今のラウンドの休みに問題がなくても、次のラウンドで誰か（同時出場制限の
+    // 2人に限らない）が連続で休むことになる組み方なら、選び方を探し直す。
+    final onlyNextRound = baseline.longestRest < 2 && baselineRepetition == 0;
+    if (onlyNextRound && baseline.projectedRests.isEmpty) {
       return (normal: null, exception: null);
     }
 
@@ -297,10 +291,14 @@ class RestRotationPlanner {
                   alternative.restStreaks,
                   minimumIncrease,
                 ));
+    // 次のラウンドのためだけに探したときは、次のラウンドが良くなる場合に限って
+    // 選び方を変える。
+    final keepBaseline =
+        const SetEquality<String>().equals(best.ids, baselineIds) ||
+            onlyNextRound &&
+                _compareRest(best.projectedRests, baseline.projectedRests) >= 0;
     return (
-      normal: const SetEquality<String>().equals(best.ids, baselineIds)
-          ? null
-          : best.selection,
+      normal: keepBaseline ? null : best.selection,
       exception: needsConsent ? alternative.selection : null,
     );
   }

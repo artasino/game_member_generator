@@ -1,0 +1,100 @@
+// 次のラウンドまで見た休みの選び方。
+// 今のラウンドの休みが同じなら、次のラウンドで連続休みになる人
+// （同時出場制限の2人に限らない）が少ない選び方にする。
+import 'package:flutter_test/flutter_test.dart';
+import 'package:game_member_generator/domain/entities/gender.dart';
+import 'package:game_member_generator/domain/entities/match_type.dart';
+import 'package:game_member_generator/domain/entities/player.dart';
+import 'package:game_member_generator/domain/entities/player_stats.dart';
+import 'package:game_member_generator/domain/entities/player_stats_pool.dart';
+import 'package:game_member_generator/domain/entities/player_with_stats.dart';
+import 'package:game_member_generator/domain/services/rest_rotation_planner.dart';
+
+PlayerWithStats member(String id, Gender gender, {String? excludedPartnerId}) =>
+    PlayerWithStats(
+      player: Player(
+        id: id,
+        name: id,
+        yomigana: '',
+        gender: gender,
+        excludedPartnerId: excludedPartnerId,
+      ),
+      stats: PlayerStats(
+        totalMatches: 0,
+        totalRests: 0,
+        typeCounts: {},
+        partnerCounts: {},
+        opponentCounts: {},
+      ),
+    );
+
+/// 男子ダブルス1面。parent0 と parent1 は同時出場制限のペア。
+PlayerStatsPool menWithParents(int others) => PlayerStatsPool([
+      member('parent0', Gender.male, excludedPartnerId: 'parent1'),
+      member('parent1', Gender.male, excludedPartnerId: 'parent0'),
+      for (var i = 0; i < others; i++) member('m$i', Gender.male),
+    ]);
+
+void main() {
+  final planner = RestRotationPlanner();
+
+  test('同時出場制限の2人がそろって休むと次に片方が連続休みになるなら、片方を出す', () {
+    // 7人で4人出場。2人とも休むと、次のラウンドで片方がまた休む。
+    final result = planner.plan(
+      matchTypes: [MatchType.maleDoubles],
+      pool: menWithParents(5),
+      baselineIds: {'m0', 'm1', 'm2', 'm3'},
+    );
+
+    final playing = result.normal!.playerIds;
+    expect(playing, hasLength(4));
+    expect(playing.intersection({'parent0', 'parent1'}), hasLength(1));
+  });
+
+  test('2人そろって休んでも次のラウンドの連続休みが増えないなら、そのままにする', () {
+    // 10人で4人出場。6人休むので、次のラウンドでは誰を選んでも2人が連続で休む。
+    final result = planner.plan(
+      matchTypes: [MatchType.maleDoubles],
+      pool: menWithParents(8),
+      baselineIds: {'m0', 'm1', 'm2', 'm3'},
+    );
+
+    expect(result.normal, isNull);
+    expect(result.exception, isNull);
+  });
+
+  test('同時出場制限がなくても、次のラウンドで連続休みになる人が出る選び方は避ける', () {
+    // 混合ダブルスと男女問わずダブルスの2面（女性は最大6人まで出場できる）。
+    // 男性3人・女性12人。男性3人を出すと女性が7人休み、次のラウンドで
+    // 女性1人がまた休む。男性2人・女性6人なら次は休んだ全員が出られる。
+    final pool = PlayerStatsPool([
+      for (var i = 0; i < 3; i++) member('m$i', Gender.male),
+      for (var i = 0; i < 12; i++) member('f$i', Gender.female),
+    ]);
+    final result = planner.plan(
+      matchTypes: [MatchType.mixedDoubles, MatchType.fixedDoubles],
+      pool: pool,
+      baselineIds: {'m0', 'm1', 'm2', 'f0', 'f1', 'f2', 'f3', 'f4'},
+    );
+
+    final playing = result.normal!.playerIds;
+    expect(playing, hasLength(8));
+    expect(playing.where((id) => id.startsWith('m')), hasLength(2));
+    expect(playing.where((id) => id.startsWith('f')), hasLength(6));
+    expect(result.normal!.longestRest, 1);
+  });
+
+  test('次のラウンドで連続休みが出なければ、今の選び方を変えない', () {
+    final pool = PlayerStatsPool([
+      for (var i = 0; i < 3; i++) member('m$i', Gender.male),
+      for (var i = 0; i < 6; i++) member('f$i', Gender.female),
+    ]);
+    final result = planner.plan(
+      matchTypes: [MatchType.mixedDoubles, MatchType.fixedDoubles],
+      pool: pool,
+      baselineIds: {'m0', 'm1', 'm2', 'f0', 'f1', 'f2', 'f3', 'f4'},
+    );
+
+    expect(result.normal, isNull);
+  });
+}
