@@ -794,7 +794,9 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
           onSecondaryTap: () => _showPlayerQuickMenu(context, p.player),
           child: PlayerChip(
             playerWithStats: p,
-            onTap: () => _toggleToday(p.player),
+            onTap: () {
+              _showActivateDeactivateDialog(context, p.player);
+            },
             onLongPress: () => _showPlayerQuickMenu(context, p.player),
             showCheckbox: showCheckbox,
             showStats: showStats,

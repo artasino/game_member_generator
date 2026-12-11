@@ -79,7 +79,11 @@ extension _PlayerMemberMenu on _PlayerListScreenState {
                   title: Text(player.isActive ? '今日の参加から外す' : '本日の参加に追加'),
                   onTap: () {
                     Navigator.pop(sheetContext);
-                    _toggleToday(player);
+                    if (player.isActive) {
+                      _removeFromToday(player);
+                    } else {
+                      _showActivateDeactivateDialog(context, player);
+                    }
                   },
                 ),
                 // ペアの設定は、編集画面を開かずにここから選んで、すぐ保存する。
@@ -157,7 +161,7 @@ extension _PlayerMemberMenu on _PlayerListScreenState {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text('${player.name}さんを参加から外しました'),
+        content: Text('${player.name}さんを今日の参加から外しました'),
         action: SnackBarAction(
           label: '元に戻す',
           onPressed: () => _playerNotifier.setActiveBulk([player.id], true),
@@ -249,23 +253,39 @@ extension _PlayerMemberMenu on _PlayerListScreenState {
     );
   }
 
-  /// 押すだけで参加と不参加を切り替える。すぐ戻せるように「元に戻す」を出す。
-  Future<void> _toggleToday(Player player) async {
-    if (player.isActive) {
-      await _removeFromToday(player);
-      return;
-    }
-    final changed = await _playerNotifier.setActiveBulk([player.id], true);
-    if (!mounted || changed == 0) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text('${player.name}さんを参加に追加しました'),
-        action: SnackBarAction(
-          label: '元に戻す',
-          onPressed: () => _playerNotifier.setActiveBulk([player.id], false),
-        ),
-      ));
+  void _showActivateDeactivateDialog(BuildContext context, Player player) {
+    final isToActivate = !player.isActive;
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text("参加メンバー設定",
+              style: TextStyle(fontWeight: FontWeight.w900)),
+          content:
+              Text(isToActivate ? '今日の参加メンバーに登録しますか？' : '今日の参加メンバーから外しますか？'),
+          actions: [
+            AppActionButton(
+              label: 'キャンセル',
+              onPressed: () => Navigator.pop(context),
+              isPrimary: false,
+            ),
+            AppActionButton(
+              label: 'OK',
+              onPressed: () async {
+                if (isToActivate) {
+                  await _playerNotifier.setActiveBulk([player.id], true);
+                  if (context.mounted) Navigator.pop(context);
+                } else {
+                  Navigator.pop(context);
+                  await _removeFromToday(player);
+                }
+              },
+              isPrimary: true,
+            ),
+          ],
+        );
+      },
+    );
   }
 }
 
