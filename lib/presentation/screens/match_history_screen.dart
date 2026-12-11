@@ -11,6 +11,7 @@ import '../../domain/entities/player.dart';
 import '../../domain/entities/session.dart';
 import '../../domain/services/match_alternative.dart';
 import '../di/app_scope.dart';
+import '../notifiers/player_notifier.dart';
 import '../notifiers/session_notifier.dart';
 import '../settings/app_settings.dart';
 import '../theme/app_colors.dart';
@@ -37,7 +38,10 @@ extension LayoutScale on BoxConstraints {
 }
 
 class MatchHistoryScreen extends StatefulWidget {
-  const MatchHistoryScreen({super.key});
+  /// メンバーのタブを開く。試合を作るのに人数が足りないときに使う。
+  final VoidCallback? onOpenMembers;
+
+  const MatchHistoryScreen({super.key, this.onOpenMembers});
 
   @override
   State<MatchHistoryScreen> createState() => _MatchHistoryScreenState();
@@ -55,6 +59,7 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
   Timer? _cooldownTimer;
 
   late final SessionNotifier _sessionNotifier;
+  late final PlayerNotifier _playerNotifier;
   bool _providersBound = false;
 
   @override
@@ -64,6 +69,7 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
     _isVisible = Visibility.of(context);
     if (!_providersBound) {
       _sessionNotifier = AppScope.of(context).sessionNotifier;
+      _playerNotifier = AppScope.of(context).playerNotifier;
       _sessionNotifier.addListener(_maybeShowCoachMark);
       _providersBound = true;
     }
@@ -364,26 +370,55 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
     );
   }
 
-  Widget _buildEmpty(ColorScheme colorScheme) => Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              'まだ試合がありません',
-              style: const TextStyle(
-                  color: AppColors.text,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700),
+  /// 試合がまだ無いとき。試合を作れる人数がいるかどうかで、次にすることを示す。
+  Widget _buildEmpty(ColorScheme colorScheme) => AnimatedBuilder(
+        animation: _playerNotifier,
+        builder: (context, _) {
+          const needed = 4;
+          final active =
+              _playerNotifier.players.where((p) => p.isActive).length;
+          final enough = active >= needed;
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    enough ? '今日の参加は$active人です' : '試合には参加メンバーが$needed人以上必要です',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        color: AppColors.text,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700),
+                  ),
+                  if (!enough) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      '今は$active人です',
+                      style:
+                          const TextStyle(color: AppColors.text, fontSize: 15),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.xl),
+                  if (enough)
+                    FilledButton(
+                      onPressed:
+                          _sessionNotifier.isGenerating || _isActionCoolingDown
+                              ? null
+                              : () => _showSettings(false),
+                      child: const Text('最初の試合を作成'),
+                    )
+                  else if (widget.onOpenMembers != null)
+                    FilledButton(
+                      onPressed: widget.onOpenMembers,
+                      child: const Text('参加メンバーを選ぶ'),
+                    ),
+                ],
+              ),
             ),
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: _sessionNotifier.isGenerating || _isActionCoolingDown
-                  ? null
-                  : () => _showSettings(false),
-              child: const Text('最初の試合を作成'),
-            ),
-          ],
-        ),
+          );
+        },
       );
 
   Session? _currentSessionOrNull() {

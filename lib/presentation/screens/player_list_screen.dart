@@ -276,42 +276,26 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                 color: colorScheme.onSurface,
               ),
             ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              '1人ずつ、または何人かまとめて登録できます。',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: colorScheme.onSurfaceVariant),
+            const SizedBox(height: AppSpacing.xl),
+            // 主な操作はボタン1つにして、ほかの登録方法は文字で添える。
+            FilledButton(
+              onPressed: () => _showAddEditDialog(context),
+              style: FilledButton.styleFrom(minimumSize: const Size(220, 50)),
+              child: const Text('メンバーを登録'),
             ),
-            const SizedBox(height: AppSpacing.xl + AppSpacing.md),
-            SizedBox(
-              width: 240,
-              child: Column(
-                children: [
-                  FilledButton(
-                    onPressed: () => _showAddEditDialog(context),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 50),
-                    ),
-                    child: const Text('メンバーを1人登録'),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: () => _showBulkAddDialog(context),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 50),
-                    ),
-                    child: const Text('複数まとめて登録'),
-                  ),
-                  const SizedBox(height: 12),
-                  TextButton(
-                    onPressed: () => _showImportOptions(context),
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 50),
-                    ),
-                    child: const Text('ファイルから読み込む'),
-                  ),
-                ],
-              ),
+            const SizedBox(height: AppSpacing.md),
+            Wrap(
+              alignment: WrapAlignment.center,
+              children: [
+                TextButton(
+                  onPressed: () => _showBulkAddDialog(context),
+                  child: const Text('まとめて登録'),
+                ),
+                TextButton(
+                  onPressed: () => _showImportOptions(context),
+                  child: const Text('ファイルから読み込む'),
+                ),
+              ],
             ),
           ],
         ),
@@ -810,9 +794,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
           onSecondaryTap: () => _showPlayerQuickMenu(context, p.player),
           child: PlayerChip(
             playerWithStats: p,
-            onTap: () {
-              _showActivateDeactivateDialog(context, p.player);
-            },
+            onTap: () => _toggleToday(p.player),
             onLongPress: () => _showPlayerQuickMenu(context, p.player),
             showCheckbox: showCheckbox,
             showStats: showStats,
