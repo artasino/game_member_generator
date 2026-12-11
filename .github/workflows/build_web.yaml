@@ -1,5 +1,6 @@
-name: Build Windows App
+name: Build Web App
 
+# 公開するときと同じ手順で、オフライン用の Web 版を組み立てられるかを確かめる。
 on:
   workflow_dispatch:
   pull_request:
@@ -7,7 +8,7 @@ on:
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
@@ -21,20 +22,18 @@ jobs:
         run: bash .github/scripts/needs_flutter_ci.sh
 
       - name: Setup Flutter
-        if: steps.changes.outputs.run_windows == 'true'
+        if: steps.changes.outputs.run_flutter == 'true'
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
 
-      - name: Enable Windows build
-        if: steps.changes.outputs.run_windows == 'true'
-        run: flutter config --enable-windows-desktop
-
       - name: Install dependencies
-        if: steps.changes.outputs.run_windows == 'true'
+        if: steps.changes.outputs.run_flutter == 'true'
         run: flutter pub get
 
-      - name: Build Windows
-        if: steps.changes.outputs.run_windows == 'true'
-        run: flutter build windows
+      - name: Build Web
+        if: steps.changes.outputs.run_flutter == 'true'
+        run: |
+          flutter build web --release --dart-define=OFFLINE_WEB_FONT=true
+          python3 .github/scripts/prepare_web_offline.py

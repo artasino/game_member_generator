@@ -798,6 +798,8 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
               _showActivateDeactivateDialog(context, p.player);
             },
             onLongPress: () => _showPlayerQuickMenu(context, p.player),
+            // パソコンでは長押しがしにくいので、名前の横の … からも開ける。
+            onOpenMenu: () => _showPlayerQuickMenu(context, p.player),
             showCheckbox: showCheckbox,
             showStats: showStats,
           ),

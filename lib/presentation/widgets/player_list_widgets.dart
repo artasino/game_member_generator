@@ -148,6 +148,7 @@ class PlayerChip extends StatelessWidget {
                         player: player,
                         token: token,
                         onOpenMenu: onOpenMenu,
+                        fill: showStats,
                       ),
                       if (player.isActive && player.lateArrivalRound != null)
                         Text(
@@ -184,18 +185,23 @@ class _PlayerChipHeader extends StatelessWidget {
   final _PlayerChipVisualToken token;
   final VoidCallback? onOpenMenu;
 
+  /// 札の幅いっぱいに広げ、… を右端にそろえる（幅をそろえた札で使う）。
+  final bool fill;
+
   const _PlayerChipHeader({
     required this.player,
     required this.token,
     this.onOpenMenu,
+    this.fill = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return Row(
-      mainAxisSize: MainAxisSize.min,
+      mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
       children: [
         Flexible(
+          fit: fill ? FlexFit.tight : FlexFit.loose,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 1),
             child: Text(
@@ -230,13 +236,16 @@ class _PlayerChipHeader extends StatelessWidget {
         ],
         if (onOpenMenu != null) ...[
           const SizedBox(width: AppSpacing.xs),
-          InkResponse(
-            onTap: onOpenMenu,
-            radius: 18,
-            child: Icon(
-              Icons.more_horiz,
-              size: 18,
-              color: token.menuIconColor,
+          Tooltip(
+            message: 'メニュー',
+            child: InkResponse(
+              onTap: onOpenMenu,
+              radius: 18,
+              child: Icon(
+                Icons.more_horiz,
+                size: 20,
+                color: token.menuIconColor,
+              ),
             ),
           ),
         ],

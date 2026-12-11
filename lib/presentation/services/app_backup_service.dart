@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../../infrastructure/persistence/app_repositories.dart';
 import '../../domain/entities/court_settings.dart';
 import '../../domain/entities/expense_item.dart';
+import '../../domain/entities/gender.dart';
 import '../../domain/entities/player.dart';
 import '../../domain/entities/session.dart';
 import '../../domain/entities/shuttle_stock.dart';
@@ -62,6 +63,41 @@ class AppBackup {
       };
 
   String encode() => const JsonEncoder.withIndent(' ').convert(toJson());
+
+  /// 同じ名前（男女も同じ）のメンバーが複数いるときは、先に並んでいる方だけを残す。
+  /// 外したメンバーを相手にしていたペアの設定は解除する。
+  ({AppBackup backup, List<Player> skipped}) withoutDuplicateNames() {
+    final seen = <(String, Gender)>{};
+    final kept = <Player>[];
+    final skipped = <Player>[];
+    for (final player in players) {
+      (seen.add((player.name.trim(), player.gender)) ? kept : skipped)
+          .add(player);
+    }
+    if (skipped.isEmpty) return (backup: this, skipped: skipped);
+    final removed = {for (final player in skipped) player.id};
+    String? keep(String? id) => removed.contains(id) ? null : id;
+    return (
+      backup: AppBackup(
+        createdAt: createdAt,
+        players: [
+          for (final player in kept)
+            player.copyWith(
+              excludedPartnerId: keep(player.excludedPartnerId),
+              mixedPartnerId: keep(player.mixedPartnerId),
+              sameGenderPartnerId: keep(player.sameGenderPartnerId),
+            ),
+        ],
+        sessions: sessions,
+        courtSettings: courtSettings,
+        expense: expense,
+        shuttleStocks: shuttleStocks,
+        shuttleUsageRecords: shuttleUsageRecords,
+        settings: settings,
+      ),
+      skipped: skipped,
+    );
+  }
 
   /// ファイルの中身を読む。読めないときは [BackupFormatException] を投げる。
   /// 途中まで読めても、一部だけを返すことはしない。
@@ -133,15 +169,19 @@ class AppBackupService {
       );
 
   /// 今のデータをすべて [backup] の内容に置き換える。
+  /// 同じ名前のメンバーが重複しているときは先の方だけを入れ、入れなかった
+  /// メンバーを返す。
   /// 途中で失敗したときは、置き換える前のデータに戻してから例外を投げ直す。
-  Future<void> restore(AppBackup backup) async {
+  Future<List<Player>> restore(AppBackup backup) async {
+    final cleaned = backup.withoutDuplicateNames();
     final previous = await collect();
     try {
-      await _replaceAll(backup);
+      await _replaceAll(cleaned.backup);
     } catch (_) {
       await _replaceAll(previous);
       rethrow;
     }
+    return cleaned.skipped;
   }
 
   Future<void> _replaceAll(AppBackup backup) async {
