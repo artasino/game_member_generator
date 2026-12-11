@@ -67,7 +67,7 @@ void main() {
     final shortRecreate = find.widgetWithText(TextButton, '作り直す');
     expect(shortRecreate.hitTestable(), findsOneWidget);
     expect(tester.getCenter(shortRecreate).dy, tester.getCenter(next).dy);
-    expect(find.byTooltip('このセッションを再作成').hitTestable(), findsOneWidget);
+    expect(find.byTooltip('この試合を作り直す').hitTestable(), findsOneWidget);
     expect(
         tester.getTopLeft(next).dy,
         greaterThanOrEqualTo(
@@ -128,7 +128,7 @@ void main() {
 
     await tester.tap(find.byTooltip('試合メニュー'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('このセッションを削除'));
+    await tester.tap(find.text('この試合を削除'));
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsNothing);
