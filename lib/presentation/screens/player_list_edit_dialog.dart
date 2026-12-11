@@ -91,29 +91,16 @@ extension _PlayerEditDialog on _PlayerListScreenState {
                       ),
                     ),
                     const Divider(height: 32),
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text('同時出場制限',
-                          style: TextStyle(fontWeight: FontWeight.bold)),
-                    ),
+                    // 下の固定ペアと同じ形の行にそろえる。
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: Icon(
-                        currentExcludedPartnerId != null
-                            ? Icons.link
-                            : Icons.link_off,
-                        color: currentExcludedPartnerId != null
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).colorScheme.outline,
-                      ),
-                      title: Text(
-                        currentExcludedPartnerId != null
-                            ? 'ペア: ${_playerNotifier.getPlayerNameById(currentExcludedPartnerId!)}'
-                            : 'ペア相手を設定していません',
-                        style: const TextStyle(fontSize: 14),
-                      ),
-                      subtitle: const Text('子連れ夫婦など、同時出場させない相手を選択',
-                          style: TextStyle(fontSize: 12)),
+                      leading: const Icon(Icons.link_off),
+                      title: const Text('同時出場制限'),
+                      subtitle: Text(currentExcludedPartnerId != null
+                          ? _playerNotifier.getPlayerNameById(
+                                  currentExcludedPartnerId!) ??
+                              '未設定'
+                          : '未設定'),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () {
                         _showPartnerSelector(

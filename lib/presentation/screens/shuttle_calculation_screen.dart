@@ -183,6 +183,13 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
   }
 
   Future<void> _showAddExpenseTypeSelector() async {
+    Widget typeTile(ExpenseType type) => Builder(
+          builder: (context) => ListTile(
+            leading: Icon(type.icon, color: AppColors.muted),
+            title: Text(type == ExpenseType.shuttle ? '消耗品を手入力' : type.label),
+            onTap: () => Navigator.pop(context, (type: type, fromStock: false)),
+          ),
+        );
     final choice =
         await showModalBottomSheet<({ExpenseType type, bool fromStock})>(
       context: context,
@@ -196,13 +203,8 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
             padding: const EdgeInsets.all(12),
             child: Text('出費の種類', style: Theme.of(context).textTheme.titleLarge),
           ),
-          for (final type in ExpenseType.values)
-            ListTile(
-              leading: Icon(type.icon, color: AppColors.muted),
-              title: Text(type == ExpenseType.shuttle ? '消耗品を手入力' : type.label),
-              onTap: () =>
-                  Navigator.pop(context, (type: type, fromStock: false)),
-            ),
+          // よく使う順に並べる。場所代、在庫の消耗品、手入力、その他。
+          typeTile(ExpenseType.court),
           ListTile(
             leading:
                 const Icon(Icons.inventory_2_outlined, color: AppColors.muted),
@@ -213,6 +215,8 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
               (type: ExpenseType.shuttle, fromStock: true),
             ),
           ),
+          typeTile(ExpenseType.shuttle),
+          typeTile(ExpenseType.other),
         ],
       ),
     );

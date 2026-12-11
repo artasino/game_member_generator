@@ -330,7 +330,7 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                 value: 'delete_session',
                 child: ListTile(
                   leading: Icon(Icons.delete_forever_outlined),
-                  title: Text('このセッションを削除'),
+                  title: Text('この試合を削除'),
                 ),
               ),
               const PopupMenuItem(
@@ -580,7 +580,7 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
     if (_isActionCoolingDown) {
       return '連続実行を防ぐため、少し待ってから操作してください';
     }
-    return isRecalc ? 'このセッションを再作成' : '試合を作成';
+    return isRecalc ? 'この試合を作り直す' : '試合を作成';
   }
 
   void _handleTap(Session session, Player p) async {
