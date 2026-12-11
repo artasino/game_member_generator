@@ -82,6 +82,29 @@ extension _PlayerMemberMenu on _PlayerListScreenState {
                     _toggleToday(player);
                   },
                 ),
+                // ペアの設定は、編集画面を開かずにここから選んで、すぐ保存する。
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.link_off),
+                  title: const Text('同時出場制限'),
+                  subtitle: Text(_partnerName(player.excludedPartnerId)),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _pickPartnerFromMenu(player, null);
+                  },
+                ),
+                for (final mixed in [false, true])
+                  ListTile(
+                    leading: const Icon(Icons.group_outlined),
+                    title: Text(mixed ? '混合の固定ペア' : '同性の固定ペア'),
+                    subtitle: Text(_partnerName(mixed
+                        ? player.mixedPartnerId
+                        : player.sameGenderPartnerId)),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      _pickPartnerFromMenu(player, mixed);
+                    },
+                  ),
                 const SizedBox(height: 8),
               ],
             ),
@@ -162,6 +185,67 @@ extension _PlayerMemberMenu on _PlayerListScreenState {
           ),
         ],
       ),
+    );
+  }
+
+  String _partnerName(String? id) =>
+      id == null ? '未設定' : _playerNotifier.getPlayerNameById(id) ?? '未設定';
+
+  /// 長押しメニューからペアの相手を選び、その場で保存する。
+  /// [fixedMixed] が null なら同時出場制限、true なら混合、false なら同性の固定ペア。
+  void _pickPartnerFromMenu(Player player, bool? fixedMixed) {
+    final current = switch (fixedMixed) {
+      null => player.excludedPartnerId,
+      true => player.mixedPartnerId,
+      false => player.sameGenderPartnerId,
+    };
+    _showPartnerSelector(
+      context,
+      player.id,
+      player.name,
+      player.gender,
+      current,
+      (id) async {
+        if (id == current) return;
+        try {
+          if (fixedMixed == null) {
+            if (id == null) {
+              await _playerNotifier.unlinkPartner(player.id);
+            } else {
+              await _playerNotifier.linkPartner(player.id, id);
+            }
+          } else {
+            final latest = _playerNotifier.players
+                    .where((p) => p.id == player.id)
+                    .firstOrNull ??
+                player;
+            await _playerNotifier.savePlayerWithFixedPairs(
+              fixedMixed
+                  ? latest.copyWith(mixedPartnerId: id)
+                  : latest.copyWith(sameGenderPartnerId: id),
+              isNew: false,
+            );
+          }
+        } on FixedPartnerUnavailableException {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('固定ペアを設定できません。相手を選び直してください。')));
+          return;
+        }
+        if (!mounted) return;
+        final kind = switch (fixedMixed) {
+          null => '同時出場制限',
+          true => '混合の固定ペア',
+          false => '同性の固定ペア',
+        };
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+              content: Text(id == null
+                  ? '${player.name}さんの$kindを解除しました'
+                  : '${player.name}さんの$kindを${_partnerName(id)}さんにしました')));
+      },
+      fixedMixed: fixedMixed,
     );
   }
 
