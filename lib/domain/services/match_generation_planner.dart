@@ -164,11 +164,23 @@ class MatchGenerationPlanner {
     if (offerChildcareAlternative) {
       final alternative = await buildChildcareAlternative(
         normal: normal,
-        pool: pool,
         candidate: childcare?.alternative,
         restingId: childcare?.restingId,
         playersWithRestStreak: playersWithRestStreak,
-        generateSession: _generateMatchSession,
+        arrange: ({
+          required matchTypes,
+          required preferredPlayerIds,
+          required childcareIds,
+        }) async =>
+            (await _rotation.plan(
+          matchTypes: matchTypes,
+          playerStats: pool,
+          preferredPlayerIds: preferredPlayerIds,
+          forcedRestIds: childcareIds,
+          compareGendersSeparately: true,
+          offerException: false,
+        ))
+                .normal,
       );
       if (!isCurrent()) return null;
       if (alternative != null) {

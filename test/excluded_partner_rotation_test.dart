@@ -161,4 +161,100 @@ void main() {
       notifier.dispose();
     }
   });
+
+  test('「顔ぶれを変える案」（育児担当の入れ替え）を選んでも、夫婦の相手まで休まない', () async {
+    // 入れ替え案は種目の提案が選んだ顔ぶれをそのまま使っていたため、育児担当の
+    // 相手も休み（夫婦4人とも休むこともあった）、次の試合で相手がまた休んでいた。
+    const men = ['相原', '牛尾', '櫻井', '篠原', '鈴木よな', '太郎', '西崎', '針生', 'ひろき'];
+    const women = [
+      '大西', '鈴木', 'ちあき', '辻', 'なお', //
+      'なな', '松浦', 'やまかな', 'ゆきほ', 'ゆな',
+    ];
+    const partners = {
+      '鈴木よな': '鈴木',
+      '鈴木': '鈴木よな',
+      '太郎': 'やまかな',
+      'やまかな': '太郎',
+    };
+    var offered = 0;
+    for (var trial = 0; trial < 6; trial++) {
+      final random = Random(trial);
+      final ids = {
+        for (final name in [...men, ...women])
+          name: List.generate(8, (_) => random.nextInt(16).toRadixString(16))
+              .join(),
+      };
+      final playerRepo = base.MockPlayerRepository();
+      Player member(String name, Gender gender) => Player(
+            id: ids[name]!,
+            name: name,
+            yomigana: '',
+            gender: gender,
+            excludedPartnerId: ids[partners[name]],
+          );
+      playerRepo.players = [
+        for (final name in men) member(name, Gender.male),
+        for (final name in women) member(name, Gender.female),
+      ];
+      final notifier = SessionNotifier(
+        playerRepository: playerRepo,
+        sessionRepository: base.MockSessionHistoryRepository(),
+        courtSettingsRepository: base.MockCourtSettingsRepository(),
+        matchMakingService: MatchMakingService(
+          BalancedMatchAlgorithm(
+            courtAssignmentAlgorithm: StochasticCourtAssignmentAlgorithm(
+              gameEvaluator: GameEvaluator(),
+            ),
+          ),
+          playerRepo,
+        ),
+      );
+      await notifier.onPlayersUpdated();
+      const settings = CourtSettings(
+        [
+          MatchType.mixedDoubles,
+          MatchType.mixedDoubles,
+          MatchType.mixedDoubles
+        ],
+        isAutoRecommendMode: true,
+      );
+      Set<String>? previousRest;
+      var announced = <String>{};
+      for (var round = 0; round < 6; round++) {
+        var accepted = false;
+        await notifier.generateSessionWithSettings(
+          settings,
+          confirmChildcareException: (_, __, additionalRests) async {
+            accepted = true;
+            announced = {for (final rest in additionalRests) rest.name};
+            return true;
+          },
+          confirmRotationException: (_, __, ___) async => false,
+        );
+        final rest = {
+          for (final player in notifier.sessions.last.restingPlayers)
+            player.name,
+        };
+        final where = 'trial $trial round $round rest=$rest';
+        if (accepted) {
+          offered++;
+          for (final MapEntry(key: a, value: b) in partners.entries) {
+            expect(rest.containsAll([a, b]), isFalse, reason: where);
+          }
+        } else {
+          announced = {};
+        }
+        if (previousRest != null) {
+          expect(
+            rest.intersection(previousRest).difference(announced),
+            isEmpty,
+            reason: 'rested twice: $where',
+          );
+        }
+        previousRest = rest;
+      }
+      notifier.dispose();
+    }
+    expect(offered, greaterThan(0));
+  });
 }
