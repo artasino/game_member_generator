@@ -95,7 +95,13 @@ class RestRotationPlanner {
     // 同時出場制限がなければ、連続休みの長い順に空き枠へ入れるのが最善になる
     // （枠と男女の上限だけの制約なので、長い順に取れば取り残しが最小になる）。
     // 2人とも候補にいる同時出場制限のペアは、どちらを外すかを全通り試す。
-    List<int> projectedRests(Iterable<PlayerWithStats> bench) {
+    //
+    // 自動設定では次のラウンドの種目が変わり、男女の人数も変わることがある。
+    // [anyMatchTypes] のときは男女の上限を外して、枠と同時出場制限だけで見積もる。
+    List<int> projectedRests(
+      Iterable<PlayerWithStats> bench, {
+      bool anyMatchTypes = false,
+    }) {
       final nextRound = [...bench, ...forcedResting]..sort(byNextRoundPriority);
       final ids = {for (final p in nextRound) p.id};
       final pairs = <(String, String)>[
@@ -113,7 +119,8 @@ class RestRotationPlanner {
           final male = player.player.gender == Gender.male;
           if (excluded.contains(player.id) ||
               males + females == slots ||
-              (male ? males == maxMale : females == maxFemale)) {
+              !anyMatchTypes &&
+                  (male ? males == maxMale : females == maxFemale)) {
             forcedRests.add(player.stats.consecutiveRests + 2);
           } else if (male) {
             males++;
@@ -146,7 +153,12 @@ class RestRotationPlanner {
       Iterable<PlayerWithStats> selected,
       Iterable<PlayerWithStats> bench,
     ) =>
-        _Candidate(selected, bench, projectedRests(bench));
+        _Candidate(
+          selected,
+          bench,
+          projectedRests(bench),
+          projectedRests(bench, anyMatchTypes: true),
+        );
 
     final baseline = candidate(
       players.where((p) => baselineIds.contains(p.id)),
@@ -218,7 +230,9 @@ class RestRotationPlanner {
     // 今のラウンドの休みに問題がなくても、次のラウンドで誰か（同時出場制限の
     // 2人に限らない）が連続で休むことになる組み方なら、選び方を探し直す。
     final onlyNextRound = baseline.longestRest < 2 && baselineRepetition == 0;
-    if (onlyNextRound && baseline.projectedRests.isEmpty) {
+    if (onlyNextRound &&
+        baseline.projectedRests.isEmpty &&
+        baseline.projectedRestsAnyTypes.isEmpty) {
       return (normal: null, exception: null);
     }
 
@@ -340,8 +354,7 @@ class RestRotationPlanner {
     // 選び方を変える。
     final keepBaseline =
         const SetEquality<String>().equals(best.ids, baselineIds) ||
-            onlyNextRound &&
-                _compareRest(best.projectedRests, baseline.projectedRests) >= 0;
+            onlyNextRound && best.compareNextRound(baseline) >= 0;
     return (
       normal: keepBaseline ? null : best.selection,
       exception: needsConsent ? alternative.selection : null,
@@ -353,12 +366,14 @@ class _Candidate {
   final Set<String> ids;
   final List<int> restStreaks;
   final List<int> projectedRests;
+  final List<int> projectedRestsAnyTypes;
   final int appearanceBalance;
 
   _Candidate(
     Iterable<PlayerWithStats> selected,
     Iterable<PlayerWithStats> bench,
     this.projectedRests,
+    this.projectedRestsAnyTypes,
   )   : ids = selected.map((p) => p.id).toSet(),
         restStreaks = _restStreaks(bench),
         appearanceBalance =
@@ -372,6 +387,14 @@ class _Candidate {
         consecutiveRestCount: restStreaks.length,
       );
 
+  /// 次のラウンドの見積もりを比べる。同じ種目で作った場合が同じなら、
+  /// 種目が変わった場合も考える。
+  int compareNextRound(_Candidate other) {
+    final sameTypes = _compareRest(projectedRests, other.projectedRests);
+    if (sameTypes != 0) return sameTypes;
+    return _compareRest(projectedRestsAnyTypes, other.projectedRestsAnyTypes);
+  }
+
   int compareTo(
     _Candidate other,
     int Function(Set<String>) repetition,
@@ -380,7 +403,7 @@ class _Candidate {
     final rest = compareRest(restStreaks, other.restStreaks);
     if (rest != 0) return rest;
     // 次のラウンドの連続休みは、直近と同じ顔ぶれになることより重く見る。
-    final nextRound = _compareRest(projectedRests, other.projectedRests);
+    final nextRound = compareNextRound(other);
     if (nextRound != 0) return nextRound;
     final rotation = repetition(ids).compareTo(repetition(other.ids));
     if (rotation != 0) return rotation;
