@@ -1,7 +1,7 @@
 // 同時出場制限のペアについて、数ラウンド分の組み合わせを実際に作って確かめる。
 // - 2人が同じラウンドに出場しない（同性ペアも含む）
-// - 2人が同時に休まない（同時に休むと次のラウンドでどちらかが連続休みになる）
-// - どちらも連続で休まない
+// - 2人に限らず、誰も連続で休まない（2人がそろって休むと次のラウンドで
+//   どちらかが連続休みになる人数なので、休む人は次のラウンドまで見て選ぶ）
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_member_generator/domain/algorithm/balanced_match_algorithm.dart';
 import 'package:game_member_generator/domain/algorithm/court_assignment/stochastic_court_assignment_algorithm.dart';
@@ -23,7 +23,7 @@ void main() {
     (14, 2, true),
   ]) {
     final label = mixedGender ? '男女ペア' : '同性ペア';
-    test('$count人 $courtsコート $label: 同時出場も同時休みも連続休みも起きない', () async {
+    test('$count人 $courtsコート $label: 同時出場も連続休みも起きない', () async {
       final a = 'p0';
       final b = mixedGender ? 'p1' : 'p2';
       for (var trial = 0; trial < 3; trial++) {
@@ -67,15 +67,12 @@ void main() {
               notifier.sessions.last.restingPlayers.map((p) => p.id).toSet();
           final where = 'trial $trial round $round rest=$rest';
           expect(rest.contains(a) || rest.contains(b), isTrue, reason: where);
-          expect(rest.containsAll([a, b]), isFalse, reason: where);
           if (previousRest != null) {
-            for (final id in [a, b]) {
-              expect(
-                previousRest.contains(id) && rest.contains(id),
-                isFalse,
-                reason: '$id rested twice: $where',
-              );
-            }
+            expect(
+              rest.intersection(previousRest),
+              isEmpty,
+              reason: 'rested twice: $where',
+            );
           }
           previousRest = rest;
         }
