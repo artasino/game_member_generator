@@ -142,4 +142,40 @@ void main() {
     expect(find.text('第2試合'), findsOneWidget);
     expect(await repositories.sessionRepository.getAll(), hasLength(2));
   });
+
+  testWidgets('試合を削除した通知は、しばらくすると消えて画面をふさがない', (tester) async {
+    SharedPreferences.setMockInitialValues(
+        {'coach_mark_swap_mode_v1_shown': true});
+    final repositories = await createRepositories();
+    final players = List.generate(
+      4,
+      (i) => Player(id: 'p$i', name: '選手$i', yomigana: '', gender: Gender.male),
+    );
+    await repositories.playerRepository.addAll(players);
+    for (final round in [1, 2]) {
+      await repositories.sessionRepository.add(
+        Session(round, [
+          Game(MatchType.maleDoubles, Team(players[0], players[1]),
+              Team(players[2], players[3]))
+        ]),
+      );
+    }
+    await tester.pumpWidget(
+      AppScope(
+        repositories: repositories,
+        child: const MaterialApp(home: MatchHistoryScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('試合メニュー'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('この試合を削除'));
+    await tester.pumpAndSettle();
+    expect(find.text('第2試合を削除しました'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(find.text('第2試合を削除しました'), findsNothing);
+  });
 }
