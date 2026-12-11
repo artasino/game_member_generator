@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import struct
 from pathlib import Path
 from urllib.parse import quote
 from urllib.request import urlopen
@@ -137,22 +136,6 @@ def download_fonts():
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
 
-def prepare_icon():
-    # Reuse the 256x256 PNG entry in the existing Windows app icon.
-    icon = Path("windows/runner/resources/app_icon.ico").read_bytes()
-    count = struct.unpack_from("<H", icon, 4)[0]
-    for index in range(count):
-        entry = 6 + index * 16
-        if icon[entry : entry + 2] != b"\x00\x00":
-            continue
-        size, offset = struct.unpack_from("<II", icon, entry + 8)
-        png = icon[offset : offset + size]
-        if png.startswith(b"\x89PNG\r\n\x1a\n"):
-            (BUILD / "app-icon.png").write_bytes(png)
-            return
-    raise ValueError("The desktop icon is missing its 256x256 PNG entry")
-
-
 def prepare_worker():
     paths = [
         "app-icon.png",
@@ -179,5 +162,4 @@ def prepare_worker():
 
 if __name__ == "__main__":
     download_fonts()
-    prepare_icon()
     prepare_worker()

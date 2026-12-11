@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/entities/gender.dart';
+import '../../domain/entities/player.dart';
 import '../di/app_scope.dart';
 import '../services/app_backup_service.dart';
 import '../services/text_file_exchange.dart';
@@ -59,14 +61,20 @@ class _BackupTilesState extends State<BackupTiles> {
         return;
       }
       if (!mounted || await _confirmRestore(backup) != true) return;
+      final List<Player> skipped;
       try {
-        await _service.restore(backup);
+        skipped = await _service.restore(backup);
       } catch (_) {
         await _showMessage('復元できませんでした', '途中で失敗したため、復元する前のデータに戻しました。');
         return;
       }
       if (!mounted) return;
-      await _showMessage('復元しました', 'バックアップの内容を読み込み直します。');
+      final skippedNote = skipped.isEmpty
+          ? ''
+          : '\n\n同じ名前のメンバーが重なっていたため、先にあった方だけを入れました。'
+              '入れなかったメンバー：'
+              '${skipped.map((p) => '${p.name}（${p.gender == Gender.male ? '男性' : '女性'}）').join('、')}';
+      await _showMessage('復元しました', 'バックアップの内容を読み込み直します。$skippedNote');
       if (mounted) AppScope.reload(context);
     } finally {
       if (mounted) setState(() => _busy = false);

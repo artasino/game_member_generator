@@ -72,6 +72,43 @@ Future<void> fill(AppRepositories r) async {
 void main() {
   tearDown(() => appSettings.value = const AppSettings());
 
+  test('duplicate names keep the first member and report the others', () async {
+    SharedPreferences.setMockInitialValues({});
+    final source = await createRepositories();
+    final json = (await AppBackupService(source).collect()).toJson();
+    json['players'] = [
+      const Player(
+              id: 'first',
+              name: '佐藤',
+              yomigana: 'さとう',
+              gender: Gender.male,
+              excludedPartnerId: 'later')
+          .toJson(),
+      const Player(
+              id: 'woman', name: '佐藤', yomigana: 'さとう', gender: Gender.female)
+          .toJson(),
+      const Player(
+              id: 'later',
+              name: ' 佐藤 ',
+              yomigana: 'さとう',
+              gender: Gender.male,
+              excludedPartnerId: 'first')
+          .toJson(),
+    ];
+
+    SharedPreferences.setMockInitialValues({});
+    final target = await createRepositories();
+    final skipped = await AppBackupService(target)
+        .restore(AppBackup.decode(jsonEncode(json)));
+
+    expect(skipped.map((p) => p.id), ['later']);
+    final restored = await target.playerRepository.getAll();
+    expect(restored.map((p) => p.id), unorderedEquals(['first', 'woman']));
+    // 外したメンバーを相手にしていた設定は残さない。
+    expect(
+        restored.firstWhere((p) => p.id == 'first').excludedPartnerId, isNull);
+  });
+
   test('a backup carries the display and expense settings', () async {
     SharedPreferences.setMockInitialValues({});
     final source = await createRepositories();

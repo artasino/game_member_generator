@@ -1,7 +1,7 @@
 name: Release
 
 # release/next.md が master に入ったら、その番号でリリースを公開し、
-# Web版とWindows版を公開する。
+# Web版を公開する。
 on:
   push:
     branches: [ master ]
