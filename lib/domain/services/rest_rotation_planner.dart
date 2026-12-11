@@ -334,10 +334,11 @@ class _Candidate {
   ) {
     final rest = compareRest(restStreaks, other.restStreaks);
     if (rest != 0) return rest;
-    final rotation = repetition(ids).compareTo(repetition(other.ids));
-    if (rotation != 0) return rotation;
+    // 次のラウンドの連続休みは、直近と同じ顔ぶれになることより重く見る。
     final nextRound = _compareRest(projectedRests, other.projectedRests);
     if (nextRound != 0) return nextRound;
+    final rotation = repetition(ids).compareTo(repetition(other.ids));
+    if (rotation != 0) return rotation;
     return appearanceBalance.compareTo(other.appearanceBalance);
   }
 }

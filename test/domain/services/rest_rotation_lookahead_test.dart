@@ -10,7 +10,12 @@ import 'package:game_member_generator/domain/entities/player_stats_pool.dart';
 import 'package:game_member_generator/domain/entities/player_with_stats.dart';
 import 'package:game_member_generator/domain/services/rest_rotation_planner.dart';
 
-PlayerWithStats member(String id, Gender gender, {String? excludedPartnerId}) =>
+PlayerWithStats member(
+  String id,
+  Gender gender, {
+  String? excludedPartnerId,
+  int consecutiveRests = 0,
+}) =>
     PlayerWithStats(
       player: Player(
         id: id,
@@ -25,6 +30,7 @@ PlayerWithStats member(String id, Gender gender, {String? excludedPartnerId}) =>
         typeCounts: {},
         partnerCounts: {},
         opponentCounts: {},
+        consecutiveRests: consecutiveRests,
       ),
     );
 
@@ -96,5 +102,34 @@ void main() {
     );
 
     expect(result.normal, isNull);
+  });
+
+  test('次のラウンドの連続休みを、直近と同じ顔ぶれになることより重く見る', () {
+    // m1〜m3 は前回休んだので出場。残り1枠は parent0・parent1・m0 のどれか。
+    // m0 を出すと親2人がそろって休み、次のラウンドで片方がまた休む。
+    // 親を出すと、直近と同じ顔ぶれになる。
+    final pool = PlayerStatsPool(
+      [
+        member('parent0', Gender.male, excludedPartnerId: 'parent1'),
+        member('parent1', Gender.male, excludedPartnerId: 'parent0'),
+        member('m0', Gender.male),
+        for (var i = 1; i <= 3; i++)
+          member('m$i', Gender.male, consecutiveRests: 1),
+      ],
+      previousMaleSelections: [
+        {'m1', 'm2', 'm3', 'parent0'},
+        {'m1', 'm2', 'm3', 'parent1'},
+      ],
+      previousFemaleSelections: [<String>{}, <String>{}],
+    );
+    final result = planner.plan(
+      matchTypes: [MatchType.maleDoubles],
+      pool: pool,
+      baselineIds: {'m0', 'm1', 'm2', 'm3'},
+    );
+
+    final playing = result.normal!.playerIds;
+    expect(playing, containsAll(['m1', 'm2', 'm3']));
+    expect(playing.intersection({'parent0', 'parent1'}), hasLength(1));
   });
 }
