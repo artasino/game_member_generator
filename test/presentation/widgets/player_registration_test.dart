@@ -331,4 +331,54 @@ void main() {
     await tester.pumpAndSettle();
     expect(await repositories.playerRepository.getAll(), isEmpty);
   });
+
+  testWidgets('pairs can be set from the long-press menu without the editor',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final repositories = await createRepositories();
+    await repositories.playerRepository.addAll([
+      const Player(id: 'a', name: '田中', yomigana: 'たなか', gender: Gender.male),
+      const Player(id: 'b', name: '佐藤', yomigana: 'さとう', gender: Gender.male),
+      const Player(id: 'x', name: '鈴木', yomigana: 'すずき', gender: Gender.female),
+    ]);
+    await tester.pumpWidget(AppScope(
+      repositories: repositories,
+      child: const MaterialApp(home: PlayerListScreen()),
+    ));
+    await tester.pumpAndSettle();
+
+    Future<void> pick(String label, String name) async {
+      await tester.longPress(find.text('田中').first);
+      await tester.pumpAndSettle();
+      final row = find.text(label);
+      await tester.ensureVisible(row);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      final sheet = find.byType(DraggableScrollableSheet);
+      await tester.tap(find.descendant(of: sheet, matching: find.text(name)));
+      await tester.pumpAndSettle();
+    }
+
+    Future<Map<String, Player>> saved() async => {
+          for (final player in await repositories.playerRepository.getAll())
+            player.id: player,
+        };
+
+    await pick('同性の固定ペア', '佐藤');
+    expect(find.text('田中さんの同性の固定ペアを佐藤さんにしました'), findsOneWidget);
+    var players = await saved();
+    expect(players['a']!.sameGenderPartnerId, 'b');
+    expect(players['b']!.sameGenderPartnerId, 'a');
+
+    await pick('同時出場制限', '鈴木');
+    players = await saved();
+    expect(players['a']!.excludedPartnerId, 'x');
+    expect(players['x']!.excludedPartnerId, 'a');
+
+    await pick('同性の固定ペア', '現在のペア設定を解除する');
+    players = await saved();
+    expect(players['a']!.sameGenderPartnerId, isNull);
+    expect(players['b']!.sameGenderPartnerId, isNull);
+    expect(players['a']!.excludedPartnerId, 'x');
+  });
 }
