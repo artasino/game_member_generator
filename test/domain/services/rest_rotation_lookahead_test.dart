@@ -135,10 +135,11 @@ void main() {
   });
 
   test('次のラウンドの見積もりは、同時出場制限の2人のどちらを外すかまで考える', () {
-    // 混合ダブルス1面（男女2人ずつ）。今休むのは男性 parent・a・b と女性 partner。
-    // 次のラウンドで parent を入れると、男性の枠であふれる b と、parent と
-    // 同時に出られない partner の2人がまた休む。parent を外せば a・b・partner が
-    // 入り、また休むのは parent だけで済む。どの選び方でも1人は避けられないので、
+    // 混合ダブルス1面（男女2人ずつ）。男5人・女4人なので、どう選んでも
+    // 男3人・女2人が休み、次のラウンドでは男1人がまた休む。
+    // 今休むのが parent・a・b・partner・f2 のとき、次に parent を入れると
+    // 男の枠であふれる1人と、parent と同時に出られない partner の2人がまた休む。
+    // parent を外せば、また休むのは parent だけで済む。ほかの選び方と同じなので、
     // 今の選び方を変える必要はない。
     final pool = PlayerStatsPool([
       member('parent', Gender.male, excludedPartnerId: 'partner'),
@@ -146,9 +147,11 @@ void main() {
       member('b', Gender.male, totalMatches: 1),
       member('m0', Gender.male, totalMatches: 1),
       member('m1', Gender.male, totalMatches: 1),
-      member('partner', Gender.female, excludedPartnerId: 'parent'),
+      member('partner', Gender.female,
+          excludedPartnerId: 'parent', totalMatches: 1),
       member('f0', Gender.female, totalMatches: 1),
       member('f1', Gender.female, totalMatches: 1),
+      member('f2', Gender.female, totalMatches: 1),
     ]);
     final result = planner.plan(
       matchTypes: [MatchType.mixedDoubles],
@@ -157,5 +160,26 @@ void main() {
     );
 
     expect(result.normal, isNull);
+  });
+
+  test('同じ種目での見積もりが同じなら、種目が変わっても連続休みが出ない方にする', () {
+    // 混合ダブルス1面。parent と partner が両方休んでも、同じ種目なら次は
+    // 男の枠であふれる parent がまた休むだけで、ほかの選び方と変わらない。
+    // ただ自動設定などで次の種目が変わると、parent と partner のどちらかが
+    // また休むことになる。partner を出す選び方にする。
+    final pool = PlayerStatsPool([
+      member('parent', Gender.male, excludedPartnerId: 'partner'),
+      for (var i = 0; i < 4; i++) member('m$i', Gender.male),
+      member('partner', Gender.female, excludedPartnerId: 'parent'),
+      for (var i = 0; i < 2; i++) member('f$i', Gender.female),
+    ]);
+    final result = planner.plan(
+      matchTypes: [MatchType.mixedDoubles],
+      pool: pool,
+      baselineIds: {'m0', 'm1', 'f0', 'f1'},
+      forcedRestIds: {'parent'},
+    );
+
+    expect(result.normal!.playerIds, contains('partner'));
   });
 }

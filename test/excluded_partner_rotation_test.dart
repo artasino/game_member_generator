@@ -2,6 +2,8 @@
 // - 2人が同じラウンドに出場しない（同性ペアも含む）
 // - 2人に限らず、誰も連続で休まない（2人がそろって休むと次のラウンドで
 //   どちらかが連続休みになる人数なので、休む人は次のラウンドまで見て選ぶ）
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_member_generator/domain/algorithm/balanced_match_algorithm.dart';
 import 'package:game_member_generator/domain/algorithm/court_assignment/stochastic_court_assignment_algorithm.dart';
@@ -80,4 +82,83 @@ void main() {
       }
     });
   }
+
+  test('男9・女10・3面の自動設定「男女別」で、夫婦2組がいても誰も連続で休まない', () async {
+    // 自動設定では試合ごとに種目（男女の人数）が変わる。
+    // 同じ種目のまま次の試合を作る前提だけで見積もると、片方が育児で休む親の
+    // 相手も休ませてしまい、次の試合でどちらかがまた休むことがあった。
+    const men = ['相原', '牛尾', '櫻井', '篠原', '鈴木よな', '太郎', '西崎', '針生', 'ひろき'];
+    const women = [
+      '大西', '鈴木', 'ちあき', '辻', 'なお', //
+      'なな', '松浦', 'やまかな', 'ゆきほ', 'ゆな',
+    ];
+    const partners = {
+      '鈴木よな': '鈴木',
+      '鈴木': '鈴木よな',
+      '太郎': 'やまかな',
+      'やまかな': '太郎',
+    };
+    // 実際のアプリと同じく、IDは名前と関係のないランダムな文字列にする。
+    // どちらの親が先に育児担当になるかがIDの並びで変わる。
+    for (var trial = 0; trial < 12; trial++) {
+      final random = Random(trial);
+      final ids = {
+        for (final name in [...men, ...women])
+          name: List.generate(8, (_) => random.nextInt(16).toRadixString(16))
+              .join(),
+      };
+      final playerRepo = base.MockPlayerRepository();
+      Player member(String name, Gender gender) => Player(
+            id: ids[name]!,
+            name: name,
+            yomigana: '',
+            gender: gender,
+            excludedPartnerId: ids[partners[name]],
+          );
+      playerRepo.players = [
+        for (final name in men) member(name, Gender.male),
+        for (final name in women) member(name, Gender.female),
+      ];
+      final notifier = SessionNotifier(
+        playerRepository: playerRepo,
+        sessionRepository: base.MockSessionHistoryRepository(),
+        courtSettingsRepository: base.MockCourtSettingsRepository(),
+        matchMakingService: MatchMakingService(
+          BalancedMatchAlgorithm(
+            courtAssignmentAlgorithm: StochasticCourtAssignmentAlgorithm(
+              gameEvaluator: GameEvaluator(),
+            ),
+          ),
+          playerRepo,
+        ),
+      );
+      await notifier.onPlayersUpdated();
+      const settings = CourtSettings(
+        [
+          MatchType.mixedDoubles,
+          MatchType.mixedDoubles,
+          MatchType.mixedDoubles
+        ],
+        autoCourtPolicy: AutoCourtPolicy.genderSeparated,
+        isAutoRecommendMode: true,
+      );
+      Set<String>? previousRest;
+      for (var round = 0; round < 4; round++) {
+        await notifier.generateSessionWithSettings(settings);
+        final rest = {
+          for (final player in notifier.sessions.last.restingPlayers)
+            player.name,
+        };
+        if (previousRest != null) {
+          expect(
+            rest.intersection(previousRest),
+            isEmpty,
+            reason: 'trial $trial round $round rest=$rest',
+          );
+        }
+        previousRest = rest;
+      }
+      notifier.dispose();
+    }
+  });
 }
