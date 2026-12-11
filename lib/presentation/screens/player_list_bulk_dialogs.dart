@@ -249,6 +249,13 @@ extension _PlayerBulkDialogs on _PlayerListScreenState {
     );
   }
 
+  /// 検索つきの選択ダイアログの中身の高さ。画面（キーボードを除く）の半分ほどに固定する。
+  double _searchDialogListHeight(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final visible = media.size.height - media.viewInsets.bottom;
+    return (visible * 0.55).clamp(200.0, 480.0);
+  }
+
   void _showBulkDeleteDialog(BuildContext context) {
     final queryController = TextEditingController();
     final selectedIds = <String>{};
@@ -269,10 +276,11 @@ extension _PlayerBulkDialogs on _PlayerListScreenState {
             return AlertDialog(
               title: const Text('複数メンバーを削除',
                   style: TextStyle(fontWeight: FontWeight.w900)),
+              // 検索で候補の数が変わっても、ダイアログの大きさと位置を変えない。
               content: SizedBox(
                 width: 420,
+                height: _searchDialogListHeight(context),
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
                   children: [
                     TextField(
                       controller: queryController,
@@ -291,7 +299,7 @@ extension _PlayerBulkDialogs on _PlayerListScreenState {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Flexible(
+                    Expanded(
                       child: candidates.isEmpty
                           ? Center(
                               child: Text('対象メンバーが見つかりません',
@@ -306,45 +314,21 @@ extension _PlayerBulkDialogs on _PlayerListScreenState {
                               itemBuilder: (context, index) {
                                 final p = candidates[index];
                                 final checked = selectedIds.contains(p.id);
-                                final isMale = p.gender == Gender.male;
                                 final genderColor =
                                     GenderTheme.getColor(p.gender);
 
                                 return CheckboxListTile(
                                   dense: true,
                                   value: checked,
-                                  title: Row(
-                                    children: [
-                                      Text(p.name,
-                                          style: const TextStyle(
-                                              fontWeight: FontWeight.bold)),
-                                      const SizedBox(width: 8),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: genderColor.withValues(
-                                              alpha: 0.1),
-                                          borderRadius: BorderRadius.circular(
-                                              AppRadius.tag),
-                                          border: Border.all(
-                                              color: genderColor.withValues(
-                                                  alpha: 0.5)),
-                                        ),
-                                        child: Text(
-                                          isMale ? '男' : '女',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .labelSmall
-                                              ?.copyWith(
-                                                color: genderColor,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  subtitle: Text(p.yomigana),
+                                  // 男女はほかの画面と同じく名前の色で示す。
+                                  title: Text(p.name,
+                                      style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.bold,
+                                          color: genderColor)),
+                                  subtitle: p.yomigana.isEmpty
+                                      ? null
+                                      : Text(p.yomigana),
                                   activeColor: genderColor,
                                   onChanged: (v) {
                                     setState(() {
@@ -414,10 +398,11 @@ extension _PlayerBulkDialogs on _PlayerListScreenState {
             return AlertDialog(
               title: Text(isToActivate ? '参加メンバーに複数登録' : '参加メンバーを複数解除',
                   style: const TextStyle(fontWeight: FontWeight.w900)),
+              // 検索で候補の数が変わっても、ダイアログの大きさと位置を変えない。
               content: SizedBox(
                 width: 420,
+                height: _searchDialogListHeight(context),
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
                   children: [
                     TextField(
                       controller: queryController,
@@ -436,7 +421,7 @@ extension _PlayerBulkDialogs on _PlayerListScreenState {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Flexible(
+                    Expanded(
                       child: candidates.isEmpty
                           ? Center(
                               child: Text(
@@ -454,45 +439,21 @@ extension _PlayerBulkDialogs on _PlayerListScreenState {
                               itemBuilder: (context, index) {
                                 final p = candidates[index];
                                 final checked = selectedIds.contains(p.id);
-                                final isMale = p.gender == Gender.male;
                                 final genderColor =
                                     GenderTheme.getColor(p.gender);
 
                                 return CheckboxListTile(
                                   dense: true,
                                   value: checked,
-                                  title: Row(
-                                    children: [
-                                      Text(p.name,
-                                          style: const TextStyle(
-                                              fontWeight: FontWeight.bold)),
-                                      const SizedBox(width: 8),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: genderColor.withValues(
-                                              alpha: 0.1),
-                                          borderRadius: BorderRadius.circular(
-                                              AppRadius.tag),
-                                          border: Border.all(
-                                              color: genderColor.withValues(
-                                                  alpha: 0.5)),
-                                        ),
-                                        child: Text(
-                                          isMale ? '男' : '女',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .labelSmall
-                                              ?.copyWith(
-                                                color: genderColor,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  subtitle: Text(p.yomigana),
+                                  // 男女はほかの画面と同じく名前の色で示す。
+                                  title: Text(p.name,
+                                      style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.bold,
+                                          color: genderColor)),
+                                  subtitle: p.yomigana.isEmpty
+                                      ? null
+                                      : Text(p.yomigana),
                                   activeColor: genderColor,
                                   onChanged: (v) {
                                     setState(() {
