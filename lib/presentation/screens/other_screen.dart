@@ -12,6 +12,7 @@ import '../../config/app_config.dart';
 import '../../domain/entities/release_note.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../services/app_share.dart';
 import 'backup_section.dart';
 import 'manual_screen.dart';
 import 'settings_section.dart';
@@ -347,6 +348,14 @@ class _OtherScreenState extends State<OtherScreen> {
     );
   }
 
+  Future<void> _shareApp() async {
+    final outcome = await shareApp();
+    if (!mounted || outcome != AppShareOutcome.copied) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('アプリのURLをコピーしました')),
+    );
+  }
+
   Future<void> _openSupportPage() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -449,6 +458,13 @@ class _OtherScreenState extends State<OtherScreen> {
           _SectionCard(
             title: '応援',
             children: [
+              _buildSemanticTile(
+                title: 'このアプリを共有',
+                subtitle: '練習仲間に紹介できます',
+                semanticLabel: 'このアプリを共有します。',
+                semanticHint: 'タップすると共有画面を開くか、URLをコピーします。',
+                onTap: _shareApp,
+              ),
               _buildSemanticTile(
                 title: '開発者を応援する',
                 subtitle: '役に立ったら、ぜひ応援をお願いします',
