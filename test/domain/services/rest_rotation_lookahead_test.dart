@@ -15,6 +15,7 @@ PlayerWithStats member(
   Gender gender, {
   String? excludedPartnerId,
   int consecutiveRests = 0,
+  int totalMatches = 0,
 }) =>
     PlayerWithStats(
       player: Player(
@@ -25,7 +26,7 @@ PlayerWithStats member(
         excludedPartnerId: excludedPartnerId,
       ),
       stats: PlayerStats(
-        totalMatches: 0,
+        totalMatches: totalMatches,
         totalRests: 0,
         typeCounts: {},
         partnerCounts: {},
@@ -131,5 +132,30 @@ void main() {
     final playing = result.normal!.playerIds;
     expect(playing, containsAll(['m1', 'm2', 'm3']));
     expect(playing.intersection({'parent0', 'parent1'}), hasLength(1));
+  });
+
+  test('次のラウンドの見積もりは、同時出場制限の2人のどちらを外すかまで考える', () {
+    // 混合ダブルス1面（男女2人ずつ）。今休むのは男性 parent・a・b と女性 partner。
+    // 次のラウンドで parent を入れると、男性の枠であふれる b と、parent と
+    // 同時に出られない partner の2人がまた休む。parent を外せば a・b・partner が
+    // 入り、また休むのは parent だけで済む。どの選び方でも1人は避けられないので、
+    // 今の選び方を変える必要はない。
+    final pool = PlayerStatsPool([
+      member('parent', Gender.male, excludedPartnerId: 'partner'),
+      member('a', Gender.male, totalMatches: 1),
+      member('b', Gender.male, totalMatches: 1),
+      member('m0', Gender.male, totalMatches: 1),
+      member('m1', Gender.male, totalMatches: 1),
+      member('partner', Gender.female, excludedPartnerId: 'parent'),
+      member('f0', Gender.female, totalMatches: 1),
+      member('f1', Gender.female, totalMatches: 1),
+    ]);
+    final result = planner.plan(
+      matchTypes: [MatchType.mixedDoubles],
+      pool: pool,
+      baselineIds: {'m0', 'm1', 'f0', 'f1'},
+    );
+
+    expect(result.normal, isNull);
   });
 }
