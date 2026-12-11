@@ -26,17 +26,31 @@ class RestRotationPlanner {
     bool compareGendersSeparately = false,
   }) {
     final available = pool.filterAvailable().all;
+    int byNextRoundPriority(PlayerWithStats a, PlayerWithStats b) {
+      final restOrder = b.stats.consecutiveRests.compareTo(
+        a.stats.consecutiveRests,
+      );
+      return restOrder != 0
+          ? restOrder
+          : a.stats.appearanceBalance.compareTo(b.stats.appearanceBalance);
+    }
+
     final players = available
         .where((p) => !forcedRestIds.contains(p.id))
         .toList()
-      ..sort((a, b) {
-        final restOrder = b.stats.consecutiveRests.compareTo(
-          a.stats.consecutiveRests,
-        );
-        return restOrder != 0
-            ? restOrder
-            : a.stats.appearanceBalance.compareTo(b.stats.appearanceBalance);
-      });
+      ..sort(byNextRoundPriority);
+    // 休みを指定された人も、次のラウンドでは出場の候補になる。
+    final forcedResting =
+        available.where((p) => forcedRestIds.contains(p.id)).toList();
+    final availableById = {for (final p in available) p.id: p};
+    // 同時出場制限の相手（相手も同じ人を指しているときだけ）。
+    String? linkedPartner(PlayerWithStats player) {
+      final partner = availableById[player.player.excludedPartnerId];
+      return partner != null && partner.player.excludedPartnerId == player.id
+          ? partner.id
+          : null;
+    }
+
     final slots = matchTypes.length * 4;
     if (slots == 0 || slots >= players.length) {
       return (normal: null, exception: null);
@@ -56,17 +70,25 @@ class RestRotationPlanner {
 
     // A lower bound for the next round with the same court settings. Players
     // who already rested get the available places in longest-streak order.
-    // Exclusion pairs are checked for the actual round during search.
+    // Exclusion partners cannot both take a place, so resting both of them
+    // now makes one of them rest again next round.
     List<int> projectedRests(Iterable<PlayerWithStats> bench) {
       var males = 0;
       var females = 0;
       final forcedRests = <int>[];
-      for (final player in bench) {
+      final placed = <String>{};
+      final nextRound = [...bench, ...forcedResting]..sort(byNextRoundPriority);
+      for (final player in nextRound) {
         final male = player.player.gender == Gender.male;
+        final partner = linkedPartner(player);
         if (males + females == slots ||
-            (male ? males == maxMale : females == maxFemale)) {
+            (male ? males == maxMale : females == maxFemale) ||
+            (partner != null && placed.contains(partner))) {
           forcedRests.add(player.stats.consecutiveRests + 2);
-        } else if (male) {
+          continue;
+        }
+        placed.add(player.id);
+        if (male) {
           males++;
         } else {
           females++;
@@ -148,7 +170,16 @@ class RestRotationPlanner {
     };
     final arrivalCount = baselineIds.intersection(arrivalIds).length;
     final baselineRepetition = repetition(baselineIds);
-    if (baseline.longestRest < 2 && baselineRepetition == 0) {
+    // 同時出場制限の2人がそろって休むと、次のラウンドで片方がまた休むことになる。
+    // そうなる組み方なら、今のラウンドの選び方を探し直す。
+    final restsWholePair = players.any((p) {
+      if (baselineIds.contains(p.id)) return false;
+      final partner = linkedPartner(p);
+      return partner != null && !baselineIds.contains(partner);
+    });
+    if (baseline.longestRest < 2 &&
+        baselineRepetition == 0 &&
+        !restsWholePair) {
       return (normal: null, exception: null);
     }
 

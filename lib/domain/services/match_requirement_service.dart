@@ -101,7 +101,7 @@ class MatchRequirementService {
       );
     }
 
-    if (resolvedSel.hasCrossGenderConflict) {
+    if (resolvedSel.hasConflict) {
       return RequirementResult(
         canGenerate: false,
         errorMessage: '同時出場制限を解消できない組み合わせです。',
@@ -201,7 +201,7 @@ class MatchRequirementService {
 
     final restedNames = <String>{};
     // 初回のコンフリクト名を収集
-    if (sel.hasCrossGenderConflict) {
+    if (sel.hasConflict) {
       _collectConflictNames(sel, restedNames);
     }
 
@@ -239,15 +239,8 @@ class MatchRequirementService {
   }
 
   void _collectConflictNames(MatchSessionSelection sel, Set<String> names) {
-    final maleIds = sel.male.allCandidateIds;
-    for (final f in sel.female.allCandidates) {
-      final pId = f.player.excludedPartnerId;
-      if (pId != null && maleIds.contains(pId)) {
-        final m = sel.male.allCandidates.firstWhere((p) => p.id == pId);
-        if (m.player.excludedPartnerId == f.id) {
-          names.add(f.shouldRestOver(m) ? f.name : m.name);
-        }
-      }
+    for (final (a, b) in sel.conflictPairs) {
+      names.add(a.shouldRestOver(b) ? a.name : b.name);
     }
   }
 
