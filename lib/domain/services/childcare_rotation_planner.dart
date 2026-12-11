@@ -1,5 +1,8 @@
 import '../entities/court_settings.dart';
+import '../entities/gender.dart';
+import '../entities/player_stats.dart';
 import '../entities/player_stats_pool.dart';
+import '../entities/player_with_stats.dart';
 import '../entities/session.dart';
 import 'auto_match_type_service.dart';
 import 'rest_rotation_planner.dart';
@@ -8,6 +11,9 @@ typedef ChildcareOption = ({
   Set<String> childcareIds,
   AutoMatchRecommendation recommendation,
   int repetition,
+
+  /// 各夫婦のもう片方が育児担当になる次の試合で、連続して休む人の休み回数。
+  List<int> nextRestStreaks,
 });
 
 class ChildcareRotationPlanner {
@@ -56,6 +62,23 @@ class ChildcareRotationPlanner {
         forcedRestIds: ids,
       );
       if (recommendation == null) return;
+      // 次の試合は、各夫婦のもう片方が育児担当になると仮定して見積もる。
+      // 毎回その時点の参加者で計算し直すので、途中で顔ぶれが変わっても使える。
+      final nextChildcare = {
+        for (final (first, second) in pairs)
+          if (!specifiedRestIds.contains(first) &&
+              !specifiedRestIds.contains(second))
+            ids.contains(first) ? second : first,
+      };
+      final next = const AutoMatchTypeService().recommend(
+        _afterRound(
+          pool,
+          _withPartnersPlaying(pool, recommendation.playerIds, ids),
+        ),
+        courts,
+        policy,
+        forcedRestIds: nextChildcare,
+      );
       final chosen = ids.toList();
       var repetition = 0;
       for (final round in recent) {
@@ -70,6 +93,7 @@ class ChildcareRotationPlanner {
         childcareIds: ids,
         recommendation: recommendation,
         repetition: repetition,
+        nextRestStreaks: next?.consecutiveRestStreaks ?? const [99],
       ));
     }
 
@@ -133,6 +157,11 @@ class ChildcareRotationPlanner {
         b.recommendation.consecutiveRestStreaks,
       );
       if (rest != 0) return rest;
+      final nextRound = compareConsecutiveRestStreaks(
+        a.nextRestStreaks,
+        b.nextRestStreaks,
+      );
+      if (nextRound != 0) return nextRound;
       final repeats = a.childcareIds
           .intersection(previous)
           .length
@@ -168,6 +197,14 @@ class ChildcareRotationPlanner {
           normal.recommendation.arrivalCount) {
         continue;
       }
+      // 代案のせいで、次の試合に知らせていない連続休みが増えるなら出さない。
+      if (compareConsecutiveRestStreaks(
+            option.nextRestStreaks,
+            normal.nextRestStreaks,
+          ) >
+          0) {
+        continue;
+      }
       final nextIds = option.recommendation.playerIds;
       final newlyResting = normalIds
           .difference(nextIds)
@@ -200,4 +237,102 @@ class ChildcareRotationPlanner {
     }
     return (normal: normal, alternative: alternative, restingId: restingId);
   }
+}
+
+/// [playing] が出場し、ほかの出場できる人が休んだあとの統計。
+PlayerStatsPool _afterRound(PlayerStatsPool pool, Set<String> playing) {
+  final available = {for (final p in pool.active.filterAvailable().all) p.id};
+  PlayerWithStats project(PlayerWithStats p) {
+    final stats = p.stats;
+    if (!playing.contains(p.id) && !available.contains(p.id)) return p;
+    final plays = playing.contains(p.id);
+    return PlayerWithStats(
+      // 一時休みは次の1試合だけなので、その次は出場できる。
+      player:
+          p.player.isMustRest ? p.player.copyWith(isMustRest: false) : p.player,
+      stats: PlayerStats(
+        totalMatches: stats.totalMatches + (plays ? 1 : 0),
+        expectedAppearancesThousandths: stats.expectedAppearancesThousandths,
+        awaitingArrival: stats.awaitingArrival,
+        totalRests: stats.totalRests + (plays ? 0 : 1),
+        typeCounts: stats.typeCounts,
+        partnerCounts: stats.partnerCounts,
+        opponentCounts: stats.opponentCounts,
+        recentPartnerWeights: stats.recentPartnerWeights,
+        restTogetherCounts: stats.restTogetherCounts,
+        restedLastTime: !plays,
+        sessionsSinceLastRest: plays ? stats.sessionsSinceLastRest + 1 : 0,
+        consecutiveRests: plays ? 0 : stats.consecutiveRests + 1,
+        lastMatchType: stats.lastMatchType,
+      ),
+    );
+  }
+
+  return PlayerStatsPool(
+    [for (final p in pool.all) project(p)],
+    previousMaleSelections: [
+      ...pool.previousMaleSelections,
+      {
+        for (final p in pool.all)
+          if (playing.contains(p.id) && p.player.gender == Gender.male) p.id,
+      },
+    ],
+    previousFemaleSelections: [
+      ...pool.previousFemaleSelections,
+      {
+        for (final p in pool.all)
+          if (playing.contains(p.id) && p.player.gender == Gender.female) p.id,
+      },
+    ],
+  );
+}
+
+/// 育児担当の相手は、次の試合で育児担当になる。種目の提案は相手を休ませることも
+/// あるが、そのあとの休みの選び方（次の試合まで見る）で出場に回るので、
+/// 見積もりでもそうしておく。相手と入れ替えるのは、同じ性別で、連続休みが
+/// 相手より長くない（今の試合の休みが悪くならない）、夫婦の相手も休んでいない人。
+Set<String> _withPartnersPlaying(
+  PlayerStatsPool pool,
+  Set<String> playerIds,
+  Set<String> childcareIds,
+) {
+  final available = pool.active.filterAvailable().all;
+  final byId = {for (final p in available) p.id: p};
+  String? partnerOf(PlayerWithStats p) {
+    final partner = byId[p.player.excludedPartnerId];
+    return partner?.player.excludedPartnerId == p.id ? partner!.id : null;
+  }
+
+  final playing = {...playerIds};
+  for (final id in childcareIds) {
+    final carer = byId[id];
+    if (carer == null) continue;
+    final partner = byId[partnerOf(carer)];
+    if (partner == null ||
+        playing.contains(partner.id) ||
+        childcareIds.contains(partner.id) ||
+        partner.player.isMustRest) {
+      continue;
+    }
+    final candidates = available
+        .where((p) =>
+            playing.contains(p.id) &&
+            p.player.gender == partner.player.gender &&
+            p.stats.consecutiveRests <= partner.stats.consecutiveRests &&
+            (partnerOf(p) == null || playing.contains(partnerOf(p))))
+        .toList()
+      ..sort((a, b) {
+        final rests = a.stats.consecutiveRests.compareTo(
+          b.stats.consecutiveRests,
+        );
+        return rests != 0
+            ? rests
+            : b.stats.appearanceBalance.compareTo(a.stats.appearanceBalance);
+      });
+    if (candidates.isEmpty) continue;
+    playing
+      ..remove(candidates.first.id)
+      ..add(partner.id);
+  }
+  return playing;
 }
