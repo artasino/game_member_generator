@@ -69,7 +69,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final repositories = AppScope.of(context).repositories;
     _screens = [
       const PlayerListScreen(),
-      const MatchHistoryScreen(),
+      MatchHistoryScreen(onOpenMembers: () => _selectTab(0)),
       ShuttleCalculationScreen(
         shuttleRepository: repositories.shuttleUsageRepository,
         stockRepository: repositories.shuttleStockRepository,

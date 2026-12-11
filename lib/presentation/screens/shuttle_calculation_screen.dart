@@ -977,7 +977,7 @@ class _SettlementSheetState extends State<_SettlementSheet> {
         children: [
           Row(
             children: [
-              Text('精算・支払調整',
+              Text('支払調整',
                   style: theme.textTheme.headlineSmall
                       ?.copyWith(fontWeight: FontWeight.w900)),
               const Spacer(),
@@ -1078,20 +1078,32 @@ class _SettlementSheetState extends State<_SettlementSheet> {
         const SizedBox(height: 8),
         _summaryRow('徴収総額', '¥$collection', AppColors.text),
         const Divider(height: 24),
+        // 集めた額と出費の差を「余り」「不足」と言い切って出す。
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('収支（プラスが利益）',
-                style: TextStyle(fontWeight: FontWeight.bold)),
             Text(
-              balance >= 0
+                balance > 0
+                    ? '余り'
+                    : balance < 0
+                        ? '不足'
+                        : '過不足なし',
+                style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text(
+              balance > 0
                   ? '+¥${balance.toStringAsFixed(0)}'
-                  : '¥${balance.toStringAsFixed(0)}',
+                  : balance < 0
+                      ? '-¥${(-balance).toStringAsFixed(0)}'
+                      : '¥0',
               style: TextStyle(
                   fontFamily: AppFonts.of(context).number,
                   fontSize: 26,
                   fontWeight: FontWeight.w700,
-                  color: balance >= 0 ? AppColors.positive : AppColors.danger),
+                  color: balance > 0
+                      ? AppColors.positive
+                      : balance < 0
+                          ? AppColors.danger
+                          : AppColors.text),
             ),
           ],
         ),
