@@ -165,6 +165,10 @@ void main() {
   test('「顔ぶれを変える案」（育児担当の入れ替え）を選んでも、夫婦の相手まで休まない', () async {
     // 入れ替え案は種目の提案が選んだ顔ぶれをそのまま使っていたため、育児担当の
     // 相手も休み（夫婦4人とも休むこともあった）、次の試合で相手がまた休んでいた。
+    // また「男女別」では、入れ替え案で妻2人が担当になると、次の試合で夫2人が
+    // 担当になって種目が組めず、知らせていない人が連続で休むことがあった。
+    // 男9・女10（報告の構成）と、入れ替え案が出やすい男8・女8で、自動設定の
+    // 3方針すべてを確かめる。
     const men = ['相原', '牛尾', '櫻井', '篠原', '鈴木よな', '太郎', '西崎', '針生', 'ひろき'];
     const women = [
       '大西', '鈴木', 'ちあき', '辻', 'なお', //
@@ -177,10 +181,16 @@ void main() {
       'やまかな': '太郎',
     };
     var offered = 0;
-    for (var trial = 0; trial < 6; trial++) {
+    final cases = [
+      for (final (men, women) in [(9, 10), (8, 8)])
+        for (final policy in AutoCourtPolicy.values)
+          for (var trial = 0; trial < 3; trial++) (men, women, policy, trial),
+    ];
+    for (final (menCount, womenCount, policy, trial) in cases) {
+      final roster = [...men.take(menCount), ...women.take(womenCount)];
       final random = Random(trial);
       final ids = {
-        for (final name in [...men, ...women])
+        for (final name in roster)
           name: List.generate(8, (_) => random.nextInt(16).toRadixString(16))
               .join(),
       };
@@ -193,8 +203,8 @@ void main() {
             excludedPartnerId: ids[partners[name]],
           );
       playerRepo.players = [
-        for (final name in men) member(name, Gender.male),
-        for (final name in women) member(name, Gender.female),
+        for (final name in men.take(menCount)) member(name, Gender.male),
+        for (final name in women.take(womenCount)) member(name, Gender.female),
       ];
       final notifier = SessionNotifier(
         playerRepository: playerRepo,
@@ -210,12 +220,13 @@ void main() {
         ),
       );
       await notifier.onPlayersUpdated();
-      const settings = CourtSettings(
+      final settings = CourtSettings(
         [
           MatchType.mixedDoubles,
           MatchType.mixedDoubles,
           MatchType.mixedDoubles
         ],
+        autoCourtPolicy: policy,
         isAutoRecommendMode: true,
       );
       Set<String>? previousRest;
@@ -235,7 +246,8 @@ void main() {
           for (final player in notifier.sessions.last.restingPlayers)
             player.name,
         };
-        final where = 'trial $trial round $round rest=$rest';
+        final where =
+            '$menCount/$womenCount ${policy.name} trial $trial round $round rest=$rest';
         if (accepted) {
           offered++;
           for (final MapEntry(key: a, value: b) in partners.entries) {
