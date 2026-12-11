@@ -1,7 +1,6 @@
-import 'package:collection/collection.dart';
-
 import 'player_selection.dart';
 import 'player_stats_pool.dart';
+import 'player_with_stats.dart';
 
 /// 1つのセッション（1回のマッチメイキング）における全プレイヤーの選抜状態
 class MatchSessionSelection {
@@ -16,24 +15,22 @@ class MatchSessionSelection {
     required this.female,
   });
 
-  /// 性別を跨いだ同時出場制限（Excluded Partner）のコンフリクトがあるか
-  bool get hasCrossGenderConflict {
-    if (_hasConflict != null) return _hasConflict!;
-
-    final maleIds = male.allCandidateIds;
-    for (var f in female.allCandidates) {
-      final partnerId = f.player.excludedPartnerId;
-      if (partnerId != null && maleIds.contains(partnerId)) {
-        final m = male.allCandidates.firstWhereOrNull((p) => p.id == partnerId);
-        if (m != null && m.player.excludedPartnerId == f.id) {
-          _hasConflict = true;
-          return true;
-        }
-      }
-    }
-    _hasConflict = false;
-    return false;
+  /// 選出候補の中で、同時出場制限（Excluded Partner）の2人がそろっている組。
+  /// 男女のペアも、同じ性別どうしのペアも含む。
+  List<(PlayerWithStats, PlayerWithStats)> get conflictPairs {
+    final candidates = [...male.allCandidates, ...female.allCandidates];
+    final byId = {for (final p in candidates) p.id: p};
+    return [
+      for (final p in candidates)
+        if (byId[p.player.excludedPartnerId] case final partner?)
+          if (partner.player.excludedPartnerId == p.id &&
+              p.id.compareTo(partner.id) < 0)
+            (p, partner),
+    ];
   }
+
+  /// 同時出場制限のコンフリクトがあるか
+  bool get hasConflict => _hasConflict ??= conflictPairs.isNotEmpty;
 
   /// コンフリクトを解消し、必要に応じて補充を行う。
   /// [maxRetries] 回まで試行する。
@@ -47,7 +44,7 @@ class MatchSessionSelection {
     MatchSessionSelection current = this;
     int retryCount = 0;
 
-    while (current.hasCrossGenderConflict && retryCount < maxRetries) {
+    while (current.hasConflict && retryCount < maxRetries) {
       // 1. コンフリクトしているペアを見つけ、条件の悪い方を排除
       current = current.resolveConflicts();
 
@@ -65,19 +62,9 @@ class MatchSessionSelection {
 
   /// コンフリクトしているペアを見つけ、条件の悪い方を排除した新しい選抜状態を返す
   MatchSessionSelection resolveConflicts() {
-    final Set<String> toRemoveIds = {};
-    final maleMap = {for (var p in male.allCandidates) p.id: p};
-
-    for (var f in female.allCandidates) {
-      final partnerId = f.player.excludedPartnerId;
-      if (partnerId == null) continue;
-
-      final m = maleMap[partnerId];
-      if (m != null && m.player.excludedPartnerId == f.id) {
-        toRemoveIds.add(f.shouldRestOver(m) ? f.id : m.id);
-      }
-    }
-
+    final toRemoveIds = {
+      for (final (a, b) in conflictPairs) a.shouldRestOver(b) ? a.id : b.id,
+    };
     if (toRemoveIds.isEmpty) return this;
 
     return MatchSessionSelection(
