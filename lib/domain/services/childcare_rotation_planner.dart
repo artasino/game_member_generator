@@ -20,6 +20,10 @@ typedef ChildcareOption = ({
   /// この試合と次の試合のうち、組める種目の組み合わせが少ない方の数。
   /// 例えば男9人で夫2人が担当になると男7人になり、男子ダブルス2面が組めない。
   int matchTypeChoices,
+
+  /// この試合と次の試合のうち、男女の出場の偏りが大きい方の偏り。
+  /// 出場する男性の人数が、男女の人数比どおりの人数から最小でいくつずれるか。
+  double genderGap,
 });
 
 class ChildcareRotationPlanner {
@@ -103,6 +107,10 @@ class ChildcareRotationPlanner {
         matchTypeChoices: min(
           _matchTypeChoices(pool, courts, policy, ids),
           _matchTypeChoices(pool, courts, policy, nextChildcare),
+        ),
+        genderGap: max(
+          _genderGap(pool, courts, policy, ids),
+          _genderGap(pool, courts, policy, nextChildcare),
         ),
       ));
     }
@@ -207,6 +215,16 @@ class ChildcareRotationPlanner {
       }
       if (option.recommendation.arrivalCount <
           normal.recommendation.arrivalCount) {
+        continue;
+      }
+      // 代案で夫婦の担当の組み合わせが変わり、男女どちらかに出場が偏る
+      // 試合になるなら出さない。例えば男9・女10・3面で夫2人が担当になると
+      // 男7・女10になり、次の試合は男9・女8になる。どちらの試合も人数比どおり
+      // には組めず、男2・女10や男8・女4の試合が続いて平均出場回数が揺れる。
+      // 「男女別」は1面ごとに男4人か女4人なので、偏りは試合ごとに交互に
+      // 打ち消す前提で、ここでは比べない。
+      if (policy != AutoCourtPolicy.genderSeparated &&
+          option.genderGap > normal.genderGap + 1e-9) {
         continue;
       }
       // 代案のせいで、次の試合に知らせていない連続休みが増えるなら出さない。
@@ -380,4 +398,41 @@ int _matchTypeChoices(
     }
   }
   return choices;
+}
+
+/// 育児担当を除いた男女で全コートを組むとき、出場する男性の人数が
+/// 男女の人数比どおりの人数から最小でいくつずれるか。組めなければ大きな値。
+double _genderGap(
+  PlayerStatsPool pool,
+  int courts,
+  AutoCourtPolicy policy,
+  Set<String> childcareIds,
+) {
+  var men = 0;
+  var women = 0;
+  for (final p in pool.active.filterAvailable().all) {
+    if (childcareIds.contains(p.id) || p.player.isMustRest) continue;
+    if (p.player.gender == Gender.male) {
+      men++;
+    } else {
+      women++;
+    }
+  }
+  if (men + women == 0) return 0;
+  final target = courts * 4 * men / (men + women);
+  var best = double.infinity;
+  for (var md = 0; md <= courts; md++) {
+    for (var wd = 0; wd <= courts - md; wd++) {
+      final xd = courts - md - wd;
+      if (policy == AutoCourtPolicy.mix && (md != 0 || wd != 0) ||
+          policy == AutoCourtPolicy.genderSeparated && xd != 0) {
+        continue;
+      }
+      final playingMen = md * 4 + xd * 2;
+      if (men >= playingMen && women >= wd * 4 + xd * 2) {
+        best = min(best, (playingMen - target).abs());
+      }
+    }
+  }
+  return best;
 }
