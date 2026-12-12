@@ -532,8 +532,8 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
       child: SafeArea(
         top: false,
         child: Padding(
-          // 「次の試合」は下のタブ（右端は「その他」）と押し間違えないよう、
-          // 横いっぱいの大きなボタンにして、タブとの間も空ける。
+          // 下のタブ（右端は「その他」）と押し間違えないよう、タブとの間を空け、
+          // 「次の試合」は少し大きめにする。
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg,
             AppSpacing.sm,
@@ -545,36 +545,32 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
               final tooltip = _resolveRoundActionTooltip(isRecalc: true);
               final VoidCallback? recreate =
                   isActionBlocked ? null : () => _showSettings(true);
-              return Row(
+              return Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
                 children: [
                   Tooltip(
                     message: tooltip,
                     child: TextButton(
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(0, 56),
-                      ),
                       onPressed: recreate,
                       child: Text(
                           constraints.maxWidth >= 420 ? 'この試合を作り直す' : '作り直す'),
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Tooltip(
-                      message: _resolveRoundActionTooltip(isRecalc: false),
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(56),
-                          textStyle: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        onPressed:
-                            isActionBlocked ? null : () => _showSettings(false),
-                        icon: const Icon(Icons.add_rounded),
-                        label: const Text('次の試合'),
+                  Tooltip(
+                    message: _resolveRoundActionTooltip(isRecalc: false),
+                    child: FilledButton.icon(
+                      // 文字の見た目はテーマのまま（textStyle を差し替えると
+                      // 日本語フォントが外れて文字化けする）。大きさだけ変える。
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(140, 48),
                       ),
+                      onPressed:
+                          isActionBlocked ? null : () => _showSettings(false),
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('次の試合'),
                     ),
                   ),
                 ],
