@@ -168,7 +168,7 @@ void main() {
         isNot(contains('f2')));
   });
 
-  test('childcare duty affects rest streaks but not projected averages', () {
+  test('childcare duty affects rest streaks but not the compared averages', () {
     final pool = PlayerStatsPool([
       ...men,
       player('f0', Gender.female),
@@ -185,10 +185,12 @@ void main() {
 
     expect(recommendation.matchTypes, [MatchType.mixedDoubles]);
     expect(recommendation.playerIds, isNot(contains('caregiver')));
-    expect(recommendation.femaleCount, 2);
+    // 種目は担当者を除いた平均で比べて混合にする。画面に出す人数と平均には
+    // 担当者も含める。
+    expect(recommendation.femaleCount, 3);
     expect(recommendation.projectedMaleAverage, 0.5);
-    expect(recommendation.projectedFemaleAverage, 1.0);
-    expect(recommendation.projectedAverageGap, 0.5);
+    expect(recommendation.projectedFemaleAverage, closeTo(8 / 3, 1e-9));
+    expect(recommendation.projectedAverageGap, closeTo(8 / 3 - 0.5, 1e-9));
     expect(recommendation.consecutiveRestStreaks, contains(2));
   });
 
@@ -212,10 +214,11 @@ void main() {
     )!;
 
     expect(recommendation.matchTypes, [MatchType.mixedDoubles]);
-    expect(recommendation.maleCount, 4);
-    expect(recommendation.femaleCount, 4);
-    expect(recommendation.projectedMaleAverage, 4.5);
-    expect(recommendation.projectedFemaleAverage, 4.5);
+    // 画面に出す人数と平均は、夫婦も含めた全員のもの。
+    expect(recommendation.maleCount, 6);
+    expect(recommendation.femaleCount, 6);
+    expect(recommendation.projectedMaleAverage, closeTo(22 / 6, 1e-9));
+    expect(recommendation.projectedFemaleAverage, closeTo(22 / 6, 1e-9));
   });
 
   test('respects a one-way exclusion across courts and fills feasible courts',

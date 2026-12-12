@@ -77,22 +77,28 @@ class AutoMatchRecommendation {
               pool, option.selection.ids.toSet(), forcedRestIds),
         ),
         arrivalCount = option.selection.arrivalCount,
-        maleCount = attendance.participants.men,
-        femaleCount = attendance.participants.women,
-        projectedMaleAverage = attendance.participants.men == 0
+        // 画面に出す人数と平均は、育児担当も含めた参加者全員のもの。
+        // 種目を比べるときの平均（育児担当の夫婦を除く）とは別にする。
+        maleCount = attendance.everyone.men,
+        femaleCount = attendance.everyone.women,
+        projectedMaleAverage = _average(
+            attendance.everyoneTotals.men + option.counts.men,
+            attendance.everyone.men),
+        projectedFemaleAverage = _average(
+            attendance.everyoneTotals.women + option.counts.women,
+            attendance.everyone.women),
+        projectedAverageGap = attendance.everyone.men == 0 ||
+                attendance.everyone.women == 0
             ? null
-            : (attendance.totals.men + option.counts.men) /
-                attendance.participants.men,
-        projectedFemaleAverage = attendance.participants.women == 0
-            ? null
-            : (attendance.totals.women + option.counts.women) /
-                attendance.participants.women,
-        projectedAverageGap = attendance.participants.men == 0 ||
-                attendance.participants.women == 0
-            ? null
-            : attendance._averageGap(option.counts) /
-                (attendance.participants.men * attendance.participants.women),
+            : ((attendance.everyoneTotals.men + option.counts.men) /
+                        attendance.everyone.men -
+                    (attendance.everyoneTotals.women + option.counts.women) /
+                        attendance.everyone.women)
+                .abs(),
         _pool = pool;
+
+  static double? _average(int total, int count) =>
+      count == 0 ? null : total / count;
 
   static Iterable<String> _restrictedRestNames(
     PlayerStatsPool pool,
@@ -246,8 +252,13 @@ class AutoMatchTypeService {
 }
 
 class _Attendance {
+  /// 種目を比べるときの平均に使う人数と出場回数（育児担当の夫婦を除く）。
   final _Counts participants;
   final _Counts totals;
+
+  /// 画面に出す、参加者全員の人数と出場回数。
+  final _Counts everyone;
+  final _Counts everyoneTotals;
   final Map<_Counts, _Selection> selections;
 
   factory _Attendance(PlayerStatsPool pool, int slots,
@@ -269,15 +280,21 @@ class _Attendance {
         averageParticipants.where((p) => p.player.gender == Gender.male);
     final women =
         averageParticipants.where((p) => p.player.gender == Gender.female);
+    final allMen = participants.where((p) => p.player.gender == Gender.male);
+    final allWomen =
+        participants.where((p) => p.player.gender == Gender.female);
     return _Attendance._(
       (men: men.length, women: women.length),
       (men: _totalMatches(men), women: _totalMatches(women)),
+      (men: allMen.length, women: allWomen.length),
+      (men: _totalMatches(allMen), women: _totalMatches(allWomen)),
       _search(participants.where((p) => !p.player.isMustRest).toList(), slots,
           forcedRestIds),
     );
   }
 
-  _Attendance._(this.participants, this.totals, this.selections);
+  _Attendance._(this.participants, this.totals, this.everyone,
+      this.everyoneTotals, this.selections);
 
   static int _totalMatches(Iterable<PlayerWithStats> players) =>
       players.fold(0, (sum, p) => sum + p.stats.totalMatches);
