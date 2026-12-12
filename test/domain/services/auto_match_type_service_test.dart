@@ -192,6 +192,32 @@ void main() {
     expect(recommendation.consecutiveRestStreaks, contains(2));
   });
 
+  test('育児担当の夫婦は2人とも男女の平均から除く', () {
+    // 夫2人が担当のとき、担当の夫だけを除くと、出場の少ない妻が女性の平均に
+    // 残り、女性が遅れているように見えて女子ダブルスになっていた。
+    final pool = PlayerStatsPool([
+      for (var i = 0; i < 4; i++) player('m$i', Gender.male, played: 4),
+      for (var i = 0; i < 4; i++) player('f$i', Gender.female, played: 4),
+      player('h0', Gender.male, played: 2, excluded: 'w0'),
+      player('w0', Gender.female, played: 2, excluded: 'h0'),
+      player('h1', Gender.male, played: 2, excluded: 'w1'),
+      player('w1', Gender.female, played: 2, excluded: 'h1'),
+    ]);
+
+    final recommendation = service.recommend(
+      pool,
+      1,
+      AutoCourtPolicy.balance,
+      forcedRestIds: {'h0', 'h1'},
+    )!;
+
+    expect(recommendation.matchTypes, [MatchType.mixedDoubles]);
+    expect(recommendation.maleCount, 4);
+    expect(recommendation.femaleCount, 4);
+    expect(recommendation.projectedMaleAverage, 4.5);
+    expect(recommendation.projectedFemaleAverage, 4.5);
+  });
+
   test('respects a one-way exclusion across courts and fills feasible courts',
       () {
     final pool = PlayerStatsPool([
