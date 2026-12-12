@@ -164,6 +164,7 @@ class MatchGenerationPlanner {
     if (offerChildcareAlternative) {
       final alternative = await buildChildcareAlternative(
         normal: normal,
+        pool: pool,
         candidate: childcare?.alternative,
         restingId: childcare?.restingId,
         playersWithRestStreak: playersWithRestStreak,

@@ -167,12 +167,13 @@ void main() {
     // 相手も休み（夫婦4人とも休むこともあった）、次の試合で相手がまた休んでいた。
     // また「男女別」では、入れ替え案で妻2人が担当になると、次の試合で夫2人が
     // 担当になって種目が組めず、知らせていない人が連続で休むことがあった。
-    // 男9・女10（報告の構成）と、入れ替え案が出やすい男8・女8で、自動設定の
-    // 3方針すべてを確かめる。
+    // 男9・女10・3面（報告の構成）と、入れ替え案が出やすい男6・女5・2面で、
+    // 自動設定の3方針すべてを確かめる。入れ替え案は、前に組んだペアが大きく
+    // 減るときだけ出る。
     const men = ['相原', '牛尾', '櫻井', '篠原', '鈴木よな', '太郎', '西崎', '針生', 'ひろき'];
     const women = [
-      '大西', '鈴木', 'ちあき', '辻', 'なお', //
-      'なな', '松浦', 'やまかな', 'ゆきほ', 'ゆな',
+      '大西', '鈴木', 'やまかな', 'ちあき', 'なお', //
+      '辻', 'なな', '松浦', 'ゆきほ', 'ゆな',
     ];
     const partners = {
       '鈴木よな': '鈴木',
@@ -182,11 +183,12 @@ void main() {
     };
     var offered = 0;
     final cases = [
-      for (final (men, women) in [(9, 10), (8, 8)])
+      for (final (men, women, courts) in [(9, 10, 3), (6, 5, 2)])
         for (final policy in AutoCourtPolicy.values)
-          for (var trial = 0; trial < 3; trial++) (men, women, policy, trial),
+          for (var trial = 0; trial < 3; trial++)
+            (men, women, courts, policy, trial),
     ];
-    for (final (menCount, womenCount, policy, trial) in cases) {
+    for (final (menCount, womenCount, courts, policy, trial) in cases) {
       final roster = [...men.take(menCount), ...women.take(womenCount)];
       final random = Random(trial);
       final ids = {
@@ -221,17 +223,14 @@ void main() {
       );
       await notifier.onPlayersUpdated();
       final settings = CourtSettings(
-        [
-          MatchType.mixedDoubles,
-          MatchType.mixedDoubles,
-          MatchType.mixedDoubles
-        ],
+        List.filled(courts, MatchType.mixedDoubles),
+        autoCourtCount: courts,
         autoCourtPolicy: policy,
         isAutoRecommendMode: true,
       );
       Set<String>? previousRest;
       var announced = <String>{};
-      for (var round = 0; round < 6; round++) {
+      for (var round = 0; round < 10; round++) {
         var accepted = false;
         await notifier.generateSessionWithSettings(
           settings,

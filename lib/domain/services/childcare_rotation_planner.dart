@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../entities/court_settings.dart';
 import '../entities/gender.dart';
 import '../entities/player_stats.dart';
@@ -14,6 +16,10 @@ typedef ChildcareOption = ({
 
   /// 各夫婦のもう片方が育児担当になる次の試合で、連続して休む人の休み回数。
   List<int> nextRestStreaks,
+
+  /// この試合と次の試合のうち、組める種目の組み合わせが少ない方の数。
+  /// 例えば男9人で夫2人が担当になると男7人になり、男子ダブルス2面が組めない。
+  int matchTypeChoices,
 });
 
 class ChildcareRotationPlanner {
@@ -94,6 +100,10 @@ class ChildcareRotationPlanner {
         recommendation: recommendation,
         repetition: repetition,
         nextRestStreaks: next?.consecutiveRestStreaks ?? const [99],
+        matchTypeChoices: min(
+          _matchTypeChoices(pool, courts, policy, ids),
+          _matchTypeChoices(pool, courts, policy, nextChildcare),
+        ),
       ));
     }
 
@@ -162,6 +172,8 @@ class ChildcareRotationPlanner {
         b.nextRestStreaks,
       );
       if (nextRound != 0) return nextRound;
+      final choices = b.matchTypeChoices.compareTo(a.matchTypeChoices);
+      if (choices != 0) return choices;
       final repeats = a.childcareIds
           .intersection(previous)
           .length
@@ -335,4 +347,37 @@ Set<String> _withPartnersPlaying(
       ..add(partner.id);
   }
   return playing;
+}
+
+/// [childcareIds] が休むとき、[courts] 面すべてを方針どおりの種目で埋められる
+/// 組み合わせ（男子・女子・混合ダブルスの面数の組）の数。男女問わずダブルスは
+/// 方針に合わない予備なので数えない。
+int _matchTypeChoices(
+  PlayerStatsPool pool,
+  int courts,
+  AutoCourtPolicy policy,
+  Set<String> childcareIds,
+) {
+  var men = 0;
+  var women = 0;
+  for (final p in pool.active.filterAvailable().all) {
+    if (childcareIds.contains(p.id) || p.player.isMustRest) continue;
+    if (p.player.gender == Gender.male) {
+      men++;
+    } else {
+      women++;
+    }
+  }
+  var choices = 0;
+  for (var md = 0; md <= courts; md++) {
+    for (var wd = 0; wd <= courts - md; wd++) {
+      final xd = courts - md - wd;
+      if (policy == AutoCourtPolicy.mix && (md != 0 || wd != 0) ||
+          policy == AutoCourtPolicy.genderSeparated && xd != 0) {
+        continue;
+      }
+      if (men >= md * 4 + xd * 2 && women >= wd * 4 + xd * 2) choices++;
+    }
+  }
+  return choices;
 }
