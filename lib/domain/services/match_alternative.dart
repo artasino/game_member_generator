@@ -1,5 +1,7 @@
 import '../entities/court_settings.dart';
+import '../entities/game.dart';
 import '../entities/match_type.dart';
+import '../entities/player_stats_pool.dart';
 import '../entities/player_with_stats.dart';
 import 'childcare_rotation_planner.dart';
 import 'match_making_service.dart';
@@ -28,9 +30,34 @@ typedef ArrangeChildcareRound = Future<MatchGenerationResult> Function({
   required Set<String> childcareIds,
 });
 
-/// Builds the proposal only if changing childcare adds one consecutive rest.
+/// 育児担当の入れ替え案を出すのに必要な、ペアの重なりの減り方（回数の合計）。
+const minimumPartnerRepeatReduction = 2;
+
+/// [games] で組むペアが、これまでに組んだ回数の合計。固定ペアは毎回組むので数えない。
+int partnerRepeatCount(Iterable<Game> games, PlayerStatsPool pool) {
+  final byId = {for (final p in pool.all) p.id: p};
+  var total = 0;
+  for (final game in games) {
+    for (final team in [game.teamA, game.teamB]) {
+      final a = team.player1;
+      final b = team.player2;
+      if (a.mixedPartnerId == b.id ||
+          a.sameGenderPartnerId == b.id ||
+          b.mixedPartnerId == a.id ||
+          b.sameGenderPartnerId == a.id) {
+        continue;
+      }
+      total += byId[a.id]?.stats.partnerCounts[b.id] ?? 0;
+    }
+  }
+  return total;
+}
+
+/// Builds the proposal only if changing childcare adds one consecutive rest
+/// and makes the pairs clearly fresher.
 Future<MatchAlternative?> buildChildcareAlternative({
   required MatchGenerationOption normal,
+  required PlayerStatsPool pool,
   required ChildcareOption? candidate,
   required String? restingId,
   required Iterable<PlayerWithStats> playersWithRestStreak,
@@ -59,6 +86,13 @@ Future<MatchAlternative?> buildChildcareAlternative({
       .where((player) => !playerIds.contains(player.id))
       .toList();
   if (extraRests.length != 1 || extraRests.single.id != restingId) return null;
+  // 1人を連続で休ませる代わりに、試合が新しくなる（同じペアが減る）ときだけ出す。
+  // 親の組み合わせの偏りだけで出すと、ペアがほとんど変わらない案まで毎回出る。
+  if (partnerRepeatCount(normal.result.games, pool) -
+          partnerRepeatCount(result.games, pool) <
+      minimumPartnerRepeatReduction) {
+    return null;
+  }
 
   return (
     option: (

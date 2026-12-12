@@ -267,11 +267,19 @@ void main() {
     });
   }
 
-  for (final accept in [false, true]) {
-    test('saves the chosen childcare plan after confirmation (accept=$accept)',
-        () async {
+  for (final (accept, repeatedPairs) in [
+    (false, true),
+    (true, true),
+  ]) {
+    test(
+        'saves the chosen childcare plan after confirmation '
+        '(accept=$accept, repeatedPairs=$repeatedPairs)', () async {
+      // 6人・1面、夫婦2組（選手0-選手1、選手2-選手3）。通常案（選手0・選手2が
+      // 育児担当）で出る4人（選手1・3・4・5）は、どの組み方も2回ずつ組んでいる。
+      // 入れ替え案で選手2が出ると、前に組んだペアが大きく減るので案が出る。
+      // その履歴がなければ、通常案でも新しいペアを組めるので案は出ない。
       final players = List.generate(
-        8,
+        6,
         (i) => Player(
           id: 'p$i',
           name: '選手$i',
@@ -281,14 +289,31 @@ void main() {
         ),
       );
       playerRepo.players = players;
+      final pairings = [
+        ((1, 3), (4, 5)),
+        ((1, 4), (3, 5)),
+        ((1, 5), (3, 4)),
+      ];
+      for (var i = 0; i < (repeatedPairs ? pairings.length * 2 : 0); i++) {
+        final ((a, b), (c, d)) = pairings[i % pairings.length];
+        sessionRepo.sessions.add(Session(
+          i + 1,
+          [
+            Game(MatchType.fixedDoubles, Team(players[a], players[b]),
+                Team(players[c], players[d]))
+          ],
+          restingPlayers: [players[0], players[2]],
+        ));
+      }
+      final offset = sessionRepo.sessions.length;
       for (var i = 0; i < 4; i++) {
-        final resting = i.isEven ? {0, 2, 4, 5} : {1, 3, 6, 7};
+        final resting = i.isEven ? {0, 2} : {1, 3};
         final playing = [
           for (var j = 0; j < players.length; j++)
             if (!resting.contains(j)) players[j],
         ];
         sessionRepo.sessions.add(Session(
-          i + 1,
+          offset + i + 1,
           [
             Game(MatchType.fixedDoubles, Team(playing[0], playing[1]),
                 Team(playing[2], playing[3]))
@@ -324,18 +349,19 @@ void main() {
         confirmChildcareException: (normal, alternative, rests) async {
           confirmations++;
           selectedPreview = accept ? alternative : normal;
-          expect(sessionRepo.sessions, hasLength(4));
+          expect(sessionRepo.sessions, hasLength(offset + 4));
           expect(rests.single.rounds, 2);
           expect(rests.single.name, anyOf('選手1', '選手3'));
           return accept;
         },
       );
 
-      expect(confirmations, 1);
-      expect(result, 5);
+      expect(confirmations, repeatedPairs ? 1 : 0);
+      if (!repeatedPairs) selectedPreview = sessionRepo.sessions.last.games;
+      expect(result, offset + 5);
       final saved = sessionRepo.sessions.last;
       expect(saved.childcarePlayerIds.intersection({'p1', 'p3'}),
-          hasLength(accept ? 1 : 0));
+          hasLength(accept && repeatedPairs ? 1 : 0));
       expect(saved.restingPlayers.map((player) => player.id),
           containsAll(saved.childcarePlayerIds));
       expect(saved.games, orderedEquals(selectedPreview));
