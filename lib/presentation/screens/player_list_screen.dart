@@ -1,17 +1,24 @@
+import 'package:collection/collection.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/entities/gender.dart';
 import '../../domain/entities/player.dart';
 import '../../domain/entities/player_with_stats.dart';
+import '../../domain/services/attendance_image_matcher.dart';
 import '../di/app_scope.dart';
 import '../notifiers/player_notifier.dart';
 import '../notifiers/session_notifier.dart';
+import '../services/text_recognition.dart';
+import '../settings/app_settings.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_colors.dart';
+import '../widgets/image_attendance_dialog.dart';
 import '../widgets/player_list_widgets.dart';
 
 part 'player_list_bulk_dialogs.dart';
 part 'player_list_edit_dialog.dart';
+part 'player_list_image_attendance.dart';
 part 'player_list_member_menu.dart';
 part 'player_list_status_sheet.dart';
 
@@ -159,6 +166,17 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
         title: const Text('メンバー'),
         centerTitle: true,
         actions: [
+          ValueListenableBuilder<AppSettings>(
+            valueListenable: appSettings,
+            builder: (context, settings, _) =>
+                settings.imageAttendance && const TextRecognition().isAvailable
+                    ? IconButton(
+                        icon: const Icon(Icons.image_search),
+                        tooltip: '画像から参加を設定',
+                        onPressed: () => _startImageAttendance(context),
+                      )
+                    : const SizedBox.shrink(),
+          ),
           IconButton(
             icon: const Icon(Icons.add),
             tooltip: '新規追加',

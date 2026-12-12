@@ -194,6 +194,36 @@ class PlayerNotifier extends ChangeNotifier {
         return updated;
       });
 
+  /// 画像から読んだ参加表のとおりに参加を設定する。[newAliases] は、
+  /// 参加表の名前をメンバーに結びつけたもの（次から自動で見つかるよう、
+  /// そのメンバーの「参加表での名前」に足す）。参加にした人数を返す。
+  Future<int> applyImageAttendance({
+    required Set<String> attendingIds,
+    required bool deactivateOthers,
+    Map<String, String> newAliases = const {},
+  }) =>
+      _writeNames(() async {
+        final updates = <Player>[];
+        for (final player in await repository.getAll()) {
+          final alias = newAliases[player.id]?.trim();
+          final aliases = alias == null ||
+                  alias.isEmpty ||
+                  alias == player.name ||
+                  player.aliases.contains(alias)
+              ? player.aliases
+              : [...player.aliases, alias];
+          final isActive = attendingIds.contains(player.id) ||
+              !deactivateOthers && player.isActive;
+          if (isActive == player.isActive && aliases == player.aliases) {
+            continue;
+          }
+          updates.add(player.copyWith(isActive: isActive, aliases: aliases));
+        }
+        await repository.updateAll(updates);
+        await _refresh();
+        return attendingIds.length;
+      });
+
   Future<void> removePlayer(String id) => _writeNames(() async {
         await repository.remove(id);
         await _refresh();

@@ -20,6 +20,10 @@ class Player extends Equatable {
   /// the flag for excluded partner(they can't be in session together, e.g. for childcare)
   final String? excludedPartnerId;
 
+  /// 参加表（LINE などの出欠一覧）での名前。画像から参加を設定するとき、
+  /// 表示名・よみがなと合わせて照らし合わせる。
+  final List<String> aliases;
+
   const Player({
     required this.id,
     required this.name,
@@ -32,6 +36,7 @@ class Player extends Equatable {
     this.mixedPartnerId,
     this.sameGenderPartnerId,
     this.excludedPartnerId,
+    this.aliases = const [],
   });
 
   bool hasArrivedBy(int round) => (lateArrivalRound ?? 1) <= round;
@@ -48,6 +53,7 @@ class Player extends Equatable {
     Object? mixedPartnerId = _unchanged,
     Object? sameGenderPartnerId = _unchanged,
     Object? excludedPartnerId = _unchanged,
+    List<String>? aliases,
   }) {
     return Player(
       id: id ?? this.id,
@@ -69,6 +75,7 @@ class Player extends Equatable {
       excludedPartnerId: identical(excludedPartnerId, _unchanged)
           ? this.excludedPartnerId
           : excludedPartnerId as String?,
+      aliases: aliases ?? this.aliases,
     );
   }
 
@@ -85,6 +92,8 @@ class Player extends Equatable {
       'lateArrivalRound': lateArrivalRound,
       'mixedPartnerId': mixedPartnerId,
       'sameGenderPartnerId': sameGenderPartnerId,
+      // SQLite の列にもそのまま入れられるよう、改行でつないだ文字列にする。
+      'aliases': aliases.join('\n'),
     };
   }
 
@@ -131,6 +140,7 @@ class Player extends Equatable {
       sameGenderPartnerId: json['sameGenderPartnerId'] as String?,
       lateArrivalRound:
           arrivalRound != null && arrivalRound > 0 ? arrivalRound : null,
+      aliases: parseAliases(json['aliases']),
     );
   }
 
@@ -145,6 +155,20 @@ class Player extends Equatable {
         lateArrivalRound,
         mixedPartnerId,
         sameGenderPartnerId,
-        excludedPartnerId
+        excludedPartnerId,
+        aliases,
       ];
+
+  /// 保存された別名を読む。改行区切りの文字列でもリストでもよい。
+  static List<String> parseAliases(Object? value) {
+    final items = switch (value) {
+      final String text => text.split('\n'),
+      final List<dynamic> list => list.map((e) => '$e'),
+      _ => const <String>[],
+    };
+    return [
+      for (final item in items)
+        if (item.trim().isNotEmpty) item.trim(),
+    ];
+  }
 }

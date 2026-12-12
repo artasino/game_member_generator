@@ -274,4 +274,40 @@ void main() {
       );
     });
   });
+
+  test('画像から読んだ参加表のとおりに参加を設定し、結びつけた名前を覚える', () async {
+    final repo = MockPlayerRepository([
+      const Player(id: 'a', name: '鈴木よな', yomigana: '', gender: Gender.male),
+      const Player(
+          id: 'b',
+          name: '太郎',
+          yomigana: '',
+          gender: Gender.male,
+          isActive: false),
+      const Player(id: 'c', name: '大西', yomigana: '', gender: Gender.female),
+    ]);
+    final notifier = PlayerNotifier(repo);
+    addTearDown(notifier.dispose);
+
+    final count = await notifier.applyImageAttendance(
+      attendingIds: {'a', 'b'},
+      deactivateOthers: true,
+      newAliases: {'a': '鈴木誉和'},
+    );
+    final players = {for (final p in await repo.getAll()) p.id: p};
+    expect(count, 2);
+    expect(players['a']!.aliases, ['鈴木誉和']);
+    expect(players['b']!.isActive, isTrue);
+    expect(players['c']!.isActive, isFalse);
+
+    // 同じ名前は重ねて覚えない。参加表にない人を残すこともできる。
+    await notifier.applyImageAttendance(
+      attendingIds: {'a'},
+      deactivateOthers: false,
+      newAliases: {'a': '鈴木誉和'},
+    );
+    final again = {for (final p in await repo.getAll()) p.id: p};
+    expect(again['a']!.aliases, ['鈴木誉和']);
+    expect(again['b']!.isActive, isTrue);
+  });
 }

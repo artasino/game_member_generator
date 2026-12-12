@@ -267,5 +267,6 @@ void main() {
       notifier.dispose();
     }
     expect(offered, greaterThan(0));
-  });
+    // 18通り×10試合を実際に組むので、CI では既定の30秒を超えることがある。
+  }, timeout: const Timeout(Duration(minutes: 3)));
 }

@@ -19,6 +19,9 @@ extension _PlayerEditDialog on _PlayerListScreenState {
     var arrivalText = player?.lateArrivalRound?.toString() ?? '';
     String? arrivalError;
     bool saving = false;
+    final showAliases = appSettings.value.imageAttendance;
+    final aliasesController =
+        TextEditingController(text: player?.aliases.join('、') ?? '');
 
     showDialog(
       context: context,
@@ -54,6 +57,18 @@ extension _PlayerEditDialog on _PlayerListScreenState {
                         hintText: '例: やまだ たろう',
                       ),
                     ),
+                    if (showAliases) ...[
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: aliasesController,
+                        decoration: const InputDecoration(
+                          labelText: '参加表での名前',
+                          hintText: '例: Taro Yamada、たろう',
+                          helperText: '画像から参加を設定するときに使う。複数なら「、」で区切る',
+                          helperMaxLines: 2,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 20),
                     const Align(
                       alignment: Alignment.centerLeft,
@@ -269,6 +284,10 @@ extension _PlayerEditDialog on _PlayerListScreenState {
                         lateArrivalRound: arrivalRound,
                         sameGenderPartnerId: sameGenderPartnerId,
                         mixedPartnerId: mixedPartnerId,
+                        aliases: showAliases
+                            ? Player.parseAliases(aliasesController.text
+                                .replaceAll(RegExp('[、,，]'), '\n'))
+                            : null,
                       );
                       await _playerNotifier.savePlayerWithFixedPairs(
                         updatedPlayer,
