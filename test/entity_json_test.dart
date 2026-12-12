@@ -29,6 +29,27 @@ void main() {
       expect(recovered.isActive, player.isActive);
     });
 
+    test('Player: 参加表での名前を保存して読み戻せる', () {
+      const player = Player(
+        id: 'p1',
+        name: '鈴木よな',
+        yomigana: 'すずきよな',
+        gender: Gender.male,
+        aliases: ['鈴木誉和', 'Yona'],
+      );
+      final json = player.toJson();
+      // SQLite の列にもそのまま入る文字列で保存する。
+      expect(json['aliases'], '鈴木誉和\nYona');
+      expect(Player.fromJson(json).aliases, ['鈴木誉和', 'Yona']);
+      expect(Player.fromJson({...json, 'aliases': null}).aliases, isEmpty);
+      expect(
+          Player.fromJson({
+            ...json,
+            'aliases': ['a', ' ', 'b']
+          }).aliases,
+          ['a', 'b']);
+    });
+
     test('Player: fromJson supports bool/string values', () {
       final recovered = Player.fromJson({
         'id': 'p2',

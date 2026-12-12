@@ -70,6 +70,10 @@ class AppSettings {
   final bool showPairCount;
   final int roundingUnit;
 
+  /// 参加表の画像から参加を設定する機能を使う。オンにすると、メンバーの
+  /// 編集画面に「参加表での名前」が出る。
+  final bool imageAttendance;
+
   const AppSettings({
     this.themeColor = ThemeColorOption.slate,
     this.nameFont = NameFontOption.udGothic,
@@ -78,6 +82,7 @@ class AppSettings {
     this.keepScreenOn = true,
     this.showPairCount = true,
     this.roundingUnit = 100,
+    this.imageAttendance = false,
   });
 
   AppSettings copyWith({
@@ -88,6 +93,7 @@ class AppSettings {
     bool? keepScreenOn,
     bool? showPairCount,
     int? roundingUnit,
+    bool? imageAttendance,
   }) =>
       AppSettings(
         themeColor: themeColor ?? this.themeColor,
@@ -97,6 +103,7 @@ class AppSettings {
         keepScreenOn: keepScreenOn ?? this.keepScreenOn,
         showPairCount: showPairCount ?? this.showPairCount,
         roundingUnit: roundingUnit ?? this.roundingUnit,
+        imageAttendance: imageAttendance ?? this.imageAttendance,
       );
 
   Map<String, Object> toJson() => {
@@ -107,6 +114,7 @@ class AppSettings {
         'keepScreenOn': keepScreenOn,
         'showPairCount': showPairCount,
         'roundingUnit': roundingUnit,
+        'imageAttendance': imageAttendance,
       };
 
   /// 保存された値を読む。知らない値や壊れた値は既定値にする。
@@ -132,6 +140,7 @@ class AppSettings {
           : defaults.showPairCount,
       roundingUnit:
           roundingUnits.contains(unit) ? unit as int : defaults.roundingUnit,
+      imageAttendance: json['imageAttendance'] == true,
     );
   }
 
@@ -144,11 +153,12 @@ class AppSettings {
       other.textSize == textSize &&
       other.keepScreenOn == keepScreenOn &&
       other.showPairCount == showPairCount &&
-      other.roundingUnit == roundingUnit;
+      other.roundingUnit == roundingUnit &&
+      other.imageAttendance == imageAttendance;
 
   @override
   int get hashCode => Object.hash(themeColor, nameFont, genderColor, textSize,
-      keepScreenOn, showPairCount, roundingUnit);
+      keepScreenOn, showPairCount, roundingUnit, imageAttendance);
 }
 
 /// アプリの設定を持ち、変わったら知らせる。

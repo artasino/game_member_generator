@@ -79,6 +79,16 @@ class DisplaySettingsTiles extends StatelessWidget {
               value: settings.showPairCount,
               onChanged: (v) => save(settings.copyWith(showPairCount: v)),
             ),
+            const Divider(height: 0),
+            SwitchListTile(
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              title: const Text('画像から参加を設定'),
+              subtitle: const Text('参加表のスクリーンショットから参加メンバーを選ぶ。'
+                  'メンバーの編集に「参加表での名前」が出ます'),
+              value: settings.imageAttendance,
+              onChanged: (v) => save(settings.copyWith(imageAttendance: v)),
+            ),
           ],
         );
       },

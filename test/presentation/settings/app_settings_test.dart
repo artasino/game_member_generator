@@ -21,6 +21,7 @@ void main() {
       keepScreenOn: false,
       showPairCount: false,
       roundingUnit: 50,
+      imageAttendance: true,
     );
     await appSettings.update(changed);
 
