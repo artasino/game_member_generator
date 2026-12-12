@@ -255,8 +255,16 @@ class _Attendance {
     final participants = pool.arrived.active.all
         .where((p) => !p.player.isEarlyDeparture)
         .toList();
+    // 育児担当は、その夫婦の2人とも平均から除く。担当だけを除くと、夫2人が
+    // 担当の試合では出場の少ない夫が男性の平均から抜け、妻は女性の平均に
+    // 残るので、女性が遅れているように見えて男2・女10のような試合になる。
+    final excludedFromAverage = {
+      ...forcedRestIds,
+      for (final p in participants)
+        if (forcedRestIds.contains(p.player.excludedPartnerId)) p.id,
+    };
     final averageParticipants =
-        participants.where((p) => !forcedRestIds.contains(p.id));
+        participants.where((p) => !excludedFromAverage.contains(p.id));
     final men =
         averageParticipants.where((p) => p.player.gender == Gender.male);
     final women =
