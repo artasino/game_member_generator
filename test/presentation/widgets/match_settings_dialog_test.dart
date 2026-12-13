@@ -325,4 +325,72 @@ void main() {
         ));
     expect(history.sessions.single.games.single.type, MatchType.fixedDoubles);
   });
+
+  testWidgets('作り直すときは、その試合の育児担当を休む側として引き継ぐ', (tester) async {
+    Player member(String id, Gender gender, [String? partner]) => Player(
+          id: id,
+          name: id,
+          yomigana: '',
+          gender: gender,
+          excludedPartnerId: partner,
+        );
+    final men = [
+      member('m0', Gender.male, 'f0'),
+      member('m1', Gender.male, 'f1'),
+      for (var i = 2; i < 6; i++) member('m$i', Gender.male),
+    ];
+    final women = [
+      member('f0', Gender.female, 'm0'),
+      member('f1', Gender.female, 'm1'),
+      for (var i = 2; i < 6; i++) member('f$i', Gender.female),
+    ];
+    final session = Session(
+      1,
+      [
+        Game(MatchType.mixedDoubles, Team(men[1], women[2]),
+            Team(men[2], women[3])),
+        Game(MatchType.mixedDoubles, Team(men[3], women[0]),
+            Team(men[4], women[4])),
+      ],
+      restingPlayers: [men[0], men[5], women[1], women[5]],
+      childcarePlayerIds: {'m0', 'f1'},
+    );
+    final players = MockPlayerRepository()..players = [...men, ...women];
+    final notifier = SessionNotifier(
+      playerRepository: players,
+      sessionRepository: MockSessionHistoryRepository()..sessions.add(session),
+      courtSettingsRepository: MockCourtSettingsRepository(),
+      matchMakingService: MatchMakingService(FixedMatchAlgorithm(), players),
+    );
+    addTearDown(notifier.dispose);
+    await tester.runAsync(notifier.onPlayersUpdated);
+    MatchSettingsSelection? selection;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              selection = await showDialog<MatchSettingsSelection>(
+                context: context,
+                builder: (_) => MatchSettingsDialog(
+                  notifier: notifier,
+                  isRecalc: true,
+                  currentSession: notifier.sessions.single,
+                ),
+              );
+            },
+            child: const Text('作り直す'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('作り直す'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('スタート'));
+    await tester.pumpAndSettle();
+
+    expect(selection?.specifiedRestIds, {'m0', 'f1'});
+    expect(selection?.settings.matchTypes,
+        [MatchType.mixedDoubles, MatchType.mixedDoubles]);
+  });
 }

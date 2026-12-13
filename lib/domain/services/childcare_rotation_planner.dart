@@ -50,11 +50,21 @@ class ChildcareRotationPlanner {
     }
     if (pairs.length < 2 || courts == 0) return null;
 
-    final previous = history.lastOrNull?.childcarePlayerIds ?? const <String>{};
     final recent = history.reversed
         .take(_historyLength)
         .map((session) => session.childcarePlayerIds)
         .toList();
+    // 夫婦ごとに、直近で育児担当だった方。直前の試合に記録がない夫婦
+    // （休む側を指定せずに作り直した、夫婦の片方が来ていなかったなど）も、
+    // さかのぼって交代の順番を引き継ぐ。
+    final previous = {
+      for (final (first, second) in pairs)
+        if (recent
+                .where((ids) => ids.contains(first) || ids.contains(second))
+                .firstOrNull
+            case final ids?)
+          ids.contains(first) ? first : second,
+    };
     final options = <ChildcareOption>[];
     var examined = 0;
 
