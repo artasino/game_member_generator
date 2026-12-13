@@ -50,6 +50,37 @@ void main() {
     });
   }
 
+  test('直前の試合に担当の記録がなくても、さかのぼって交代する', () {
+    // 休む側を指定せずに作り直した試合などは担当の記録が空になる。
+    // そこで順番を見失うと、同じ親がまた担当になって続けて休む。
+    final pool = PlayerStatsPool([
+      for (var i = 0; i < 24; i++)
+        PlayerWithStats(
+          player: Player(
+            id: 'p$i',
+            name: '選手$i',
+            yomigana: '',
+            gender: i.isEven ? Gender.male : Gender.female,
+            excludedPartnerId: i < 4 ? 'p${i ^ 1}' : null,
+          ),
+          stats: PlayerStats(
+            totalMatches: 0,
+            totalRests: 0,
+            typeCounts: const {},
+            partnerCounts: const {},
+            opponentCounts: const {},
+          ),
+        ),
+    ]);
+    final plan = planner.plan(pool, 3, [
+      Session(1, [], childcarePlayerIds: {'p1', 'p3'}),
+      Session(2, [], childcarePlayerIds: {'p0', 'p2'}),
+      Session(3, []),
+    ])!;
+
+    expect(plan.normal.childcareIds, {'p1', 'p3'});
+  });
+
   test('offers exactly one repeat at the capacity boundary', () {
     final plan = planner.plan(_pool(24), 3, _history())!;
 

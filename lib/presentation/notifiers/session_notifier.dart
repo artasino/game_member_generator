@@ -197,7 +197,9 @@ class SessionNotifier extends ChangeNotifier {
         sessionIndex,
         () => _buildPoolForSessions(
           _allPlayersCache,
-          _sessions.where((s) => s.index != sessionIndex).toList(),
+          // 作り直す試合より前だけを見る。後の試合まで含めると、
+          // その時点では起きていない休みや出場回数で選んでしまう。
+          _sessions.where((s) => s.index < sessionIndex).toList(),
         ),
       );
 
@@ -238,8 +240,9 @@ class SessionNotifier extends ChangeNotifier {
       );
       final updatedSession = Session(
         sessionIndex,
-        generated.games,
-        restingPlayers: generated.restingPlayers,
+        generated.result.games,
+        restingPlayers: generated.result.restingPlayers,
+        childcarePlayerIds: generated.childcareIds,
       );
       await _serializeHistoryMutation(() async {
         if (!identical(history, _sessions)) return;

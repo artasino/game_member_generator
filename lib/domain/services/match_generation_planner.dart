@@ -6,7 +6,6 @@ import '../entities/session.dart';
 import 'auto_match_type_service.dart';
 import 'childcare_rotation_planner.dart';
 import 'match_alternative.dart';
-import 'match_making_service.dart';
 import 'match_rotation_service.dart';
 
 export 'match_alternative.dart' show MatchAlternativeKind;
@@ -19,10 +18,9 @@ typedef MatchGenerationPlan = ({
 
 /// Builds playable options without prompting the operator or saving a session.
 class MatchGenerationPlanner {
-  MatchGenerationPlanner(this._generateMatchSession)
-      : _rotation = MatchRotationService(_generateMatchSession);
+  MatchGenerationPlanner(GenerateMatchSession generateMatchSession)
+      : _rotation = MatchRotationService(generateMatchSession);
 
-  final GenerateMatchSession _generateMatchSession;
   final MatchRotationService _rotation;
   final _matchTypes = const AutoMatchTypeService();
   final _childcare = const ChildcareRotationPlanner();
@@ -78,22 +76,34 @@ class MatchGenerationPlanner {
     return ids;
   }
 
-  Future<MatchGenerationResult> recalculate(
+  /// 「この試合を作り直す」。種目と休む側は操作した人の指定のまま、
+  /// 出る人は通常の生成と同じく、回数の少ない人を優先して次の試合の
+  /// 連続休みまで見て選ぶ。指定した休む側はその試合の育児担当として残す。
+  Future<MatchGenerationOption> recalculate(
     CourtSettings settings,
     PlayerStatsPool pool, {
     AutoMatchRecommendation? recommendation,
     Set<String> specifiedRestIds = const {},
-  }) =>
-      _generateMatchSession(
-        matchTypes: settings.matchTypes,
-        playerStats: pool,
-        selectedPlayerIds: _selectedPlayers(
-          settings,
-          pool,
-          recommendation,
-          forcedRestIds: specifiedRestIds,
-        ),
-      );
+  }) async {
+    final rotation = await _rotation.plan(
+      matchTypes: settings.matchTypes,
+      playerStats: pool,
+      preferredPlayerIds: _selectedPlayers(
+        settings,
+        pool,
+        recommendation,
+        forcedRestIds: specifiedRestIds,
+      ),
+      forcedRestIds: specifiedRestIds,
+      compareGendersSeparately: settings.isAutoRecommendMode,
+      offerException: false,
+    );
+    return (
+      settings: settings,
+      result: rotation.normal,
+      childcareIds: specifiedRestIds,
+    );
+  }
 
   Future<MatchGenerationPlan?> plan({
     required CourtSettings settings,
@@ -124,8 +134,8 @@ class MatchGenerationPlanner {
         ? settings
         : settings.copyWith(matchTypes: suggested.recommendation.matchTypes);
     final forcedRestIds = suggested?.childcareIds ?? specifiedRestIds;
-    final childcareIds =
-        settings.isAutoRecommendMode ? forcedRestIds : const <String>{};
+    // 手動で選んだ休む側も育児担当として残し、次の試合で交代できるようにする。
+    final childcareIds = forcedRestIds;
     final activePlayers = pool.active.filterAvailable().all;
     final configuration =
         _rotationConfiguration(pool, normalSettings, forcedRestIds);

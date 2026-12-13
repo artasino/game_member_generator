@@ -75,6 +75,16 @@ class _MatchSettingsDialogState extends State<MatchSettingsDialog> {
         }
       } else {
         isAutoRecommendMode = false;
+        // 作り直しても、その試合の育児担当はそのまま引き継ぐ。
+        // 変えたいときは「休む側を選ぶ」から選び直せる。
+        final childcare = widget.currentSession!.childcarePlayerIds;
+        for (final (first, second) in _availablePartnerPairs) {
+          for (final player in [first, second]) {
+            if (childcare.contains(player.id)) {
+              _partnerRestChoices[first.id] = player.id;
+            }
+          }
+        }
       }
       loading = false;
     });
