@@ -10,6 +10,8 @@ import 'package:game_member_generator/domain/entities/player_stats.dart';
 import 'package:game_member_generator/domain/entities/player_with_stats.dart';
 
 class _PlateauEvaluator extends GameEvaluator {
+  final bool barrier;
+  _PlateauEvaluator({this.barrier = false});
   int evaluations = 0;
   late Set<String> originalFirstCourt;
 
@@ -27,51 +29,61 @@ class _PlateauEvaluator extends GameEvaluator {
     final firstCourt = selectedMales.take(4).map((p) => p.player.id).toSet();
     if (evaluations++ == 0) originalFirstCourt = firstCourt;
     final moved = firstCourt.difference(originalFirstCourt).length;
+    if (barrier && moved == 1) return SessionScore(2, []);
     return SessionScore(moved >= 2 ? 0 : 1, []);
   }
 }
 
 void main() {
-  test('reaches a better layout beyond one swap within the same budget', () {
-    final originalBudget = AppConfig.loopCount;
-    AppConfig.loopCount = 128;
-    addTearDown(() => AppConfig.loopCount = originalBudget);
-    final players = [
-      for (var i = 0; i < 8; i++)
-        PlayerWithStats(
-          player: Player(
-            id: '$i',
-            name: '$i',
-            yomigana: '',
-            gender: Gender.male,
+  for (final barrier in [false, true]) {
+    test(barrier ? '再始動で1交換では越えられない局所解を脱出する' : '同点を経由して配置を改善する', () {
+      final originalBudget = AppConfig.loopCount;
+      AppConfig.loopCount = barrier ? 1000 : 128;
+      addTearDown(() => AppConfig.loopCount = originalBudget);
+      final players = [
+        for (var i = 0; i < 8; i++)
+          PlayerWithStats(
+            player: Player(
+              id: '$i',
+              name: '$i',
+              yomigana: '',
+              gender: Gender.male,
+            ),
+            stats: PlayerStats(
+              totalMatches: 0,
+              totalRests: 0,
+              typeCounts: {},
+              partnerCounts: {},
+              opponentCounts: {},
+            ),
           ),
-          stats: PlayerStats(
-            totalMatches: 0,
-            totalRests: 0,
-            typeCounts: {},
-            partnerCounts: {},
-            opponentCounts: {},
-          ),
-        ),
-    ];
-    final evaluator = _PlateauEvaluator();
-    final algorithm = StochasticCourtAssignmentAlgorithm(
-      gameEvaluator: evaluator,
-      seed: 42,
-    );
+      ];
+      // 再始動しても同じ局所解に戻ることがある。複数の固定シードで
+      // 脱出できること、前半の最良値を失わないことを別々に確認する。
+      var escaped = false;
+      for (final seed in barrier ? List.generate(10, (i) => i) : [42]) {
+        final evaluator = _PlateauEvaluator(barrier: barrier);
+        final algorithm = StochasticCourtAssignmentAlgorithm(
+          gameEvaluator: evaluator,
+          seed: seed,
+        );
 
-    final best = algorithm.searchBestAssignment(
-      types: const [MatchType.maleDoubles, MatchType.maleDoubles],
-      mustMales: players,
-      mustFemales: const [],
-      candidateMales: const [],
-      candidateFemales: const [],
-      requiredMale: 8,
-      requiredFemale: 0,
-    );
+        final best = algorithm.searchBestAssignment(
+          types: const [MatchType.maleDoubles, MatchType.maleDoubles],
+          mustMales: players,
+          mustFemales: const [],
+          candidateMales: const [],
+          candidateFemales: const [],
+          requiredMale: 8,
+          requiredFemale: 0,
+        );
 
-    // A single swap can replace at most one member of the first court.
-    expect(best.score, 0);
-    expect(evaluator.evaluations, AppConfig.loopCount + 1);
-  });
+        // A single swap can replace at most one member of the first court.
+        expect(best.score, lessThanOrEqualTo(1));
+        escaped |= best.score == 0;
+        expect(evaluator.evaluations, AppConfig.loopCount + 1);
+      }
+      expect(escaped, isTrue);
+    });
+  }
 }

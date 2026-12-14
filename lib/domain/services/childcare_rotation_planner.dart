@@ -279,6 +279,7 @@ PlayerStatsPool _afterRound(PlayerStatsPool pool, Set<String> playing) {
         totalRests: stats.totalRests + (plays ? 0 : 1),
         typeCounts: stats.typeCounts,
         expectedMixed: stats.expectedMixed,
+        partnerOpportunities: stats.partnerOpportunities,
         quartetWeights: stats.quartetWeights,
         partnerCounts: stats.partnerCounts,
         opponentCounts: stats.opponentCounts,

@@ -85,6 +85,8 @@ class PlayerStatsCalculator {
               totalMatches: accumulator.totalMatches[player.id] ?? 0,
               expectedAppearancesThousandths:
                   targets.appearances[player.id] ?? 0,
+              partnerOpportunities:
+                  targets.partnerOpportunities[player.id] ?? const {},
               expectedMixed: targets.mixed[player.id],
               quartetWeights: quartets[player.id] ?? const {},
               awaitingArrival: !player.hasArrivedBy(nextRound),

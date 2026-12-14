@@ -566,12 +566,11 @@ class GameEvaluator {
 
     if (!type.isAppropriateFor(ps.player.gender)) return 0;
     final ratio = (targetTypeCount + 1) / totalMatches;
-    final target = ps.stats.expectedMixed;
-    if (target == null || type == MatchType.fixedDoubles) return ratio;
+    final balance = ps.stats.mixedBalance;
+    if (balance == null || type == MatchType.fixedDoubles) return ratio;
     // 同性枠に占める混合の割合を基準に、不足している種目を優遇する。
     // 過去の偏りで他の評価を圧倒しないよう差は1回分で頭打ちにする。
-    final excess =
-        ((counts[MatchType.mixedDoubles] ?? 0) - target).clamp(-1.0, 1.0);
+    final excess = balance.capped;
     return ratio +
         (type == MatchType.mixedDoubles ? excess : -excess) *
             PenaltyWeights.mixedOpportunityFactor;
@@ -592,8 +591,14 @@ class GameEvaluator {
     PlayerWithStats p3,
     PlayerWithStats p4,
   ) {
-    int count(PlayerWithStats a, PlayerWithStats b) =>
-        _isFixedPair(a, b, type) ? 0 : a.stats.partnerCounts[b.id] ?? 0;
+    double count(PlayerWithStats a, PlayerWithStats b) {
+      if (_isFixedPair(a, b, type)) return 0;
+      final actual = a.stats.partnerCounts[b.id] ?? 0;
+      if (actual > 0) return actual.toDouble();
+      final chances = a.stats.partnerOpportunities[b.id] ?? 0;
+      return PenaltyWeights.rarityFactor * chances / (1 + chances);
+    }
+
     return (count(p1, p2) + count(p3, p4)) * PenaltyWeights.pairRepeat;
   }
 
