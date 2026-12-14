@@ -212,6 +212,58 @@ void main() {
       });
     }
 
+    test('rejects a unilateral exclusion even when both players are eligible',
+        () async {
+      final players = List.generate(
+        4,
+        (i) => Player(
+          id: '$i',
+          name: 'P$i',
+          yomigana: '',
+          gender: Gender.male,
+          excludedPartnerId: i == 0 ? '3' : null,
+        ),
+      );
+      final service = MatchMakingService(
+        RecordingAlgorithm(),
+        FakePlayerRepository(players),
+      );
+
+      await expectLater(
+        service.generateMatchSession(
+          matchTypes: [MatchType.maleDoubles],
+          playerStats: PlayerStatsPool(players.map(withStats).toList()),
+        ),
+        throwsA(isA<StateError>()),
+      );
+    });
+
+    test('rejects a fixed pair split across teams of its assigned type',
+        () async {
+      final players = List.generate(
+        4,
+        (i) => Player(
+          id: '$i',
+          name: 'P$i',
+          yomigana: '',
+          gender: Gender.male,
+          sameGenderPartnerId: i == 0 ? '3' : (i == 3 ? '0' : null),
+        ),
+      );
+      final service = MatchMakingService(
+        RecordingAlgorithm(),
+        FakePlayerRepository(players),
+      );
+
+      await expectLater(
+        service.generateMatchSession(
+          matchTypes: [MatchType.maleDoubles],
+          playerStats: PlayerStatsPool(players.map(withStats).toList()),
+        ),
+        throwsA(isA<StateError>()),
+      );
+    });
+
     test('非アクティブを除外したプールで生成し、未出場のアクティブを休憩にする', () async {
       const p1 =
           Player(id: '1', name: 'P1', yomigana: 'p1', gender: Gender.male);

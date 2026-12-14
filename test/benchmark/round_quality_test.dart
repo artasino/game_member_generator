@@ -23,6 +23,46 @@ void main() {
   final wd = game(MatchType.femaleDoubles, 4, 5, 6, 7);
   final xd = game(MatchType.mixedDoubles, 0, 4, 1, 5);
 
+  test('同じコートの同性ペアは種目とチームをまたいで集計する', () {
+    final result = (RoundQuality()
+          ..add(Session(1, [xd]), roster)
+          ..add(Session(2, [md]), roster)
+          ..add(Session(3, [md]), roster))
+        .report();
+
+    expect(result['maleSameCourtCoverageAuc'], closeTo(13 / 18, 1e-10));
+    expect(result['maleSameCourtFinalCoverage'], 1);
+    expect(result['maleSameCourtFirstCompleteRound'], 2);
+    expect(result['maleSameCourtComplete'], 1);
+    expect(result['maleSameCourtCountSpread'], 1);
+    expect(result['femaleSameCourtFinalCoverage'], closeTo(1 / 6, 1e-10));
+    expect(result['femaleSameCourtFirstCompleteRound'], 0);
+    expect(result['femaleSameCourtComplete'], 0);
+    expect(result['femaleSameCourtCountSpread'], 1);
+  });
+
+  test('同時に参加できないペアと相互除外ペアを分母から除く', () {
+    final attendance = [
+      roster[0].copyWith(excludedPartnerId: 'p1'),
+      roster[1].copyWith(excludedPartnerId: 'p0'),
+      roster[2],
+      roster[3].copyWith(lateArrivalRound: 2),
+    ];
+    final result = (RoundQuality()
+          ..add(Session(1, [], childcarePlayerIds: {'p0'}), attendance)
+          ..add(Session(2, []), [
+            ...attendance.take(2),
+            attendance[2].copyWith(isEarlyDeparture: true),
+            attendance[3],
+          ]))
+        .report();
+
+    expect(result['maleSameCourtEligiblePairs'], 4);
+    expect(result['maleSameCourtFinalCoverage'], 0);
+    expect(result['femaleSameCourtEligiblePairs'], 0);
+    expect(result['femaleSameCourtComplete'], 0);
+  });
+
   test('交互の固定化と、ペアを変えた同じ4人を数える', () {
     final q = RoundQuality()
       ..add(Session(1, [md]), roster)
@@ -37,6 +77,16 @@ void main() {
     expect(result['uniqueOpponentPairs'], 10);
     expect(result['appearanceMeanAbsoluteDeviation'], 0.5);
     expect(result['genderAppearanceGap'], 1);
+  });
+
+  test('混合1面の6組は味方も対戦も各1回、別コートや休憩を含む未経験の組は0回', () {
+    final result = (RoundQuality()..add(Session(1, [xd]), roster)).report();
+    expect(result['allSameCourtEligiblePairs'], 28);
+    expect(result['crossSameCourtEligiblePairs'], 16);
+    expect(result['crossSameCourtMean'], 0.25);
+    expect(result['crossSameCourtStdDev'], closeTo(0.4330127019, 1e-8));
+    expect(result['allSameCourtMean'], closeTo(6 / 28, 1e-8));
+    expect(result['allSameCourtCountSpread'], 1);
   });
 
   test('全員が同じ種目でも練習全体の混合枠の偏りを検知する', () {

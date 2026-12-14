@@ -67,6 +67,20 @@ class ChildcareRotationPlanner {
             case final ids?)
           ids.contains(first) ? first : second,
     };
+    // 一方だけが実際に担当した回を、2人で分けられる機会として集計する。
+    final dutyBalance = <String, int>{};
+    for (final (a, b) in pairs) {
+      var difference = 0;
+      for (final round in history) {
+        final ids = round.childcarePlayerIds;
+        if (ids.contains(a) == ids.contains(b)) continue;
+        difference += ids.contains(a) ? 1 : -1;
+      }
+      dutyBalance[a] = difference;
+      dutyBalance[b] = -difference;
+    }
+    int dutyCost(Set<String> ids) =>
+        ids.fold(0, (total, id) => total + (dutyBalance[id] ?? 0));
     final options = <ChildcareOption>[];
     var examined = 0;
 
@@ -162,7 +176,9 @@ class ChildcareRotationPlanner {
     int compareRepetition(ChildcareOption a, ChildcareOption b) {
       final raw = a.repetition.compareTo(b.repetition);
       if (raw != 0) return raw;
-      return a.recentRepetition.compareTo(b.recentRepetition);
+      final recency = a.recentRepetition.compareTo(b.recentRepetition);
+      if (recency != 0) return recency;
+      return dutyCost(a.childcareIds).compareTo(dutyCost(b.childcareIds));
     }
 
     int compare(ChildcareOption a, ChildcareOption b) {
@@ -279,7 +295,6 @@ PlayerStatsPool _afterRound(PlayerStatsPool pool, Set<String> playing) {
         totalRests: stats.totalRests + (plays ? 0 : 1),
         typeCounts: stats.typeCounts,
         expectedMixed: stats.expectedMixed,
-        partnerOpportunities: stats.partnerOpportunities,
         quartetWeights: stats.quartetWeights,
         partnerCounts: stats.partnerCounts,
         opponentCounts: stats.opponentCounts,

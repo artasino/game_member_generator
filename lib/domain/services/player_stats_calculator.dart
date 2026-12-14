@@ -46,6 +46,7 @@ class PlayerStatsCalculator {
       targets.add(session, resting);
     }
 
+    _addOlderOpponentWeights(sessions, accumulator.recentOpponents);
     final sessionsSinceLastRest =
         _countSessionsSinceLastRest(allPlayers: allPlayers, sessions: sessions);
     final consecutiveRests =
@@ -85,8 +86,6 @@ class PlayerStatsCalculator {
               totalMatches: accumulator.totalMatches[player.id] ?? 0,
               expectedAppearancesThousandths:
                   targets.appearances[player.id] ?? 0,
-              partnerOpportunities:
-                  targets.partnerOpportunities[player.id] ?? const {},
               expectedMixed: targets.mixed[player.id],
               quartetWeights: quartets[player.id] ?? const {},
               awaitingArrival: !player.hasArrivedBy(nextRound),
@@ -116,6 +115,39 @@ class PlayerStatsCalculator {
     return PlayerStatsPool(stats,
         previousMaleSelections: previousMaleSelections,
         previousFemaleSelections: previousFemaleSelections);
+  }
+
+  // 最近の対戦は、両者が再び同種目に出た回ほど早く重みを下げる。
+  void _addOlderOpponentWeights(
+      List<Session> sessions, Map<String, Map<String, double>> weights) {
+    final shared = <(String, String), int>{};
+    for (final (age, round) in sessions.reversed.take(5).indexed) {
+      final groups = <MatchType, List<String>>{};
+      for (final game in round.games) {
+        if (game.type == MatchType.fixedDoubles) continue;
+        final left = [game.teamA.player1.id, game.teamA.player2.id];
+        final right = [game.teamB.player1.id, game.teamB.player2.id];
+        (groups[game.type] ??= []).addAll([...left, ...right]);
+        if (age < 2) continue;
+        for (final a in left) {
+          for (final b in right) {
+            final opportunities = shared[(a, b)] ?? 0;
+            final bonus = (5 - age) / (10 * (1 + opportunities));
+            for (final (id, other) in [(a, b), (b, a)]) {
+              final values = weights[id] ??= {};
+              values[other] = (values[other] ?? 0) + bonus;
+            }
+          }
+        }
+      }
+      for (final ids in groups.values) {
+        for (final a in ids) {
+          for (final b in ids) {
+            if (a != b) shared[(a, b)] = (shared[(a, b)] ?? 0) + 1;
+          }
+        }
+      }
+    }
   }
 
   void _collectLastMatchType({
@@ -199,8 +231,10 @@ class PlayerStatsCalculator {
     _recordHistory(
         accumulator.recentPartners, playerId, partner.id, recentBonus);
     for (final opponent in opponents) {
-      _recordHistory(
-          accumulator.recentOpponents, playerId, opponent.id, recentBonus);
+      if (recentBonus > 0) {
+        final values = accumulator.recentOpponents[playerId] ??= {};
+        values[opponent.id] = (values[opponent.id] ?? 0) + recentBonus;
+      }
       accumulator.opponentCounts[playerId]![opponent.id] =
           (accumulator.opponentCounts[playerId]![opponent.id] ?? 0) + 1;
     }
@@ -289,7 +323,7 @@ void _recordHistory(
 
 class _StatsAccumulator {
   final recentPartners = <String, Map<String, int>>{};
-  final recentOpponents = <String, Map<String, int>>{};
+  final recentOpponents = <String, Map<String, double>>{};
   final recentCoRests = <String, Map<String, int>>{};
 
   final Map<String, int> totalMatches;

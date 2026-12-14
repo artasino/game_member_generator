@@ -259,4 +259,35 @@ void main() {
     expect(result.normal.restingPlayers.map((p) => p.id), ['f1']);
     expect(result.alternative, isNull);
   });
+
+  test('keeps the normal round when a recall uses an unselected player',
+      () async {
+    final pool = PlayerStatsPool(_players());
+    final service = MatchRotationService(({
+      required matchTypes,
+      required playerStats,
+      selectedPlayerIds,
+    }) async {
+      Player player(String id) => playerStats.getPlayer(id).player;
+      final recalling = selectedPlayerIds?.contains('f3') ?? false;
+      return MatchGenerationResult(
+        games: [
+          Game(
+            _mixed,
+            Team(player('m1'), player(recalling ? 'f3' : 'f1')),
+            Team(player('m2'), player(recalling ? 'f1' : 'f2')),
+          ),
+        ],
+        restingPlayers: [player(recalling ? 'f2' : 'f3')],
+      );
+    });
+
+    final result = await service.plan(
+      matchTypes: [_mixed],
+      playerStats: pool,
+    );
+
+    expect(result.normal.games.single.teamA.player2.id, 'f1');
+    expect(result.normal.restingPlayers.single.id, 'f3');
+  });
 }

@@ -34,30 +34,88 @@ class _PlateauEvaluator extends GameEvaluator {
   }
 }
 
+class _CycleEvaluator extends GameEvaluator {
+  final int restartEvaluation;
+  int evaluations = 0;
+  late List<String> restartLayout;
+
+  _CycleEvaluator(this.restartEvaluation);
+
+  @override
+  SessionScore evaluateSession({
+    required List<MatchType> matchTypes,
+    required List<PlayerWithStats> selectedMales,
+    required List<PlayerWithStats> benchMales,
+    required List<PlayerWithStats> selectedFemales,
+    required List<PlayerWithStats> benchFemales,
+    int? strongRestThreshold,
+    List<Set<String>> previousMaleSelections = const [],
+    List<Set<String>> previousFemaleSelections = const [],
+  }) {
+    final layout = selectedMales.map((p) => p.player.id).toList();
+    final evaluation = evaluations++;
+    if (evaluation == restartEvaluation) restartLayout = layout;
+    if (evaluation <= restartEvaluation) return SessionScore(1, []);
+
+    expect(layout, unorderedEquals(restartLayout));
+    expect(benchMales, isEmpty);
+    final moved = [
+      for (var i = 0; i < layout.length; i++)
+        if (layout[i] != restartLayout[i]) layout[i],
+    ].length;
+    return SessionScore(moved == 3 ? 0 : 2, []);
+  }
+}
+
+List<PlayerWithStats> _players() => [
+      for (var i = 0; i < 8; i++)
+        PlayerWithStats(
+          player: Player(
+            id: '$i',
+            name: '$i',
+            yomigana: '',
+            gender: Gender.male,
+          ),
+          stats: PlayerStats(
+            totalMatches: 0,
+            totalRests: 0,
+            typeCounts: {},
+            partnerCounts: {},
+            opponentCounts: {},
+          ),
+        ),
+    ];
+
 void main() {
+  test('後半の循環交換で1交換では越えられない局所解を脱出する', () {
+    const budget = 400;
+    final evaluator = _CycleEvaluator(budget ~/ 2 + 1);
+    final algorithm = StochasticCourtAssignmentAlgorithm(
+      gameEvaluator: evaluator,
+      seed: 42,
+      iterationBudget: budget,
+    );
+
+    final best = algorithm.searchBestAssignment(
+      types: const [MatchType.maleDoubles, MatchType.maleDoubles],
+      mustMales: _players(),
+      mustFemales: const [],
+      candidateMales: const [],
+      candidateFemales: const [],
+      requiredMale: 8,
+      requiredFemale: 0,
+    );
+
+    expect(best.score, 0);
+    expect(evaluator.evaluations, budget + 1);
+  });
+
   for (final barrier in [false, true]) {
     test(barrier ? '再始動で1交換では越えられない局所解を脱出する' : '同点を経由して配置を改善する', () {
       final originalBudget = AppConfig.loopCount;
       AppConfig.loopCount = barrier ? 1000 : 128;
       addTearDown(() => AppConfig.loopCount = originalBudget);
-      final players = [
-        for (var i = 0; i < 8; i++)
-          PlayerWithStats(
-            player: Player(
-              id: '$i',
-              name: '$i',
-              yomigana: '',
-              gender: Gender.male,
-            ),
-            stats: PlayerStats(
-              totalMatches: 0,
-              totalRests: 0,
-              typeCounts: {},
-              partnerCounts: {},
-              opponentCounts: {},
-            ),
-          ),
-      ];
+      final players = _players();
       // 再始動しても同じ局所解に戻ることがある。複数の固定シードで
       // 脱出できること、前半の最良値を失わないことを別々に確認する。
       var escaped = false;

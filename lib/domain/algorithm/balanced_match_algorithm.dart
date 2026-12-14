@@ -1,5 +1,6 @@
 import 'dart:developer' as dev;
 
+import 'package:game_member_generator/domain/algorithm/automatic_match_constraints.dart';
 import 'package:game_member_generator/domain/algorithm/court_assignment/court_assignment_algorithm.dart';
 import 'package:game_member_generator/domain/algorithm/match_algorithm.dart';
 import 'package:game_member_generator/domain/algorithm/session_score.dart';
@@ -24,20 +25,23 @@ class BalancedMatchAlgorithm implements SlicedMatchAlgorithm {
     required PlayerStatsPool playerPool,
   }) {
     final request = _prepare(matchTypes, playerPool);
-    return _gamesOrThrow(courtAssignmentAlgorithm.searchBestAssignment(
-      types: request.types,
-      mustMales: request.session.male.mustPlayers,
-      mustFemales: request.session.female.mustPlayers,
-      candidateMales: request.session.male.candidatePool.all,
-      candidateFemales: request.session.female.candidatePool.all,
-      requiredMale: request.reqM,
-      requiredFemale: request.reqF,
-      availablePlayerCount: request.availablePlayerCount,
-      previousMaleSelections:
-          request.session.male.candidatePool.previousMaleSelections,
-      previousFemaleSelections:
-          request.session.female.candidatePool.previousFemaleSelections,
-    ));
+    return _gamesOrThrow(
+        courtAssignmentAlgorithm.searchBestAssignment(
+          types: request.types,
+          mustMales: request.session.male.mustPlayers,
+          mustFemales: request.session.female.mustPlayers,
+          candidateMales: request.session.male.candidatePool.all,
+          candidateFemales: request.session.female.candidatePool.all,
+          requiredMale: request.reqM,
+          requiredFemale: request.reqF,
+          availablePlayerCount: request.available.length,
+          previousMaleSelections:
+              request.session.male.candidatePool.previousMaleSelections,
+          previousFemaleSelections:
+              request.session.female.candidatePool.previousFemaleSelections,
+        ),
+        request.types,
+        request.available);
   }
 
   @override
@@ -51,27 +55,40 @@ class BalancedMatchAlgorithm implements SlicedMatchAlgorithm {
       return generateMatches(matchTypes: matchTypes, playerPool: playerPool);
     }
     final request = _prepare(matchTypes, playerPool);
-    return _gamesOrThrow(await assignment.searchBestAssignmentInSlices(
-      types: request.types,
-      mustMales: request.session.male.mustPlayers,
-      mustFemales: request.session.female.mustPlayers,
-      candidateMales: request.session.male.candidatePool.all,
-      candidateFemales: request.session.female.candidatePool.all,
-      requiredMale: request.reqM,
-      requiredFemale: request.reqF,
-      pause: pause,
-      availablePlayerCount: request.availablePlayerCount,
-      previousMaleSelections:
-          request.session.male.candidatePool.previousMaleSelections,
-      previousFemaleSelections:
-          request.session.female.candidatePool.previousFemaleSelections,
-    ));
+    return _gamesOrThrow(
+        await assignment.searchBestAssignmentInSlices(
+          types: request.types,
+          mustMales: request.session.male.mustPlayers,
+          mustFemales: request.session.female.mustPlayers,
+          candidateMales: request.session.male.candidatePool.all,
+          candidateFemales: request.session.female.candidatePool.all,
+          requiredMale: request.reqM,
+          requiredFemale: request.reqF,
+          pause: pause,
+          availablePlayerCount: request.available.length,
+          previousMaleSelections:
+              request.session.male.candidatePool.previousMaleSelections,
+          previousFemaleSelections:
+              request.session.female.candidatePool.previousFemaleSelections,
+        ),
+        request.types,
+        request.available);
   }
 
-  List<Game> _gamesOrThrow(SessionScore assignmentResult) {
+  List<Game> _gamesOrThrow(
+    SessionScore assignmentResult,
+    List<MatchType> matchTypes,
+    PlayerStatsPool available,
+  ) {
     if (assignmentResult.games.isEmpty) {
-      throw Exception('最適な試合構成が見つかりませんでした。');
+      throw StateError('最適な試合構成が見つかりませんでした。');
     }
+    final error = AutomaticMatchConstraints.assignmentError(
+      games: assignmentResult.games,
+      types: matchTypes,
+      eligible: {for (final p in available.all) p.id: p.player},
+    );
+    if (error != null) throw StateError(error);
     return assignmentResult.games;
   }
 
@@ -81,7 +98,7 @@ class BalancedMatchAlgorithm implements SlicedMatchAlgorithm {
     MatchSessionSelection session,
     int reqM,
     int reqF,
-    int availablePlayerCount,
+    PlayerStatsPool available,
   }) _prepare(List<MatchType> matchTypes, PlayerStatsPool playerPool) {
     final available = playerPool.filterAvailable();
     final malePool = available.males;
@@ -168,7 +185,7 @@ class BalancedMatchAlgorithm implements SlicedMatchAlgorithm {
       session: session,
       reqM: currentReqM,
       reqF: currentReqF,
-      availablePlayerCount: available.all.length,
+      available: available,
     );
   }
 }

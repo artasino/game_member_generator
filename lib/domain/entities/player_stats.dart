@@ -2,9 +2,6 @@ import 'match_type.dart';
 
 /// プレイヤーの出場統計を保持するドメインエンティティ
 class PlayerStats {
-  /// 同じ種目に出場し、固定指定に妨げられず組めた回数。
-  final Map<String, int> partnerOpportunities;
-
   OpportunityBalance? get mixedBalance => expectedMixed == null
       ? null
       : OpportunityBalance(
@@ -45,7 +42,7 @@ class PlayerStats {
   /// このプレイヤーが誰と一緒に休んだか (key: Player.id, value: 回数)
   final Map<String, int> restTogetherCounts;
 
-  final Map<String, int> recentOpponentWeights;
+  final Map<String, double> recentOpponentWeights;
   final Map<String, int> recentRestTogetherWeights;
 
   /// 直近のセッションでお休みだったかどうか
@@ -68,7 +65,6 @@ class PlayerStats {
     required this.totalRests,
     required this.typeCounts,
     this.expectedMixed,
-    this.partnerOpportunities = const {},
     this.quartetWeights = const {},
     required this.partnerCounts,
     required this.opponentCounts,

@@ -9,6 +9,7 @@ import '../entities/match_type.dart';
 import '../entities/player_stats_pool.dart';
 import '../entities/player_with_stats.dart';
 import '../entities/team.dart';
+import 'automatic_match_constraints.dart';
 import 'group_history.dart';
 
 typedef _CourtSlot = ({List<PlayerWithStats> roster, int index});
@@ -26,6 +27,18 @@ class GameEvaluator {
     List<Set<String>> previousMaleSelections = const [],
     List<Set<String>> previousFemaleSelections = const [],
   }) {
+    final selected = [...selectedMales, ...selectedFemales];
+    if (AutomaticMatchConstraints.rosterError(
+              selected.map((p) => p.player),
+              matchTypes.length,
+            ) !=
+            null ||
+        selectedMales.length < matchTypes.requiredPlayerCount(isMale: true) ||
+        selectedFemales.length <
+            matchTypes.requiredPlayerCount(isMale: false)) {
+      return SessionScore(double.infinity, const []);
+    }
+
     double score = 0;
     final restThreshold = strongRestThreshold ??
         GameEvaluator.strongRestThreshold(
@@ -243,21 +256,8 @@ class GameEvaluator {
     }
   }
 
-  String? _fixedPartnerId(PlayerWithStats player, MatchType type) =>
-      switch (type) {
-        MatchType.maleDoubles ||
-        MatchType.femaleDoubles =>
-          player.player.sameGenderPartnerId,
-        MatchType.mixedDoubles => player.player.mixedPartnerId,
-        MatchType.fixedDoubles => null,
-      };
-
   bool _isFixedPair(PlayerWithStats a, PlayerWithStats b, MatchType type) =>
-      a.id != b.id &&
-      ((a.player.gender != b.player.gender) ==
-          (type == MatchType.mixedDoubles)) &&
-      _fixedPartnerId(a, type) == b.id &&
-      _fixedPartnerId(b, type) == a.id;
+      AutomaticMatchConstraints.isFixedPair(a.player, b.player, type);
 
   List<List<PlayerWithStats>> _keepFixedPairsOnSameCourt(
     MatchType type,
@@ -273,7 +273,8 @@ class GameEvaluator {
     var needsRepair = false;
     for (final (player, court) in positions.values) {
       if (pairedIds.contains(player.id)) continue;
-      final target = positions[_fixedPartnerId(player, type)];
+      final target = positions[
+          AutomaticMatchConstraints.fixedPartnerId(player.player, type)];
       if (target == null || !_isFixedPair(player, target.$1, type)) continue;
       final (partner, partnerCourt) = target;
       needsRepair |= court != partnerCourt;
@@ -466,7 +467,7 @@ class GameEvaluator {
       }
     }
     // 同じ4人ならチーム分けによらず一定なので、1面につき一度だけ評価する。
-    minScore += _calculateQuartetPenalty(patterns.first);
+    minScore += _courtDiversityPenalty(patterns.first);
     return GameScore(minScore, bestGame);
   }
 
@@ -479,7 +480,7 @@ class GameEvaluator {
     final b = stats[game.teamA.player2.id]!;
     final c = stats[game.teamB.player1.id]!;
     final d = stats[game.teamB.player2.id]!;
-    final quartet = _calculateQuartetPenalty([a, b, c, d]);
+    final quartet = _courtDiversityPenalty([a, b, c, d]);
     if (game.type == MatchType.fixedDoubles) return quartet;
     final recentPartners =
         (_isFixedPair(a, b, game.type) ? 0 : _recentPairWeight(a, b)) +
@@ -490,11 +491,44 @@ class GameEvaluator {
         recentPartners * PenaltyWeights.pairRepeat;
   }
 
-  double _calculateQuartetPenalty(List<PlayerWithStats> players) {
+  double calculateGameTypePenalty(
+    Game game,
+    Map<String, PlayerWithStats> stats,
+  ) {
+    final players = [
+      stats[game.teamA.player1.id]!,
+      stats[game.teamA.player2.id]!,
+      stats[game.teamB.player1.id]!,
+      stats[game.teamB.player2.id]!,
+    ];
+    return players.fold(
+        0.0,
+        (sum, player) =>
+            sum +
+            _calculateTypeImbalancePenalty(player, game.type) *
+                PenaltyWeights.typeImbalance +
+            _calculateSameTypeAsPrevious(player, game.type));
+  }
+
+  double _courtDiversityPenalty(List<PlayerWithStats> players) {
+    var cost = 0.0;
+    for (var i = 0; i < players.length; i++) {
+      final a = players[i];
+      for (var j = i + 1; j < players.length; j++) {
+        final b = players[j];
+        final count = (a.stats.partnerCounts[b.id] ?? 0) +
+            (a.stats.opponentCounts[b.id] ?? 0);
+        if (count == 0) continue;
+        final weight = a.player.gender == b.player.gender
+            ? PenaltyWeights.sameCourt * 2
+            : PenaltyWeights.sameCourt;
+        cost += weight * count / (count + 1);
+      }
+    }
     final weights = players.first.stats.quartetWeights;
-    if (weights.isEmpty) return 0;
+    if (weights.isEmpty) return cost;
     final key = GroupHistory.key(players.map((player) => player.id));
-    return (weights[key] ?? 0) * PenaltyWeights.quartetRepeat;
+    return cost + (weights[key] ?? 0) * PenaltyWeights.quartetRepeat;
   }
 
   // score is minus (gain for resting last time)
@@ -593,10 +627,7 @@ class GameEvaluator {
   ) {
     double count(PlayerWithStats a, PlayerWithStats b) {
       if (_isFixedPair(a, b, type)) return 0;
-      final actual = a.stats.partnerCounts[b.id] ?? 0;
-      if (actual > 0) return actual.toDouble();
-      final chances = a.stats.partnerOpportunities[b.id] ?? 0;
-      return PenaltyWeights.rarityFactor * chances / (1 + chances);
+      return (a.stats.partnerCounts[b.id] ?? 0).toDouble();
     }
 
     return (count(p1, p2) + count(p3, p4)) * PenaltyWeights.pairRepeat;

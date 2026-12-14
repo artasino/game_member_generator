@@ -19,7 +19,7 @@ abstract final class GroupHistory {
     return _pairs(common) - _pairs(unavoidable);
   }
 
-  static double withModestRecency(int count, int recentBonus) =>
+  static double withModestRecency(int count, num recentBonus) =>
       count + recentBonus * 0.1;
 
   static ({int count, int recentBonus}) pairRepetitions(
