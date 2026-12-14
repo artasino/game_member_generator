@@ -9,6 +9,7 @@ import '../../domain/entities/game.dart';
 import '../../domain/entities/match_type.dart';
 import '../../domain/entities/player.dart';
 import '../../domain/entities/session.dart';
+import '../../domain/services/combination_history.dart';
 import '../../domain/services/match_alternative.dart';
 import '../di/app_scope.dart';
 import '../notifiers/player_notifier.dart';
@@ -17,6 +18,7 @@ import '../settings/app_settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/match_alternatives_dialog.dart';
+import 'combination_history_screen.dart';
 import 'match_board_screen.dart';
 import '../widgets/match_history_widgets.dart';
 
@@ -300,6 +302,15 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
             await _showSwapSourceSelector(session);
           } else if (value == 'copy_session' && session != null) {
             await _copySession(session);
+          } else if (value == 'combination_rankings') {
+            await Navigator.of(context).push<void>(MaterialPageRoute(
+              builder: (_) => CombinationHistoryScreen(
+                history: CombinationHistory(
+                  _sessionNotifier.sessions,
+                  _playerNotifier.players,
+                ),
+              ),
+            ));
           } else if (value == 'clear_history') {
             await _showClearConfirm(context);
           } else if (value == 'delete_session') {
@@ -326,6 +337,13 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                     title: Text('組み合わせをコピー'),
                   ),
                 ),
+              const PopupMenuItem(
+                value: 'combination_rankings',
+                child: ListTile(
+                  leading: Icon(Icons.leaderboard_outlined),
+                  title: Text('組み合わせランキング'),
+                ),
+              ),
               const PopupMenuItem(
                 value: 'delete_session',
                 child: ListTile(
