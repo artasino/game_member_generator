@@ -80,7 +80,8 @@ class MatchRotationService {
     var normal =
         plan.normal == null ? baseline : await arrange(plan.normal!.playerIds);
     // 休みの調整後にもう一つだけ候補を配置し、実際の4人組で比較する。
-    if (preferredPlayerIds != null) {
+    if (preferredPlayerIds != null &&
+        !RosterVariety.protectsMixedAllocation(pool, matchTypes)) {
       final currentIds = _playingIds(normal.games);
       final refined = RosterVariety.refine(
         pool,

@@ -8,6 +8,13 @@ import '../entities/player_with_stats.dart';
 
 /// 同じ出場優先度の選手間で、同じコートに入る相手の幅を広げる。
 class RosterVariety {
+  static bool protectsMixedAllocation(
+          PlayerStatsPool pool, List<MatchType> types) =>
+      types.contains(MatchType.mixedDoubles) ||
+      pool.active.arrived.filterAvailable().all.any((p) =>
+          p.player.mixedPartnerId != null ||
+          (p.stats.typeCounts[MatchType.mixedDoubles] ?? 0) > 0);
+
   static Set<String> refine(PlayerStatsPool pool, List<MatchType> types,
       Set<String> selected, Set<String> forcedRest,
       {int maxPasses = 3}) {
@@ -19,6 +26,19 @@ class RosterVariety {
     if (available.length <= selected.length ||
         !available.any((p) => p.stats.totalMatches > 0)) {
       return selected;
+    }
+    // 混合の呼び寄せと種目別の配分が絡む場合、同席だけで交換を重ねない。
+    final protectMixed = protectsMixedAllocation(pool, types);
+    final protectedIds = <String>{};
+    if (protectMixed) {
+      for (final p in available) {
+        for (final partner in [
+          p.player.sameGenderPartnerId,
+          p.player.mixedPartnerId,
+        ]) {
+          if (partner != null) protectedIds.addAll([p.id, partner]);
+        }
+      }
     }
     final byId = {for (final p in available) p.id: p};
     final exclusions = <String, Set<String>>{};
@@ -68,6 +88,8 @@ class RosterVariety {
     }
 
     bool samePriority(PlayerWithStats a, PlayerWithStats b) =>
+        !protectedIds.contains(a.id) &&
+        !protectedIds.contains(b.id) &&
         a.player.gender == b.player.gender &&
         a.stats.firstArrivalRound == b.stats.firstArrivalRound &&
         a.stats.consecutiveRests == b.stats.consecutiveRests &&
@@ -164,7 +186,9 @@ class RosterVariety {
     }
 
     var roster = selected;
-    for (var pass = 0; pass < maxPasses; pass++) {
+    for (var pass = 0;
+        pass < (protectMixed ? min(1, maxPasses) : maxPasses);
+        pass++) {
       final improved = improve(roster);
       if (identical(improved, roster)) break;
       roster = improved;
