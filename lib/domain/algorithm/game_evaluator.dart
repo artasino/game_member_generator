@@ -4,9 +4,13 @@ import 'package:game_member_generator/domain/algorithm/penalty_weights.dart';
 import 'package:game_member_generator/domain/algorithm/session_score.dart';
 
 import '../entities/game.dart';
+import '../entities/gender.dart';
 import '../entities/match_type.dart';
+import '../entities/player_stats_pool.dart';
 import '../entities/player_with_stats.dart';
 import '../entities/team.dart';
+
+typedef _CourtSlot = ({List<PlayerWithStats> roster, int index});
 
 /// evaluate which game member is better by given players
 class GameEvaluator {
@@ -84,24 +88,9 @@ class GameEvaluator {
       }
       (courtsByType[type] ??= []).add(roster);
     }
-    final rosters = {
-      for (final entry in courtsByType.entries)
-        entry.key: _keepFixedPairsOnSameCourt(entry.key, entry.value).iterator,
-    };
-    for (final type in matchTypes) {
-      final courts = rosters[type]!..moveNext();
-      final roster = courts.current;
-      final GameScore gameScore;
-      if (type == MatchType.mixedDoubles) {
-        gameScore = getBestMixedGame(
-          type,
-          roster.take(2).toList(),
-          roster.skip(2).toList(),
-        );
-      } else {
-        gameScore = getBestGameForFour(type, roster);
-      }
-      if (type == MatchType.fixedDoubles) {
+    _bringSelectedPartnersIntoMixed(courtsByType);
+    for (final gameScore in _assignTeams(matchTypes, courtsByType)) {
+      if (gameScore.game.type == MatchType.fixedDoubles) {
         score += PenaltyWeights.typeImbalance * 2;
       }
       score += gameScore.score;
@@ -109,6 +98,148 @@ class GameEvaluator {
     }
 
     return SessionScore(score, bestGames);
+  }
+
+  /// Assigns selected fixed pairs to mixed doubles after a roster change.
+  List<Game> prioritizeMixedPairs(
+    List<Game> games,
+    Set<String> preferredMixedIds,
+    PlayerStatsPool pool,
+  ) {
+    if (preferredMixedIds.isEmpty) return games;
+
+    final stats = {for (final player in pool.all) player.id: player};
+    final pairedIds = <String>{};
+    for (final game in games) {
+      if (game.type != MatchType.mixedDoubles) continue;
+      for (final team in [game.teamA, game.teamB]) {
+        final a = stats[team.player1.id];
+        final b = stats[team.player2.id];
+        if (a != null && b != null && _isFixedPair(a, b, game.type)) {
+          pairedIds.addAll([a.id, b.id]);
+        }
+      }
+    }
+    if (pairedIds.containsAll(preferredMixedIds)) return games;
+
+    final courtsByType = <MatchType, List<List<PlayerWithStats>>>{};
+    for (final game in games) {
+      final roster = [
+        stats[game.teamA.player1.id]!,
+        stats[game.teamA.player2.id]!,
+        stats[game.teamB.player1.id]!,
+        stats[game.teamB.player2.id]!,
+      ];
+      if (game.type == MatchType.mixedDoubles) {
+        roster.sort(
+            (a, b) => a.player.gender.index.compareTo(b.player.gender.index));
+      }
+      (courtsByType[game.type] ??= []).add(roster);
+    }
+    _bringSelectedPartnersIntoMixed(courtsByType, preferredMixedIds);
+    return [
+      for (final score in _assignTeams(
+        games.map((game) => game.type),
+        courtsByType,
+      ))
+        preferRecentPartnerVariety(score.game, stats),
+    ];
+  }
+
+  Iterable<GameScore> _assignTeams(
+    Iterable<MatchType> matchTypes,
+    Map<MatchType, List<List<PlayerWithStats>>> courtsByType,
+  ) sync* {
+    final rosters = {
+      for (final entry in courtsByType.entries)
+        entry.key: _keepFixedPairsOnSameCourt(entry.key, entry.value).iterator,
+    };
+    for (final type in matchTypes) {
+      final courts = rosters[type]!..moveNext();
+      final roster = courts.current;
+      yield type == MatchType.mixedDoubles
+          ? getBestMixedGame(
+              type, roster.take(2).toList(), roster.skip(2).toList())
+          : getBestGameForFour(type, roster);
+    }
+  }
+
+  void _bringSelectedPartnersIntoMixed(
+    Map<MatchType, List<List<PlayerWithStats>>> courtsByType, [
+    Set<String> preferredMixedIds = const {},
+  ]) {
+    const mixedType = MatchType.mixedDoubles;
+    final mixedCourts = courtsByType[mixedType];
+    if (mixedCourts == null || courtsByType.length == 1) return;
+    final mixedPlayers = {
+      for (final roster in mixedCourts)
+        for (final player in roster) player.id: player,
+    };
+    if (preferredMixedIds.isEmpty &&
+        mixedPlayers.values.every((p) => p.player.mixedPartnerId == null)) {
+      return;
+    }
+
+    final positions = <String, _CourtSlot>{
+      for (final courts in courtsByType.values)
+        for (final roster in courts)
+          for (var index = 0; index < roster.length; index++)
+            roster[index].id: (roster: roster, index: index),
+    };
+    final lockedIds = <String>{};
+    final incoming = <_CourtSlot>[];
+
+    void reservePair(PlayerWithStats player) {
+      if (lockedIds.length >= mixedCourts.length * 4 ||
+          lockedIds.contains(player.id)) {
+        return;
+      }
+      final partnerSlot = positions[player.player.mixedPartnerId];
+      if (partnerSlot == null) return;
+      final partner = partnerSlot.roster[partnerSlot.index];
+      if (!_isFixedPair(player, partner, mixedType)) return;
+
+      lockedIds.addAll([player.id, partner.id]);
+      if (!mixedPlayers.containsKey(player.id)) {
+        incoming.add(positions[player.id]!);
+      }
+      if (!mixedPlayers.containsKey(partner.id)) incoming.add(partnerSlot);
+    }
+
+    // Explicitly requested pairs take precedence after a rest-to-play swap.
+    for (final id in preferredMixedIds) {
+      final slot = positions[id];
+      if (slot == null) continue;
+      final player = slot.roster[slot.index];
+      if (preferredMixedIds.contains(player.player.mixedPartnerId)) {
+        reservePair(player);
+      }
+    }
+    // Reserve all pairs already in mixed doubles before adding split pairs.
+    for (final player in mixedPlayers.values) {
+      if (mixedPlayers.containsKey(player.player.mixedPartnerId)) {
+        reservePair(player);
+      }
+    }
+    for (final player in mixedPlayers.values) {
+      reservePair(player);
+    }
+    if (incoming.isEmpty) return;
+
+    final replaceable = <Gender, List<_CourtSlot>>{};
+    for (final player in mixedPlayers.values) {
+      if (!lockedIds.contains(player.id)) {
+        (replaceable[player.player.gender] ??= []).add(positions[player.id]!);
+      }
+    }
+    // An admitted pair reserves one slot per gender. Replace only unlocked
+    // players of that gender so each court's capacity and composition hold.
+    for (final outside in incoming) {
+      final partner = outside.roster[outside.index];
+      final inside = replaceable[partner.player.gender]!.removeLast();
+      outside.roster[outside.index] = inside.roster[inside.index];
+      inside.roster[inside.index] = partner;
+    }
   }
 
   String? _fixedPartnerId(PlayerWithStats player, MatchType type) =>

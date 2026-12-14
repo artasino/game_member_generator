@@ -2,6 +2,8 @@ import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 
+import '../algorithm/game_evaluator.dart';
+import '../entities/game.dart';
 import '../entities/match_type.dart';
 import '../entities/player_stats_pool.dart';
 import 'match_making_service.dart';
@@ -39,14 +41,7 @@ class MatchRotationService {
       selectedPlayerIds: preferredPlayerIds,
     );
     final pool = playerStats.active;
-    final baselineIds = {
-      for (final game in baseline.games) ...[
-        game.teamA.player1.id,
-        game.teamA.player2.id,
-        game.teamB.player1.id,
-        game.teamB.player2.id,
-      ],
-    };
+    final baselineIds = _playingIds(baseline.games);
 
     final fixedMaleCount = preferredPlayerIds == null
         ? null
@@ -79,7 +74,34 @@ class MatchRotationService {
       );
     }
 
-    final normal = plan.normal == null ? baseline : await arrange(plan.normal!);
+    var normal = plan.normal == null ? baseline : await arrange(plan.normal!);
+    final mixedGames =
+        normal.games.where((game) => game.type == MatchType.mixedDoubles);
+    final mixedIds = _playingIds(mixedGames);
+    final pairedMixedIds = _pairedMixedIds(mixedGames);
+    final recall = RestRotationPlanner().planMixedPairRecall(
+      matchTypes: matchTypes,
+      pool: pool,
+      playingIds: plan.normal?.playerIds ?? baselineIds,
+      mixedIds: mixedIds,
+      pairedMixedIds: pairedMixedIds,
+      forcedRestIds: forcedRestIds,
+      fixedMaleCount: fixedMaleCount,
+    );
+    if (recall != null) {
+      final recalled = await arrange(recall.selection);
+      final games = GameEvaluator().prioritizeMixedPairs(
+        recalled.games,
+        recall.requiredMixedIds,
+        pool,
+      );
+      if (_pairedMixedIds(games).containsAll(recall.requiredMixedIds)) {
+        normal = MatchGenerationResult(
+          games: games,
+          restingPlayers: recalled.restingPlayers,
+        );
+      }
+    }
     final exception = offerException ? plan.exception : null;
     return (
       normal: normal,
@@ -87,6 +109,27 @@ class MatchRotationService {
       exception: exception,
     );
   }
+
+  static Set<String> _playingIds(Iterable<Game> games) => {
+        for (final game in games) ...[
+          game.teamA.player1.id,
+          game.teamA.player2.id,
+          game.teamB.player1.id,
+          game.teamB.player2.id,
+        ],
+      };
+
+  static Set<String> _pairedMixedIds(Iterable<Game> games) => {
+        for (final game in games)
+          if (game.type == MatchType.mixedDoubles)
+            for (final team in [game.teamA, game.teamB])
+              if (team.player1.mixedPartnerId == team.player2.id &&
+                  team.player2.mixedPartnerId == team.player1.id &&
+                  team.player1.gender != team.player2.gender) ...[
+                team.player1.id,
+                team.player2.id,
+              ],
+      };
 
   static Future<({RotationSelection? normal, RotationSelection? exception})>
       _planRotation(
