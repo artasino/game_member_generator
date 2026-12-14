@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:game_member_generator/domain/entities/player.dart';
 import 'package:game_member_generator/domain/entities/player_stats_pool.dart';
 
+import '../algorithm/automatic_match_constraints.dart';
 import '../algorithm/match_algorithm.dart';
 import '../entities/game.dart';
 import '../entities/match_type.dart';
@@ -89,6 +90,15 @@ class MatchMakingService {
 
     final games = gameDtos.map((dto) => dto.toDomain()).toList(growable: false);
 
+    final error = AutomaticMatchConstraints.assignmentError(
+      games: games,
+      types: matchTypes,
+      eligible: {
+        for (final p in activePool.filterAvailable().all) p.id: p.player
+      },
+    );
+    if (error != null) throw StateError(error);
+
     final playingPlayerIds = games
         .expand(
           (game) => [
@@ -100,10 +110,6 @@ class MatchMakingService {
         )
         .toSet();
 
-    if (games.length != matchTypes.length ||
-        playingPlayerIds.length != games.length * 4) {
-      throw StateError('重複のない出場者で試合を作成できませんでした。');
-    }
     if (requiredIds != null &&
         (playingPlayerIds.length != requiredIds.length ||
             !playingPlayerIds.containsAll(requiredIds))) {
@@ -230,7 +236,6 @@ class _MatchGenerationInputDto {
           entry.key.index.toString(): entry.value,
       },
       'expectedMixed': stats.expectedMixed,
-      'partnerOpportunities': stats.partnerOpportunities,
       'quartetWeights': stats.quartetWeights,
       'partnerCounts': stats.partnerCounts,
       'recentPartnerWeights': stats.recentPartnerWeights,
@@ -257,15 +262,13 @@ class _MatchGenerationInputDto {
           MatchType.values[int.parse(entry.key)]: entry.value! as int,
       },
       expectedMixed: dto['expectedMixed'] as double?,
-      partnerOpportunities:
-          Map<String, int>.from(dto['partnerOpportunities']! as Map),
       quartetWeights: Map<String, int>.from(dto['quartetWeights']! as Map),
       partnerCounts: Map<String, int>.from(dto['partnerCounts']! as Map),
       recentPartnerWeights:
           Map<String, int>.from(dto['recentPartnerWeights']! as Map),
       opponentCounts: Map<String, int>.from(dto['opponentCounts']! as Map),
       recentOpponentWeights:
-          Map<String, int>.from(dto['recentOpponentWeights']! as Map),
+          Map<String, double>.from(dto['recentOpponentWeights']! as Map),
       recentRestTogetherWeights:
           Map<String, int>.from(dto['recentRestTogetherWeights']! as Map),
       restTogetherCounts:

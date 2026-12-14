@@ -81,6 +81,14 @@ def read_runs(path):
     return runs
 
 
+SAME_COURT_METRICS = {
+    gender + "SameCourt" + suffix
+    for gender in ("male", "female", "cross", "all")
+    for suffix in ("EligiblePairs", "CoverageAuc", "FinalCoverage", "Complete",
+                   "FirstCompleteRound", "CountSpread", "Mean", "StdDev")
+}
+
+
 def matched_groups(before, after):
     if before.keys() != after.keys():
         raise ValueError(
@@ -93,6 +101,10 @@ def matched_groups(before, after):
         updated = after[key]
         if original["rounds"] != updated["rounds"]:
             raise ValueError(f"Differing round counts for {key}")
+        # v3.28.0 predates the same-court metrics. Accept only the complete
+        # extension and keep strict comparison for all pre-existing metrics.
+        if updated.keys() - original.keys() == SAME_COURT_METRICS:
+            updated = {k: v for k, v in updated.items() if k not in SAME_COURT_METRICS}
         if original.keys() != updated.keys():
             raise ValueError(f"Differing metrics for {key}")
         group = groups[key[0]]
@@ -109,8 +121,18 @@ def compare(before, after):
     print("scenario\tmetric\tbefore mean\tafter mean\tdelta")
     for scenario, group in groups.items():
         for metric in sorted(group[0][0].keys() - {"courts", "fingerprint"}):
-            before_mean = mean(original[metric] for original, _ in group)
-            after_mean = mean(updated[metric] for _, updated in group)
+            # Zero denotes incomplete coverage, not an instant completion.
+            def metric_mean(rows):
+                values = [row[metric] for row in rows]
+                if metric.endswith("SameCourtFirstCompleteRound"):
+                    values = [v for v in values if v > 0]
+                return mean(values) if values else None
+
+            before_mean = metric_mean(original for original, _ in group)
+            after_mean = metric_mean(updated for _, updated in group)
+            if before_mean is None or after_mean is None:
+                print(f"{scenario}\t{metric}\t{before_mean}\t{after_mean}\tn/a")
+                continue
             print(f"{scenario}\t{metric}\t{before_mean:.9g}\t{after_mean:.9g}\t{after_mean - before_mean:+.9g}")
         changes = {
             metric: sum(original[metric] != updated[metric] for original, updated in group)

@@ -2,6 +2,7 @@ import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 
+import '../algorithm/automatic_match_constraints.dart';
 import '../algorithm/game_evaluator.dart';
 import '../entities/game.dart';
 import '../entities/match_type.dart';
@@ -94,7 +95,18 @@ class MatchRotationService {
         recall.requiredMixedIds,
         pool,
       );
-      if (_pairedMixedIds(games).containsAll(recall.requiredMixedIds)) {
+      final eligible = {
+        for (final player in pool.filterAvailable().all)
+          if (recall.selection.playerIds.contains(player.id))
+            player.id: player.player,
+      };
+      final error = AutomaticMatchConstraints.assignmentError(
+        games: games,
+        types: matchTypes,
+        eligible: eligible,
+      );
+      if (error == null &&
+          _pairedMixedIds(games).containsAll(recall.requiredMixedIds)) {
         normal = MatchGenerationResult(
           games: games,
           restingPlayers: recalled.restingPlayers,
@@ -121,9 +133,11 @@ class MatchRotationService {
         for (final game in games)
           if (game.type == MatchType.mixedDoubles)
             for (final team in [game.teamA, game.teamB])
-              if (team.player1.mixedPartnerId == team.player2.id &&
-                  team.player2.mixedPartnerId == team.player1.id &&
-                  team.player1.gender != team.player2.gender) ...[
+              if (AutomaticMatchConstraints.isFixedPair(
+                team.player1,
+                team.player2,
+                game.type,
+              )) ...[
                 team.player1.id,
                 team.player2.id,
               ],

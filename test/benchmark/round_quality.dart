@@ -20,6 +20,12 @@ class RoundQuality {
   final _fixedMixedIds = <String>{};
   final _teammates = <(String, String)>{};
   final _opponents = <(String, String)>{};
+  final _sameCourtPairs = {
+    for (final group in ['male', 'female', 'cross'])
+      group: <(String, String), int>{},
+  };
+  final _firstSameCourtRound = <(String, String), int>{};
+  final _roundIndices = <int>[];
   final _quartets = <String>{};
   final _twoRoundsAgo = <Gender, Set<String>>{};
   final _alternatingRepeats = <Gender, int>{};
@@ -36,6 +42,7 @@ class RoundQuality {
 
   void add(Session session, List<Player> roster) {
     _rounds++;
+    _roundIndices.add(session.index);
     final available = {
       for (final player in roster)
         if (player.isActive &&
@@ -51,6 +58,20 @@ class RoundQuality {
     };
     final playingTypes = <String, MatchType>{};
     final mixedTeammates = <(String, String)>{};
+    final eligiblePairs = <(String, String), String>{};
+    final attendees = available.values.toList();
+    for (var i = 0; i < attendees.length; i++) {
+      final a = attendees[i];
+      for (final b in attendees.skip(i + 1)) {
+        if (a.excludedPartnerId == b.id || b.excludedPartnerId == a.id) {
+          continue;
+        }
+        final pair = _pair(a.id, b.id);
+        final group = a.gender == b.gender ? a.gender.name : 'cross';
+        eligiblePairs[pair] = group;
+        _sameCourtPairs[group]!.putIfAbsent(pair, () => 0);
+      }
+    }
     for (final game in session.games) {
       final teams = [
         [game.teamA.player1.id, game.teamA.player2.id],
@@ -58,6 +79,15 @@ class RoundQuality {
       ];
       final quartet = [...teams[0], ...teams[1]]..sort();
       if (!_quartets.add(quartet.join('\u0000'))) _repeatedQuartets++;
+      for (var i = 0; i < quartet.length; i++) {
+        for (final b in quartet.skip(i + 1)) {
+          final pair = (quartet[i], b);
+          final group = eligiblePairs[pair];
+          if (group == null) continue;
+          _sameCourtPairs[group]!.update(pair, (count) => count + 1);
+          _firstSameCourtRound.putIfAbsent(pair, () => _rounds);
+        }
+      }
 
       for (final team in teams) {
         final pair = _pair(team.first, team.last);
@@ -251,6 +281,39 @@ class RoundQuality {
       for (final gender in Gender.values)
         '${gender.name}TwoRoundRepeats': _alternatingRepeats[gender] ?? 0,
       'sameGenderRosterRepeats': _sameGenderRosterRepeats,
+      for (final entry in _sameCourtPairs.entries)
+        ..._sameCourtReport(entry.key, entry.value),
+      ..._sameCourtReport(
+          'all', {for (final counts in _sameCourtPairs.values) ...counts}),
+    };
+  }
+
+  Map<String, Object> _sameCourtReport(
+      String group, Map<(String, String), int> counts) {
+    final average = _mean(counts.values.map((n) => n.toDouble()));
+    final variance =
+        _mean(counts.values.map((n) => (n - average) * (n - average)));
+    final firstRounds = counts.keys.map((pair) => _firstSameCourtRound[pair]);
+    final covered = firstRounds.whereType<int>().toList();
+    final complete = counts.isNotEmpty && covered.length == counts.length;
+    final prefix = '${group}SameCourt';
+    // Each pair contributes to cumulative coverage from its first meeting
+    // through the final round, using the full session's attendance denominator.
+    final area = covered.fold(0, (sum, first) => sum + _rounds - first + 1);
+    return {
+      '${prefix}Mean': average,
+      '${prefix}StdDev': sqrt(variance),
+      '${prefix}EligiblePairs': counts.length,
+      '${prefix}CoverageAuc':
+          counts.isEmpty ? 0 : area / (_rounds * counts.length),
+      '${prefix}FinalCoverage':
+          counts.isEmpty ? 0 : covered.length / counts.length,
+      '${prefix}Complete': complete ? 1 : 0,
+      '${prefix}FirstCompleteRound':
+          complete ? _roundIndices[covered.reduce(max) - 1] : 0,
+      '${prefix}CountSpread': counts.isEmpty
+          ? 0
+          : counts.values.reduce(max) - counts.values.reduce(min),
     };
   }
 

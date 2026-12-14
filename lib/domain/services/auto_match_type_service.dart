@@ -8,6 +8,13 @@ import '../entities/player_with_stats.dart';
 import 'attendance_quality.dart';
 
 typedef _Counts = ({int men, int women});
+typedef _TypeOption = ({
+  List<MatchType> types,
+  _AttendanceOption option,
+  int preferred,
+  int mixed,
+  int order,
+});
 
 sealed class AutoMatchReason {
   final List<MatchType> comparedTypes;
@@ -133,73 +140,85 @@ class AutoMatchTypeService {
     int courtCount,
     AutoCourtPolicy policy, {
     Set<String> forcedRestIds = const {},
+    int Function(AutoMatchRecommendation, AutoMatchRecommendation)?
+        compareAssignments,
   }) {
     final attendance = _Attendance(pool, courtCount * 4, forcedRestIds);
     for (var courts = courtCount; courts > 0; courts--) {
-      List<MatchType> bestTypes = [];
-      _AttendanceOption? best;
-      _AttendanceOption? runnerUp;
-      List<MatchType> runnerUpTypes = [];
-      var bestPreferred = -1;
-      var bestMixedCount = 0;
+      final candidates = <_TypeOption>[];
       for (var md = 0; md <= courts; md++) {
         for (var wd = 0; wd <= courts - md; wd++) {
           for (var xd = 0; xd <= courts - md - wd; xd++) {
-            if (!policy.allows(md: md, wd: wd, xd: xd)) {
-              continue;
-            }
-            final fd = courts - md - wd - xd;
-            final preferred = switch (policy) {
-              AutoCourtPolicy.mix => xd,
-              AutoCourtPolicy.genderSeparated => md + wd,
-              AutoCourtPolicy.balance => md + wd + xd,
-            };
-            if (preferred < bestPreferred) continue;
+            if (!policy.allows(md: md, wd: wd, xd: xd)) continue;
             final option = attendance.bestFor(
               courts * 4,
               md * 4 + xd * 2,
               wd * 4 + xd * 2,
             );
             if (option == null) continue;
-            final order = best == null ? -1 : attendance.compare(option, best);
-            final fewerMixedOnTie = policy == AutoCourtPolicy.balance &&
-                order == 0 &&
-                xd < bestMixedCount;
-            final types = [
-              ...List.filled(wd, MatchType.femaleDoubles),
-              ...List.filled(xd, MatchType.mixedDoubles),
-              ...List.filled(md, MatchType.maleDoubles),
-              ...List.filled(fd, MatchType.fixedDoubles),
-            ];
-            if (preferred > bestPreferred || order < 0 || fewerMixedOnTie) {
-              // Only compare alternatives that use the same number of
-              // courts and respect the selected policy to the same degree.
-              runnerUp = preferred == bestPreferred ? best : null;
-              runnerUpTypes = bestTypes;
-              best = option;
-              bestPreferred = preferred;
-              bestMixedCount = xd;
-              bestTypes = types;
-            } else if (runnerUp == null ||
-                attendance.compare(option, runnerUp) < 0) {
-              runnerUp = option;
-              runnerUpTypes = types;
-            }
+            candidates.add((
+              types: [
+                ...List.filled(wd, MatchType.femaleDoubles),
+                ...List.filled(xd, MatchType.mixedDoubles),
+                ...List.filled(md, MatchType.maleDoubles),
+                ...List.filled(courts - md - wd - xd, MatchType.fixedDoubles),
+              ],
+              option: option,
+              preferred: switch (policy) {
+                AutoCourtPolicy.mix => xd,
+                AutoCourtPolicy.genderSeparated => md + wd,
+                AutoCourtPolicy.balance => md + wd + xd,
+              },
+              mixed: xd,
+              order: candidates.length,
+            ));
           }
         }
       }
-      if (best != null) {
+      if (candidates.isEmpty) continue;
+      int comparePriority(_TypeOption a, _TypeOption b) {
+        final preferred = b.preferred.compareTo(a.preferred);
+        if (preferred != 0) return preferred;
+        final fairness = attendance.compare(a.option, b.option);
+        if (fairness != 0) return fairness;
+        return policy == AutoCourtPolicy.balance
+            ? a.mixed.compareTo(b.mixed)
+            : 0;
+      }
+
+      candidates.sort((a, b) {
+        final priority = comparePriority(a, b);
+        return priority != 0 ? priority : a.order.compareTo(b.order);
+      });
+      AutoMatchRecommendation recommendation(int index) {
+        final candidate = candidates[index];
+        final compared =
+            candidates.length < 2 ? null : candidates[index == 0 ? 1 : 0];
         return AutoMatchRecommendation._(
-          matchTypes: bestTypes,
-          option: best,
-          reason: runnerUp == null
+          matchTypes: candidate.types,
+          option: candidate.option,
+          reason: compared == null || compared.preferred != candidate.preferred
               ? null
-              : attendance.explain(best, runnerUp, runnerUpTypes),
+              : attendance.explain(
+                  candidate.option, compared.option, compared.types),
           attendance: attendance,
           pool: pool,
           forcedRestIds: forcedRestIds,
         );
       }
+
+      var best = recommendation(0);
+      if (compareAssignments != null) {
+        const assignmentPreviewLimit = 4;
+        for (var i = 1;
+            i < candidates.length && i < assignmentPreviewLimit;
+            i++) {
+          if (comparePriority(candidates.first, candidates[i]) != 0) break;
+          final candidate = recommendation(i);
+          if (compareAssignments(candidate, best) < 0) best = candidate;
+        }
+      }
+      return best;
     }
     return null;
   }

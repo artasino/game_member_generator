@@ -106,6 +106,45 @@ void main() {
     expect(
         score,
         4 * (PenaltyWeights.typeImbalance + PenaltyWeights.sameTypeAsPrevious) +
-            6 * PenaltyWeights.quartetRepeat);
+            6 * PenaltyWeights.quartetRepeat +
+            6 * 2 * PenaltyWeights.sameCourt * 3 / 4);
+  });
+
+  test('同じコートの履歴は味方と対戦を同じ1回として数え、重複が少ない配置を優先する', () {
+    final players = List.generate(7,
+        (i) => Player(id: '$i', name: '$i', yomigana: '', gender: Gender.male));
+    Game game(int b, int c, int d) => Game(MatchType.fixedDoubles,
+        Team(players[0], players[b]), Team(players[c], players[d]));
+    final history = game(1, 2, 3);
+    double cost(int id, int rounds) {
+      final pool =
+          PlayerStatsCalculator().buildPool(allPlayers: players, sessions: [
+        for (var i = 1; i <= rounds; i++) Session(i, [history])
+      ]);
+      return GameEvaluator().calculateGameDiversityPenalty(
+          game(id, 5, 6), {for (final p in pool.all) p.id: p});
+    }
+
+    expect(cost(4, 1), 0);
+    expect(cost(1, 1), cost(2, 1));
+    expect(cost(1, 1), greaterThan(0));
+    expect(cost(1, 2), greaterThan(cost(1, 1)));
+    expect(cost(1, 2) - cost(1, 1), lessThan(cost(1, 1)));
+  });
+
+  test('3回前の対戦はその後に同じ種目に出た回数で重みを下げる', () {
+    final players = List.generate(8,
+        (i) => Player(id: '$i', name: '$i', yomigana: '', gender: Gender.male));
+    Game game(int a, int b, int c, int d) => Game(MatchType.maleDoubles,
+        Team(players[a], players[b]), Team(players[c], players[d]));
+    final pool =
+        PlayerStatsCalculator().buildPool(allPlayers: players, sessions: [
+      Session(1, [game(0, 1, 2, 3)]),
+      Session(2, [game(0, 2, 4, 5)]),
+      Session(3, [game(4, 5, 6, 7)])
+    ]);
+    final weights = pool.getPlayer('0').stats.recentOpponentWeights;
+    expect(weights['2'], closeTo(0.15, 1e-9));
+    expect(weights['3'], closeTo(0.3, 1e-9));
   });
 }

@@ -1,4 +1,3 @@
-import 'package:game_member_generator/domain/algorithm/game_evaluator.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_member_generator/domain/entities/game.dart';
 import 'package:game_member_generator/domain/entities/gender.dart';
@@ -110,44 +109,6 @@ void main() {
     expect(pool.getPlayer('p4').stats.expectedMixed, 1);
     expect(pool.getPlayer('p6').stats.expectedMixed, 1);
     expect(pool.getPlayer('p0').stats.expectedMixed, closeTo(0.2, 1e-8));
-  });
-
-  test('混合の機会は異性のみ。固定ペア、休憩、FDは自由に組める機会から除く', () {
-    final a = players[0].copyWith(mixedPartnerId: 'p6');
-    final b = players[6].copyWith(mixedPartnerId: 'p0');
-    final history = Session(1, [
-      Game(MatchType.mixedDoubles, Team(a, b), Team(players[2], players[7])),
-      game(MatchType.mixedDoubles, 3, 8, 4, 9),
-      game(MatchType.fixedDoubles, 1, 5, 10, 11),
-    ]);
-    final pool =
-        PlayerStatsCalculator().buildPool(allPlayers: players, sessions: [
-      history,
-      Session(2, [one], restingPlayers: [players[7]])
-    ]);
-    expect(pool.getPlayer('p7').stats.partnerOpportunities,
-        {'p2': 1, 'p3': 1, 'p4': 1});
-    expect(pool.getPlayer('p6').stats.partnerOpportunities, isEmpty);
-    expect(pool.getPlayer('p5').stats.partnerOpportunities, isEmpty);
-  });
-
-  test('未経験同士なら、同じ種目に出る機会が少なかったペアを優先', () {
-    // 0と3は別コート。どちらの案にも対戦の重複はない。
-    final men = players.map((p) => p.copyWith(gender: Gender.male)).toList();
-    Game doubles(int a, int b, int c, int d) =>
-        Game(md, Team(men[a], men[b]), Team(men[c], men[d]));
-    final pool = PlayerStatsCalculator().buildPool(allPlayers: men, sessions: [
-      Session(1, [doubles(0, 2, 4, 6), doubles(3, 7, 8, 9)])
-    ]);
-    final stats = {for (final p in pool.all) p.id: p};
-    final evaluator = GameEvaluator();
-    double score(Game g) => evaluator.calculateGameDiversityPenalty(g, stats);
-    final best = evaluator.getBestGameForFour(md, [
-      for (final i in [0, 3, 5, 1]) pool.getPlayer("p$i")
-    ]);
-    expect(best.game.teamA.player2.id, isNot("p3"));
-    expect(score(doubles(0, 5, 3, 1)), lessThan(score(doubles(0, 3, 5, 1))));
-    expect(score(doubles(0, 2, 5, 1)), greaterThan(score(doubles(0, 3, 5, 1))));
   });
 
   test('出場と種目で過不足の符号をそろえ、種目の補正だけを1回に制限する', () {

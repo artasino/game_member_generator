@@ -19,7 +19,13 @@ class StochasticCourtAssignmentAlgorithm
 
   final int? seed;
 
-  StochasticCourtAssignmentAlgorithm({required this.gameEvaluator, this.seed});
+  final int? iterationBudget;
+
+  StochasticCourtAssignmentAlgorithm({
+    required this.gameEvaluator,
+    this.seed,
+    this.iterationBudget,
+  });
 
   @override
   SessionScore searchBestAssignment({
@@ -119,7 +125,7 @@ class StochasticCourtAssignmentAlgorithm
         );
 
     return _StochasticSearch(
-      loopCount: AppConfig.loopCount,
+      loopCount: iterationBudget ?? AppConfig.loopCount,
       evaluate: (state) => _evaluate(state, types, previousMaleSelections,
           previousFemaleSelections, strongRestThreshold),
       initial: start(),
@@ -165,6 +171,8 @@ class StochasticCourtAssignmentAlgorithm
 
 /// 確率的な探索の途中状態。1回ずつ進められるので、途中で区切って再開できる。
 class _StochasticSearch {
+  static const _cycleInterval = 16;
+
   _StochasticSearch({
     required this.loopCount,
     required SessionScore Function(AlgorithmsState) evaluate,
@@ -188,14 +196,21 @@ class _StochasticSearch {
   AlgorithmsState bestState;
   SessionScore bestSession;
   int _equalPositionSwaps = 0;
+  int _stepsSinceImprovement = 0;
 
   void step(int i) {
     // 再初期化も1評価として数え、同期・分割実行で同じ予算を使う。
     final restarting = loopCount >= 400 && i == loopCount ~/ 2;
-    final newState = restarting ? restart() : _state.copyWithSwap();
+    _stepsSinceImprovement++;
+    final tryCycle = loopCount >= 400 &&
+        i > loopCount ~/ 2 &&
+        _stepsSinceImprovement % _cycleInterval == 0;
+    final newState =
+        restarting ? restart() : _state.copyWithSwap(tryCycle: tryCycle);
     final nextScore = _evaluate(newState);
 
     if (restarting || nextScore.score < _localBest.score) {
+      _stepsSinceImprovement = 0;
       _localBest = nextScore;
       _localState = _state = newState;
       _equalPositionSwaps = 0;
@@ -294,7 +309,18 @@ class AlgorithmsState {
       (!identical(selectedMales, next.selectedMales) ||
           !identical(selectedFemales, next.selectedFemales));
 
-  AlgorithmsState copyWithSwap() {
+  AlgorithmsState copyWithSwap({bool tryCycle = false}) {
+    if (tryCycle) {
+      final canCycleMales = selectedMales.length >= 3;
+      final canCycleFemales = selectedFemales.length >= 3;
+      if (canCycleMales && (!canCycleFemales || _random.nextBool())) {
+        return _copy(sMales: _cyclePositions(selectedMales));
+      }
+      if (canCycleFemales) {
+        return _copy(sFemales: _cyclePositions(selectedFemales));
+      }
+    }
+
     final isMale = _random.nextBool();
     final benchSwapProb = 0.2;
 
@@ -360,6 +386,21 @@ class AlgorithmsState {
     res[i1] = res[i2];
     res[i2] = temp;
     return res;
+  }
+
+  List<PlayerWithStats> _cyclePositions(List<PlayerWithStats> selected) {
+    final length = selected.length;
+    final first = _random.nextInt(length);
+    final secondOffset = 1 + _random.nextInt(length - 1);
+    var thirdOffset = 1 + _random.nextInt(length - 2);
+    if (thirdOffset >= secondOffset) thirdOffset++;
+    final second = (first + secondOffset) % length;
+    final third = (first + thirdOffset) % length;
+
+    return List<PlayerWithStats>.of(selected)
+      ..[first] = selected[third]
+      ..[second] = selected[first]
+      ..[third] = selected[second];
   }
 
   AlgorithmsState _copy({

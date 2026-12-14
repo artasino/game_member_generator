@@ -1,8 +1,11 @@
 import 'dart:convert';
 
+import 'package:collection/collection.dart';
+
 import '../entities/court_settings.dart';
 import '../entities/player_stats_pool.dart';
 import '../entities/session.dart';
+import 'auto_court_assignment_preview.dart';
 import 'auto_match_type_service.dart';
 import 'childcare_rotation_planner.dart';
 import 'match_alternative.dart';
@@ -24,6 +27,7 @@ class MatchGenerationPlanner {
   final MatchRotationService _rotation;
   final _matchTypes = const AutoMatchTypeService();
   final _childcare = const ChildcareRotationPlanner();
+  final _assignmentPreview = AutoCourtAssignmentPreview();
 
   AutoMatchRecommendation? recommendAutoCourts(
     PlayerStatsPool pool,
@@ -39,12 +43,13 @@ class MatchGenerationPlanner {
       policy: policy,
       specifiedRestIds: specifiedRestIds,
     );
-    if (plan != null) return plan.normal.recommendation;
-    return _matchTypes.recommend(
+    return _assignmentPreview.recommend(
       pool,
+      history,
       courts,
       policy,
-      forcedRestIds: specifiedRestIds,
+      forcedRestIds: plan?.normal.childcareIds ?? specifiedRestIds,
+      specifiedRestIds: specifiedRestIds,
     );
   }
 
@@ -55,7 +60,8 @@ class MatchGenerationPlanner {
     Set<String> forcedRestIds = const {},
   }) {
     if (recommendation != null &&
-        recommendation.forcedRestIds.containsAll(forcedRestIds) &&
+        const SetEquality<String>()
+            .equals(recommendation.forcedRestIds, forcedRestIds) &&
         recommendation.matches(pool, settings.matchTypes)) {
       return recommendation.playerIds;
     }
@@ -130,10 +136,33 @@ class MatchGenerationPlanner {
           )
         : null;
     final suggested = childcare?.normal;
+    final forcedRestIds = suggested?.childcareIds ?? specifiedRestIds;
+    final currentRecommendation = recommendation != null &&
+            recommendation.matches(pool, settings.matchTypes) &&
+            const SetEquality<String>().equals(
+              recommendation.forcedRestIds,
+              forcedRestIds,
+            )
+        ? recommendation
+        : null;
+    final automaticRecommendation = suggested == null
+        ? currentRecommendation
+        : currentRecommendation ??
+            _assignmentPreview.recommend(
+              pool,
+              history,
+              settings.matchTypes.length,
+              settings.autoCourtPolicy,
+              forcedRestIds: forcedRestIds,
+              specifiedRestIds: specifiedRestIds,
+            ) ??
+            suggested.recommendation;
     final normalSettings = suggested == null
         ? settings
-        : settings.copyWith(matchTypes: suggested.recommendation.matchTypes);
-    final forcedRestIds = suggested?.childcareIds ?? specifiedRestIds;
+        : settings.copyWith(
+            matchTypes: automaticRecommendation?.matchTypes ??
+                suggested.recommendation.matchTypes,
+          );
     // 手動で選んだ休む側も育児担当として残し、次の試合で交代できるようにする。
     final childcareIds = forcedRestIds;
     final configuration =
@@ -141,13 +170,12 @@ class MatchGenerationPlanner {
     final declined = declinedRotationConfiguration == configuration;
 
     final rotation = await _rotation.plan(
-      preferredPlayerIds: suggested?.recommendation.playerIds ??
-          _selectedPlayers(
-            normalSettings,
-            pool,
-            recommendation,
-            forcedRestIds: forcedRestIds,
-          ),
+      preferredPlayerIds: _selectedPlayers(
+        normalSettings,
+        pool,
+        automaticRecommendation ?? recommendation,
+        forcedRestIds: forcedRestIds,
+      ),
       matchTypes: normalSettings.matchTypes,
       playerStats: pool,
       forcedRestIds: forcedRestIds,
