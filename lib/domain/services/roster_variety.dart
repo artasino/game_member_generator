@@ -12,7 +12,9 @@ class RosterVariety {
         .where((p) => !forcedRest.contains(p.id))
         .toList();
     if (available.length <= selected.length ||
-        !available.any((p) => p.stats.totalMatches > 0)) return selected;
+        !available.any((p) => p.stats.totalMatches > 0)) {
+      return selected;
+    }
     final playing = available.where((p) => selected.contains(p.id)).toList();
     final bench = available.where((p) => !selected.contains(p.id)).toList();
     final linked = <String>{};
@@ -35,7 +37,9 @@ class RosterVariety {
             if (a.id == b.id ||
                 a.player.gender != b.player.gender ||
                 a.player.excludedPartnerId == b.id ||
-                b.player.excludedPartnerId == a.id) continue;
+                b.player.excludedPartnerId == a.id) {
+              continue;
+            }
             total += a.stats.courtNovelty(b.id);
             peers++;
           }
@@ -58,7 +62,9 @@ class RosterVariety {
             a.player.gender != b.player.gender ||
             a.stats.firstArrivalRound != b.stats.firstArrivalRound ||
             a.stats.consecutiveRests != b.stats.consecutiveRests ||
-            a.stats.appearanceBalance != b.stats.appearanceBalance) continue;
+            a.stats.appearanceBalance != b.stats.appearanceBalance) {
+          continue;
+        }
         var delta = 0.0;
         for (final other in playing) {
           if (other.id == a.id) continue;
