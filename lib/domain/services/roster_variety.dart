@@ -1,3 +1,4 @@
+import 'court_balance.dart';
 import '../entities/match_type.dart';
 import '../entities/player_stats_pool.dart';
 import '../entities/player_with_stats.dart';
@@ -29,6 +30,7 @@ class RosterVariety {
     }
     final mixed = types.contains(MatchType.mixedDoubles) ||
         types.contains(MatchType.fixedDoubles);
+    final balance = CourtBalance(available);
     final needs = <String, double>{};
     double need(PlayerWithStats a) => needs.putIfAbsent(a.id, () {
           var total = 0.0;
@@ -49,31 +51,62 @@ class RosterVariety {
       final same = a.player.gender == b.player.gender;
       if (!same && !mixed) return 0;
       return (same ? 2 : 1) *
-          a.stats.courtNovelty(b.id) *
+          (a.stats.courtNovelty(b.id) - 0.25 * balance.excess(a, b)) *
           (1 + need(a) + need(b));
     }
 
+    bool canSwap(PlayerWithStats a, PlayerWithStats b) =>
+        !linked.contains(b.id) &&
+        a.player.gender == b.player.gender &&
+        a.stats.firstArrivalRound == b.stats.firstArrivalRound &&
+        a.stats.consecutiveRests == b.stats.consecutiveRests &&
+        a.stats.appearanceBalance == b.stats.appearanceBalance;
+
+    final swaps = <(PlayerWithStats, PlayerWithStats, double)>[];
     var gain = 1e-9;
     var best = selected;
     for (final a in playing) {
       if (linked.contains(a.id)) continue;
       for (final b in bench) {
-        if (linked.contains(b.id) ||
-            a.player.gender != b.player.gender ||
-            a.stats.firstArrivalRound != b.stats.firstArrivalRound ||
-            a.stats.consecutiveRests != b.stats.consecutiveRests ||
-            a.stats.appearanceBalance != b.stats.appearanceBalance) {
-          continue;
-        }
+        if (!canSwap(a, b)) continue;
         var delta = 0.0;
         for (final other in playing) {
           if (other.id == a.id) continue;
           delta += potential(b, other) - potential(a, other);
         }
+        swaps.add((a, b, delta));
         if (delta > gain) {
           best = {...selected}
             ..remove(a.id)
             ..add(b.id);
+          gain = delta;
+        }
+      }
+    }
+    if (!identical(best, selected)) return best;
+
+    const maxDoubleSwapChecks = 4096;
+    var checks = 0;
+    for (var i = 0; i < swaps.length; i++) {
+      final (a, b, firstDelta) = swaps[i];
+      for (var j = i + 1; j < swaps.length; j++) {
+        if (checks++ == maxDoubleSwapChecks) return best;
+        final (c, d, secondDelta) = swaps[j];
+        if (a.id == c.id || b.id == d.id) continue;
+
+        // 各単独交換が数えた相手を、同時交換後の組み合わせに補正する。
+        final delta = firstDelta +
+            secondDelta -
+            (potential(b, c) - potential(a, c)) -
+            (potential(d, a) - potential(c, a)) +
+            potential(b, d) -
+            potential(a, c);
+        if (delta > gain) {
+          best = {...selected}
+            ..remove(a.id)
+            ..remove(c.id)
+            ..add(b.id)
+            ..add(d.id);
           gain = delta;
         }
       }

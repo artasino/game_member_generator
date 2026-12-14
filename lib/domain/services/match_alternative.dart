@@ -1,3 +1,4 @@
+import '../algorithm/penalty_weights.dart';
 import 'package:collection/collection.dart';
 
 import '../algorithm/game_evaluator.dart';
@@ -6,6 +7,7 @@ import '../entities/game.dart';
 import '../entities/match_type.dart';
 import '../entities/player_stats_pool.dart';
 import 'childcare_rotation_planner.dart';
+import 'court_balance.dart';
 import 'match_making_service.dart';
 import 'rotation_history.dart';
 
@@ -70,7 +72,7 @@ Set<String> _playingIds(Iterable<Game> games) => {
   int partnerRepeatReduction,
   double courtPenaltyReduction,
   int rosterRepeatReduction,
-  int opportunityBalanceReduction,
+  double balanceReduction,
 }) _compareAlternative(
   MatchGenerationOption normal,
   MatchGenerationResult alternative,
@@ -91,11 +93,7 @@ Set<String> _playingIds(Iterable<Game> games) => {
           rounds: player.stats.consecutiveRests + 1,
         ),
   ];
-  int opportunityBalance(Set<String> ids) => ids.fold(
-        0,
-        (sum, id) => sum + (byId[id]?.stats.appearanceBalance ?? 0),
-      );
-
+  final balance = CourtBalance(available);
   final evaluator = GameEvaluator();
   double diversityPenalty(Iterable<Game> games) => games.fold(
         0.0,
@@ -123,8 +121,8 @@ Set<String> _playingIds(Iterable<Game> games) => {
         diversityPenalty(alternative.games),
     rosterRepeatReduction:
         history.repetitions(normalIds) - history.repetitions(alternativeIds),
-    opportunityBalanceReduction:
-        opportunityBalance(normalIds) - opportunityBalance(alternativeIds),
+    balanceReduction: balance.cost(normal.result.games, byId) -
+        balance.cost(alternative.games, byId),
   );
 }
 
@@ -182,9 +180,11 @@ MatchAlternative? buildRotationAlternative({
   final quality = _compareAlternative(normal, generated, pool);
   if (quality.additionalRests.isEmpty ||
       !quality.rosterChanged ||
-      !(quality.courtPenaltyReduction > 0 ||
-          quality.rosterRepeatReduction > 0 ||
-          quality.opportunityBalanceReduction > 0)) {
+      !(quality.balanceReduction >= quality.additionalRests.length ||
+          quality.courtPenaltyReduction >=
+              PenaltyWeights.opponentRepeat * quality.additionalRests.length ||
+          (quality.rosterRepeatReduction > 0 &&
+              quality.balanceReduction >= 0))) {
     return null;
   }
 
