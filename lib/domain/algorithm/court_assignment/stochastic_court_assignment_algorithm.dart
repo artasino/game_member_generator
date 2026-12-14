@@ -107,21 +107,23 @@ class StochasticCourtAssignmentAlgorithm
       types.length * 4,
     );
 
-    final state = AlgorithmsState.initial(
-      random: Random(seed),
-      mustMales: mustMales,
-      candidateMales: candidateMales,
-      requiredMale: requiredMale,
-      mustFemales: mustFemales,
-      candidateFemales: candidateFemales,
-      requiredFemale: requiredFemale,
-    );
+    final random = Random(seed);
+    AlgorithmsState start() => AlgorithmsState.initial(
+          random: random,
+          mustMales: mustMales,
+          candidateMales: candidateMales,
+          requiredMale: requiredMale,
+          mustFemales: mustFemales,
+          candidateFemales: candidateFemales,
+          requiredFemale: requiredFemale,
+        );
 
     return _StochasticSearch(
       loopCount: AppConfig.loopCount,
       evaluate: (state) => _evaluate(state, types, previousMaleSelections,
           previousFemaleSelections, strongRestThreshold),
-      initial: state,
+      initial: start(),
+      restart: () => start().shuffled(),
     );
   }
 
@@ -167,10 +169,18 @@ class _StochasticSearch {
     required this.loopCount,
     required SessionScore Function(AlgorithmsState) evaluate,
     required AlgorithmsState initial,
+    required this.restart,
   })  : _evaluate = evaluate,
         _state = initial,
+        _localState = initial,
         bestState = initial,
-        bestSession = evaluate(initial);
+        bestSession = evaluate(initial) {
+    _localBest = bestSession;
+  }
+
+  final AlgorithmsState Function() restart;
+  late SessionScore _localBest;
+  AlgorithmsState _localState;
 
   final int loopCount;
   final SessionScore Function(AlgorithmsState) _evaluate;
@@ -180,22 +190,27 @@ class _StochasticSearch {
   int _equalPositionSwaps = 0;
 
   void step(int i) {
-    final newState = _state.copyWithSwap();
+    // 再初期化も1評価として数え、同期・分割実行で同じ予算を使う。
+    final restarting = loopCount >= 400 && i == loopCount ~/ 2;
+    final newState = restarting ? restart() : _state.copyWithSwap();
     final nextScore = _evaluate(newState);
 
-    if (nextScore.score < bestSession.score) {
-      bestSession = nextScore;
-      bestState = _state = newState;
+    if (restarting || nextScore.score < _localBest.score) {
+      _localBest = nextScore;
+      _localState = _state = newState;
       _equalPositionSwaps = 0;
+      if (nextScore.score >= bestSession.score) return;
+      bestSession = nextScore;
+      bestState = newState;
       dev.log('Best score: ${bestSession.score.toStringAsFixed(2)} at $i',
           name: "stochastic_algo");
-    } else if (nextScore.score == bestSession.score &&
+    } else if (nextScore.score == _localBest.score &&
         _state.isPositionSwap(newState)) {
       // Walk across equal layouts without changing the selected roster.
       _state = newState;
       if (++_equalPositionSwaps ==
           StochasticCourtAssignmentAlgorithm._maxEqualPositionSwaps) {
-        _state = bestState;
+        _state = _localState;
         _equalPositionSwaps = 0;
       }
     }
@@ -267,6 +282,11 @@ class AlgorithmsState {
     picked.addAll(sortedCandidates.take(needed));
     return picked;
   }
+
+  AlgorithmsState shuffled() => _copy(
+        sMales: [...selectedMales]..shuffle(_random),
+        sFemales: [...selectedFemales]..shuffle(_random),
+      );
 
   bool isPositionSwap(AlgorithmsState next) =>
       identical(benchMales, next.benchMales) &&

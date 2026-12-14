@@ -2,6 +2,14 @@ import 'match_type.dart';
 
 /// プレイヤーの出場統計を保持するドメインエンティティ
 class PlayerStats {
+  /// 同じ種目に出場し、固定指定に妨げられず組めた回数。
+  final Map<String, int> partnerOpportunities;
+
+  OpportunityBalance? get mixedBalance => expectedMixed == null
+      ? null
+      : OpportunityBalance(
+          typeCounts[MatchType.mixedDoubles] ?? 0, expectedMixed!);
+
   /// 合計出場回数
   final int totalMatches;
   final int expectedAppearancesThousandths;
@@ -10,7 +18,8 @@ class PlayerStats {
 
   /// Lower values have received less than their expected share of court slots.
   int get appearanceBalance =>
-      totalMatches * 1000 - expectedAppearancesThousandths;
+      OpportunityBalance(totalMatches, expectedAppearancesThousandths / 1000)
+          .thousandths;
 
   /// 合計お休み回数
   final int totalRests;
@@ -59,6 +68,7 @@ class PlayerStats {
     required this.totalRests,
     required this.typeCounts,
     this.expectedMixed,
+    this.partnerOpportunities = const {},
     this.quartetWeights = const {},
     required this.partnerCounts,
     required this.opponentCounts,
@@ -71,4 +81,15 @@ class PlayerStats {
     this.consecutiveRests = 0,
     this.lastMatchType,
   });
+}
+
+/// 出場・種目に共通の過不足。正なら期待より多く、負なら少ない。
+class OpportunityBalance {
+  final int actual;
+  final double expected;
+  const OpportunityBalance(this.actual, this.expected);
+
+  double get difference => actual - expected;
+  int get thousandths => (difference * 1000).round();
+  double get capped => difference.clamp(-1.0, 1.0);
 }

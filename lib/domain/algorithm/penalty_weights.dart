@@ -21,6 +21,9 @@ class PenaltyWeights {
   /// ペア回数ペナルティ
   static const double pairRepeat = 100.0;
 
+  /// 未経験ペアの機会差による補正。2組合計でも対戦1回分未満。
+  static const double rarityFactor = 0.04;
+
   /// 同じ4人の再登場。直近分は履歴側で重くする。
   static const double quartetRepeat = 60.0;
 

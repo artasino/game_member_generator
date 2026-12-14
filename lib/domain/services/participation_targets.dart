@@ -7,21 +7,29 @@ import '../entities/session.dart';
 
 /// 過去の各回の参加状態・制限から、個人ごとの出場機会を積算する。
 class ParticipationTargets {
+  final partnerOpportunities = <String, Map<String, int>>{};
   final appearances = <String, int>{};
   final mixed = <String, double>{};
 
   void add(Session round, Iterable<Player> resting) {
     final playing = <String, Player>{};
     final regular = <String, Player>{};
+    final byType = <MatchType, Map<String, Player>>{};
     var mixedSlots = 0;
     for (final game in round.games) {
       if (game.type == MatchType.mixedDoubles) mixedSlots += 2;
       for (final team in [game.teamA, game.teamB]) {
         for (final player in [team.player1, team.player2]) {
           playing[player.id] = player;
-          if (game.type != MatchType.fixedDoubles) regular[player.id] = player;
+          if (game.type != MatchType.fixedDoubles) {
+            regular[player.id] = player;
+            (byType[game.type] ??= {})[player.id] = player;
+          }
         }
       }
+    }
+    for (final entry in byType.entries) {
+      _addPartnerOpportunities(entry.key, entry.value);
     }
     _addMixed(regular, mixedSlots);
     final eligible = {
@@ -76,6 +84,23 @@ class ParticipationTargets {
     for (final entry in shares.entries) {
       appearances[entry.key] =
           (appearances[entry.key] ?? 0) + (1000 * entry.value).round();
+    }
+  }
+
+  // 同じ種目に実際に出た人のうち、コートをまたいで組めた相手を数える。
+  void _addPartnerOpportunities(MatchType type, Map<String, Player> group) {
+    final mixed = type == MatchType.mixedDoubles;
+    String? fixed(Player p) => mixed ? p.mixedPartnerId : p.sameGenderPartnerId;
+    final free = group.values.where((p) {
+      final other = group[fixed(p)];
+      return other == null || fixed(other) != p.id;
+    }).toList();
+    for (final a in free) {
+      final counts = partnerOpportunities[a.id] ??= {};
+      for (final b in free) {
+        if (a.id == b.id || (a.gender != b.gender) != mixed) continue;
+        counts[b.id] = (counts[b.id] ?? 0) + 1;
+      }
     }
   }
 
