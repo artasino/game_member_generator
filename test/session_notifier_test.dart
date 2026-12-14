@@ -15,6 +15,7 @@ import 'package:game_member_generator/domain/repository/court_settings_repositor
 import 'package:game_member_generator/domain/repository/player_repository/player_repository.dart';
 import 'package:game_member_generator/domain/repository/session_repository/session_history_repository.dart';
 import 'package:game_member_generator/domain/services/auto_match_type_service.dart';
+import 'package:game_member_generator/domain/services/match_generation_planner.dart';
 import 'package:game_member_generator/domain/services/match_making_service.dart';
 import 'package:game_member_generator/presentation/notifiers/session_notifier.dart';
 
@@ -252,7 +253,25 @@ void main() {
       expect(restAfter.intersection(first.toSet()), hasLength(accept ? 1 : 0));
       expect(restAfter.intersection(second.toSet()), hasLength(accept ? 3 : 4));
       if (accept) {
-        expect(restAfter.intersection(first.toSet()).single.name, restName);
+        final approved = restAfter.intersection(first.toSet()).single;
+        expect(approved.name, restName);
+        final saved = sessionRepo.sessions.last;
+        expect(Session.fromJson(saved.toJson()).approvedRestIds, {approved.id});
+
+        await rotationNotifier.recalculateSession(3, settings);
+        expect(sessionRepo.sessions.last.restingPlayers.map((p) => p.id),
+            contains(approved.id));
+        expect(sessionRepo.sessions.last.approvedRestIds, {approved.id});
+
+        playerRepo.players = [approved, ...second.take(3)];
+        await rotationNotifier.onPlayersUpdated();
+        final before = sessionRepo.sessions.last;
+        await expectLater(rotationNotifier.recalculateSession(3, settings),
+            throwsA(isA<ApprovedRestUnavailable>()));
+        expect(sessionRepo.sessions.last, same(before));
+        await rotationNotifier.recalculateSession(3, settings,
+            keepApprovedRests: false);
+        expect(sessionRepo.sessions.last.approvedRestIds, isEmpty);
       }
 
       if (!accept) {

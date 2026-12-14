@@ -11,6 +11,8 @@ import '../../domain/entities/player.dart';
 import '../../domain/entities/session.dart';
 import '../../domain/services/combination_history.dart';
 import '../../domain/services/match_alternative.dart';
+import '../../domain/services/match_generation_planner.dart'
+    show ApprovedRestUnavailable;
 import '../di/app_scope.dart';
 import '../notifiers/player_notifier.dart';
 import '../notifiers/session_notifier.dart';
@@ -656,12 +658,44 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
       if (isRecalc) {
         final sessionIndex =
             _sessionNotifier.sessions[targetIndexBefore!].index;
-        await _sessionNotifier.recalculateSession(
-          sessionIndex,
-          selection.settings,
-          recommendation: selection.recommendation,
-          specifiedRestIds: selection.specifiedRestIds,
-        );
+        try {
+          await _sessionNotifier.recalculateSession(
+            sessionIndex,
+            selection.settings,
+            recommendation: selection.recommendation,
+            specifiedRestIds: selection.specifiedRestIds,
+          );
+        } on ApprovedRestUnavailable catch (error) {
+          if (!mounted) return;
+          final retry = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('承認した休みを引き継げません'),
+              content: Text(
+                '承認した連続休みを維持すると、今の設定では試合を作れません。'
+                '\n${error.reason}\n\n通常案で作り直しますか？',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('キャンセル'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('通常案で作り直す'),
+                ),
+              ],
+            ),
+          );
+          if (retry != true || !mounted) return;
+          await _sessionNotifier.recalculateSession(
+            sessionIndex,
+            selection.settings,
+            recommendation: selection.recommendation,
+            specifiedRestIds: selection.specifiedRestIds,
+            keepApprovedRests: false,
+          );
+        }
         _updateIndexSafely(targetIndex: targetIndexBefore);
       } else {
         final newIndex = await _sessionNotifier.generateSessionWithSettings(

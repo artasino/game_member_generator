@@ -13,6 +13,12 @@ import 'match_rotation_service.dart';
 
 export 'match_alternative.dart' show MatchAlternativeKind;
 
+class ApprovedRestUnavailable implements Exception {
+  final String reason;
+
+  const ApprovedRestUnavailable(this.reason);
+}
+
 typedef MatchGenerationPlan = ({
   MatchGenerationOption normal,
   MatchAlternative? alternative,
@@ -90,25 +96,32 @@ class MatchGenerationPlanner {
     PlayerStatsPool pool, {
     AutoMatchRecommendation? recommendation,
     Set<String> specifiedRestIds = const {},
+    Set<String> approvedRestIds = const {},
   }) async {
-    final rotation = await _rotation.plan(
-      matchTypes: settings.matchTypes,
-      playerStats: pool,
-      preferredPlayerIds: _selectedPlayers(
-        settings,
-        pool,
-        recommendation,
-        forcedRestIds: specifiedRestIds,
-      ),
-      forcedRestIds: specifiedRestIds,
-      compareGendersSeparately: settings.isAutoRecommendMode,
-      offerException: false,
-    );
-    return (
-      settings: settings,
-      result: rotation.normal,
-      childcareIds: specifiedRestIds,
-    );
+    final forcedRestIds = {...specifiedRestIds, ...approvedRestIds};
+    try {
+      final rotation = await _rotation.plan(
+        matchTypes: settings.matchTypes,
+        playerStats: pool,
+        preferredPlayerIds: _selectedPlayers(
+          settings,
+          pool,
+          recommendation,
+          forcedRestIds: forcedRestIds,
+        ),
+        forcedRestIds: forcedRestIds,
+        compareGendersSeparately: settings.isAutoRecommendMode,
+        offerException: false,
+      );
+      return (
+        settings: settings,
+        result: rotation.normal,
+        childcareIds: specifiedRestIds,
+      );
+    } on StateError catch (error) {
+      if (approvedRestIds.isEmpty) rethrow;
+      throw ApprovedRestUnavailable(error.message);
+    }
   }
 
   Future<MatchGenerationPlan?> plan({
