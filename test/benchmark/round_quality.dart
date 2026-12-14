@@ -25,6 +25,7 @@ class RoundQuality {
       group: <(String, String), int>{},
   };
   final _firstSameCourtRound = <(String, String), int>{};
+  final _checkpoints = <String, double>{};
   final _roundIndices = <int>[];
   final _quartets = <String>{};
   final _twoRoundsAgo = <Gender, Set<String>>{};
@@ -106,6 +107,16 @@ class RoundQuality {
       }
     }
 
+    // Snapshot the denominator before later arrivals can change it.
+    if (const {5, 10, 15}.contains(_rounds)) {
+      for (final gender in Gender.values) {
+        final counts = _sameCourtPairs[gender.name]!;
+        _checkpoints['${gender.name}SameCourtCoverageAt$_rounds'] =
+            counts.isEmpty
+                ? 0
+                : counts.values.where((n) => n > 0).length / counts.length;
+      }
+    }
     _addConstrainedAppearances(
         available, session.childcarePlayerIds, playingTypes.keys.toSet());
 
@@ -261,6 +272,7 @@ class RoundQuality {
     return {
       'sessionMixedMeanAbsoluteDeviation': _mean(deviations),
       'rounds': _rounds,
+      ..._checkpoints,
       'consecutiveRestEvents': _consecutiveRestEvents,
       'maxRestStreak': _maxRestStreak,
       'constrainedAppearanceDeviation': _mean(_constrainedExpected.entries
@@ -296,6 +308,19 @@ class RoundQuality {
     final firstRounds = counts.keys.map((pair) => _firstSameCourtRound[pair]);
     final covered = firstRounds.whereType<int>().toList();
     final complete = counts.isNotEmpty && covered.length == counts.length;
+    final eligibleByPlayer = <String, int>{};
+    final coveredByPlayer = <String, int>{};
+    for (final entry in counts.entries) {
+      for (final id in [entry.key.$1, entry.key.$2]) {
+        eligibleByPlayer.update(id, (n) => n + 1, ifAbsent: () => 1);
+        if (entry.value > 0) {
+          coveredByPlayer.update(id, (n) => n + 1, ifAbsent: () => 1);
+        }
+      }
+    }
+    final playerCoverage = eligibleByPlayer.entries
+        .map((entry) => (coveredByPlayer[entry.key] ?? 0) / entry.value)
+        .toList();
     final prefix = '${group}SameCourt';
     // Each pair contributes to cumulative coverage from its first meeting
     // through the final round, using the full session's attendance denominator.
@@ -308,6 +333,12 @@ class RoundQuality {
           counts.isEmpty ? 0 : area / (_rounds * counts.length),
       '${prefix}FinalCoverage':
           counts.isEmpty ? 0 : covered.length / counts.length,
+      '${prefix}MinPlayerCoverage':
+          playerCoverage.isEmpty ? 0 : playerCoverage.reduce(min),
+      '${prefix}CompletePlayerShare': playerCoverage.isEmpty
+          ? 0
+          : playerCoverage.where((coverage) => coverage == 1).length /
+              playerCoverage.length,
       '${prefix}Complete': complete ? 1 : 0,
       '${prefix}FirstCompleteRound':
           complete ? _roundIndices[covered.reduce(max) - 1] : 0,

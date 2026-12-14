@@ -41,6 +41,25 @@ void main() {
   const service = AutoMatchTypeService();
   final men = List.generate(4, (i) => player('m$i', Gender.male));
 
+  test('出場条件が並ぶと未経験の相手を含む4人を選び、休み指定を守る', () {
+    final players =
+        List.generate(5, (i) => player('p$i', Gender.male, played: 1));
+    final pool = PlayerStatsPool(players);
+    const types = [MatchType.maleDoubles];
+    final original = service.evaluate(pool, types)!.playerIds;
+    final outsider = players.singleWhere((p) => !original.contains(p.id));
+    for (final a in original) {
+      for (final b in original) {
+        if (a != b) pool.getPlayer(a).stats.opponentCounts[b] = 1;
+      }
+    }
+    expect(service.evaluate(pool, types)!.playerIds, contains(outsider.id));
+    expect(
+        service.evaluate(pool, types, forcedRestIds: {outsider.id})!.playerIds,
+        original);
+    expect(service.evaluate(pool, types)!.playerIds.length, 4);
+  });
+
   test('suggests FD on the same court when the requested gender is short', () {
     final pool = PlayerStatsPool([
       ...men.take(3),
