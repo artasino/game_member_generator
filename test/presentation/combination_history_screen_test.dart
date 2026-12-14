@@ -23,17 +23,17 @@ void main() {
       b,
       c,
       d,
-      e
+      e.copyWith(gender: Gender.female, yomigana: "えー")
     ]);
     await tester.pumpWidget(
       MaterialApp(home: CombinationHistoryScreen(history: history)),
     );
 
-    expect(find.text('A ・ B'), findsOneWidget);
-    expect(find.text('A ・ D'), findsNothing);
+    expect(find.text('A ／ B'), findsOneWidget);
+    expect(find.text('A ／ D'), findsNothing);
     await tester.tap(find.text('同じコート'));
     await tester.pumpAndSettle();
-    expect(find.text('A ・ D'), findsOneWidget);
+    expect(find.text('A ／ D'), findsOneWidget);
 
     await tester.tap(find.text('選手別'));
     await tester.pumpAndSettle();
@@ -41,8 +41,25 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('A').last);
     await tester.pumpAndSettle();
-    expect(find.text('ペア 1回 ・ 同じコート 2回'), findsNWidgets(2));
-    expect(find.text('ペア 0回 ・ 同じコート 2回'), findsOneWidget);
-    expect(find.text('ペア 0回 ・ 同じコート 0回'), findsOneWidget);
+    expect(find.text('男性（3人）'), findsOneWidget);
+    expect(find.text('女性（1人）'), findsOneWidget);
+    expect(find.text('1回'), findsNWidgets(2));
+    expect(find.text('2回'), findsNWidgets(3));
+    expect(find.text('0回'), findsNWidgets(3));
+    await tester.tap(find.text('女性'));
+    await tester.pumpAndSettle();
+    expect(find.text('男性（3人）'), findsNothing);
+    expect(find.text('0回'), findsNWidgets(2));
+    await tester.enterText(find.byType(TextField), 'えー');
+    await tester.pumpAndSettle();
+    expect(find.text('E'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'B');
+    await tester.pumpAndSettle();
+    expect(find.text('条件に一致する相手がいません'), findsOneWidget);
+    await tester.tap(find.text('すべて'));
+    await tester.pumpAndSettle();
+    expect(find.text('男性（1人）'), findsOneWidget);
+    expect(find.text('1回'), findsOneWidget);
+    expect(find.text('2回'), findsOneWidget);
   });
 }
