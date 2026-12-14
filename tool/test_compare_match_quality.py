@@ -9,7 +9,8 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from compare_match_quality import (
-    PLAYER_COVERAGE_METRICS, SAME_COURT_METRICS, metric_mean, quality_regressions, read_runs,
+    CHECKPOINTS, PLAYER_COVERAGE_METRICS, SAME_COURT_METRICS, metric_mean,
+    quality_regressions, read_runs,
 )
 
 
@@ -21,7 +22,15 @@ class QualityComparisonTest(unittest.TestCase):
         self.before = read_runs(BASELINE)
         self.after = deepcopy(self.before)
 
+    def remove_same_court_metrics(self):
+        for runs in (self.before, self.after):
+            for row in runs.values():
+                for metric in list(row):
+                    if "SameCourt" in metric:
+                        del row[metric]
+
     def test_complete_same_court_extension_against_legacy_baseline(self):
+        self.remove_same_court_metrics()
         for row in self.after.values():
             row.update(dict.fromkeys(SAME_COURT_METRICS, 0))
         self.assertEqual(quality_regressions(self.before, self.after), [])
@@ -30,6 +39,7 @@ class QualityComparisonTest(unittest.TestCase):
             quality_regressions(self.before, self.after)
 
     def test_player_coverage_extension_against_both_baselines(self):
+        self.remove_same_court_metrics()
         for row in self.after.values():
             row.update(dict.fromkeys(SAME_COURT_METRICS | PLAYER_COVERAGE_METRICS, 0))
         self.assertEqual(quality_regressions(self.before, self.after), [])
@@ -64,6 +74,73 @@ class QualityComparisonTest(unittest.TestCase):
         failures = quality_regressions(self.before, self.after)
         self.assertEqual(len(failures), 2)
         self.assertTrue(all(failure.startswith("odd ") for failure in failures))
+
+    def test_worst_rest_streak_fails_when_improvement_offsets_mean(self):
+        for runs in (self.before, self.after):
+            for seed in (11, 23, 37):
+                runs["odd", seed]["maxRestStreak"] = 2
+        self.after["odd", 11]["maxRestStreak"] = 3
+        self.after["odd", 23]["maxRestStreak"] = 1
+        failure, = quality_regressions(self.before, self.after)
+        self.assertIn("maxRestStreak: worst seed", failure)
+
+    def set_same_court_quality(self):
+        self.remove_same_court_metrics()
+        for runs in (self.before, self.after):
+            for row in runs.values():
+                row.update(dict.fromkeys(SAME_COURT_METRICS | PLAYER_COVERAGE_METRICS, 0))
+                for gender in ("male", "female"):
+                    prefix = gender + "SameCourt"
+                    row[prefix + "EligiblePairs"] = 10
+                    for suffix in ("CoverageAuc", "FinalCoverage", "MinPlayerCoverage",
+                                   "CompletePlayerShare"):
+                        row[prefix + suffix] = 0.5
+                    for checkpoint in CHECKPOINTS:
+                        if checkpoint <= row["rounds"]:
+                            row[f"{prefix}CoverageAt{checkpoint}"] = 0.5
+                    row[prefix + "CountSpread"] = 5
+                    row[prefix + "StdDev"] = 2
+
+    def test_same_gender_coverage_and_spread_gates(self):
+        self.set_same_court_quality()
+        for gender in ("male", "female"):
+            for suffix, direction, limit in (
+                ("CoverageAuc", -1, 0.03), ("CoverageAt5", -1, 0.03),
+                ("CoverageAt10", -1, 0.03), ("CoverageAt15", -1, 0.03),
+                ("FinalCoverage", -1, 0.03), ("MinPlayerCoverage", -1, 0.03),
+                ("CompletePlayerShare", -1, 0.03),
+                ("CountSpread", 1, 1), ("StdDev", 1, 0.25),
+            ):
+                with self.subTest(gender=gender, suffix=suffix):
+                    metric = gender + "SameCourt" + suffix
+                    for seed in (11, 23, 37):
+                        key = ("odd", seed)
+                        self.after[key][metric] = round(self.before[key][metric] + direction * limit, 3)
+                    self.assertEqual(quality_regressions(self.before, self.after), [])
+                    self.after["odd", 11][metric] += direction * limit
+                    failure, = quality_regressions(self.before, self.after)
+                    self.assertIn(metric, failure)
+                    for seed in (11, 23, 37):
+                        key = ("odd", seed)
+                        self.after[key][metric] = self.before[key][metric]
+
+    def test_worst_player_coverage_fails_when_other_seeds_improve(self):
+        self.set_same_court_quality()
+        metric = "femaleSameCourtMinPlayerCoverage"
+        self.after["odd", 11][metric] = 0.38
+        self.after["odd", 23][metric] = 0.62
+        failure, = quality_regressions(self.before, self.after)
+        self.assertIn(f"{metric}: seed 11", failure)
+
+    def test_unfinished_completion_cannot_be_offset_by_new_completion(self):
+        self.set_same_court_quality()
+        completion = "maleSameCourtComplete"
+        first_round = "maleSameCourtFirstCompleteRound"
+        self.before["odd", 11].update({completion: 1, first_round: 10})
+        self.after["odd", 23].update({completion: 1, first_round: 10})
+        failures = quality_regressions(self.before, self.after)
+        self.assertTrue(any(f"{completion}: lost completion on seeds [11]" in f for f in failures))
+        self.assertTrue(any(f"{first_round}: seed 11" in f for f in failures))
 
     def test_mean_thresholds_allow_equality(self):
         changes = {

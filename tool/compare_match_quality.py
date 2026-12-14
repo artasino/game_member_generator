@@ -81,6 +81,21 @@ def read_runs(path):
     return runs
 
 
+# Coverage limits are absolute shares. The second limit protects a single
+# seed from a larger regression hidden by gains in the other seeds.
+COVERAGE_LIMITS = (0.03, 0.10)
+SAME_COURT_GATES = {
+    **dict.fromkeys(
+        ("CoverageAuc", "FinalCoverage", "MinPlayerCoverage", "CompletePlayerShare",
+         "CoverageAt5", "CoverageAt10", "CoverageAt15"),
+        (-1, *COVERAGE_LIMITS),
+    ),
+    "CountSpread": (1, 1, 3),
+    "StdDev": (1, 0.25, 0.75),
+    "FirstCompleteRound": (1, 1, 3),
+}
+CHECKPOINTS = (5, 10, 15)
+SAME_GENDERS = ("male", "female")
 SAME_COURT_GROUPS = ("male", "female", "cross", "all")
 SAME_COURT_METRICS = {
     gender + "SameCourt" + suffix
@@ -112,8 +127,8 @@ def matched_groups(before, after):
         extra = updated.keys() - original.keys()
         checkpoints = {
             f"{gender}SameCourtCoverageAt{n}"
-            for n in (5, 10, 15) if n <= updated["rounds"]
-            for gender in ("male", "female")
+            for n in CHECKPOINTS if n <= updated["rounds"]
+            for gender in SAME_GENDERS
         }
         if checkpoints and checkpoints <= extra:
             extra -= checkpoints
@@ -134,9 +149,9 @@ def matched_groups(before, after):
         ):
             raise ValueError(f"Differing metrics for {key}")
         group = groups[key[0]]
-        if group and (group[0][0].keys() != original.keys() or group[0][1].keys() != updated.keys()):
+        if group and (group[0][1].keys() != original.keys() or group[0][2].keys() != updated.keys()):
             raise ValueError(f"Inconsistent metrics for scenario {key[0]}")
-        group.append((original, updated))
+        group.append((key[1], original, updated))
 
     return groups
 
@@ -161,24 +176,81 @@ def compare(before, after):
     identical = True
     print("scenario\tmetric\tbefore mean\tafter mean\tdelta")
     for scenario, group in groups.items():
-        for metric in sorted(group[0][1].keys() - {"courts", "fingerprint"}):
-            before_mean = metric_mean(metric, (original for original, _ in group))
-            after_mean = metric_mean(metric, (updated for _, updated in group))
+        for metric in sorted(group[0][2].keys() - {"courts", "fingerprint"}):
+            before_mean = metric_mean(metric, (original for _, original, _ in group))
+            after_mean = metric_mean(metric, (updated for _, _, updated in group))
             delta = None if before_mean is None or after_mean is None else after_mean - before_mean
             print(scenario, metric, format_mean(before_mean), format_mean(after_mean),
                   "n/a" if delta is None else f"{delta:+.9g}", sep="\t")
         changes = {
-            metric: sum(original[metric] != updated[metric] for original, updated in group)
+            metric: sum(original[metric] != updated[metric] for _, original, updated in group)
             for metric in ("fingerprint", "courts")
         }
         print(f"{scenario}\tchanged fingerprints\t{changes['fingerprint']}/{len(group)}")
         print(f"{scenario}\tchanged court counts\t{changes['courts']}/{len(group)}")
         identical &= all(
             original[metric] == updated[metric]
-            for original, updated in group
+            for _, original, updated in group
             for metric in original.keys() - {"ms"}
         )
     return identical
+
+
+def metric_value(row, metric):
+    value = row[metric]
+    if metric.endswith("SameCourtFirstCompleteRound") and value == 0:
+        # Rank an unfinished run one round after the session ends.
+        value = row["rounds"] + 1
+    return Fraction(str(value))
+
+
+def check_change(regressions, scenario, metric, changes, mean_limit, seed_limit=None):
+    average = mean(change for _, change in changes)
+    seed, worst = max(changes, key=lambda entry: entry[1])
+    if average > Fraction(str(mean_limit)):
+        regressions.append(
+            f"{scenario} {metric}: mean regressed by {float(average):.6g} (limit {mean_limit})"
+        )
+    elif seed_limit is not None and worst > Fraction(str(seed_limit)):
+        regressions.append(
+            f"{scenario} {metric}: seed {seed} regressed by {float(worst):.6g} (limit {seed_limit})"
+        )
+
+
+def check_same_court(regressions, scenario, group):
+    for gender in SAME_GENDERS:
+        prefix = gender + "SameCourt"
+        eligible = []
+        for seed, original, updated in group:
+            key = prefix + "EligiblePairs"
+            if key not in original:
+                continue
+            if original[key] != updated[key]:
+                raise ValueError(f"{scenario} seed {seed}: differing {key}")
+            if original[key] > 0:
+                eligible.append((seed, original, updated))
+        if not eligible:
+            continue
+
+        # Count lost completions directly so a gain on another seed cannot
+        # cancel a seed that used to finish.
+        complete = prefix + "Complete"
+        lost = [
+            seed for seed, original, updated in eligible
+            if original[complete] > updated[complete]
+        ]
+        if lost:
+            regressions.append(f"{scenario} {complete}: lost completion on seeds {lost} (limit 0)")
+
+        for suffix, (direction, mean_limit, seed_limit) in SAME_COURT_GATES.items():
+            metric = prefix + suffix
+            if metric not in eligible[0][1]:
+                continue
+            changes = [
+                (seed, direction * (metric_value(updated, metric) - metric_value(original, metric)))
+                for seed, original, updated in eligible
+            ]
+            check_change(regressions, scenario, metric, changes, mean_limit, seed_limit)
 
 
 def quality_regressions(before, after):
@@ -204,16 +276,26 @@ def quality_regressions(before, after):
         for metric, limit in QUALITY_INCREASE_LIMITS.items():
             # Exact decimal arithmetic keeps changes at a threshold from failing
             # due to floating-point subtraction or averaging.
-            increase = mean(
-                Fraction(str(updated[metric])) - Fraction(str(original[metric]))
-                for original, updated in group
-            )
-            if increase > Fraction(str(limit)):
-                regressions.append(f"{scenario} {metric}: increased by {float(increase):.6g} (limit {limit})")
+            changes = [
+                (seed, metric_value(updated, metric) - metric_value(original, metric))
+                for seed, original, updated in group
+            ]
+            previous_count = len(regressions)
+            check_change(regressions, scenario, metric, changes, limit)
+            if metric == "maxRestStreak" and len(regressions) == previous_count:
+                worst_before = max(original[metric] for _, original, _ in group)
+                worst_after = max(updated[metric] for _, _, updated in group)
+                if worst_after > worst_before:
+                    regressions.append(
+                        f"{scenario} {metric}: worst seed increased from {worst_before} "
+                        f"to {worst_after} (limit 0)"
+                    )
+
+        check_same_court(regressions, scenario, group)
 
         for metric in DIVERSITY_METRICS:
-            total_before = sum(original[metric] for original, _ in group)
-            total_after = sum(updated[metric] for _, updated in group)
+            total_before = sum(original[metric] for _, original, _ in group)
+            total_after = sum(updated[metric] for _, _, updated in group)
             if total_after * 10 < total_before * 9:
                 drop = 1 - total_after / total_before
                 regressions.append(f"{scenario} {metric}: fell by {drop:.2%} (limit 10%)")
@@ -223,7 +305,7 @@ def quality_regressions(before, after):
         rate_changes = [
             Fraction(updated[SUCCESSES], max(original[OPPORTUNITIES], updated[OPPORTUNITIES]))
             - Fraction(original[SUCCESSES], original[OPPORTUNITIES])
-            for original, updated in group
+            for _, original, updated in group
             if original[OPPORTUNITIES]
         ]
         if rate_changes:

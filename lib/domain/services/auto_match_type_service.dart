@@ -77,7 +77,8 @@ class AutoMatchRecommendation {
     Set<String> forcedRestIds = const {},
   }) {
     final ids = RosterVariety.refine(
-        pool, matchTypes, option.selection.ids.toSet(), forcedRestIds);
+        pool, matchTypes, option.selection.ids.toSet(), forcedRestIds,
+        maxPasses: 1);
     return AutoMatchRecommendation._selected(
         matchTypes: matchTypes,
         option: option,

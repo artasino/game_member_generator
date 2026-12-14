@@ -9,20 +9,86 @@ import 'package:game_member_generator/domain/services/roster_variety.dart';
 import 'package:game_member_generator/domain/services/court_balance.dart';
 
 void main() {
-  test('improves a tied roster when neither individual swap improves it', () {
-    const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
-    const anchors = {'c', 'd'};
-    const original = {'a', 'b', ...anchors};
-    const types = [MatchType.maleDoubles];
+  const maleDoubles = [MatchType.maleDoubles];
+  const initial = {'a', 'b', 'c', 'd'};
 
+  PlayerStatsPool makePool(
+    List<String> ids, {
+    Map<String, String> exclusions = const {},
+    Map<String, String> fixedPartners = const {},
+  }) =>
+      PlayerStatsPool([
+        for (final id in ids)
+          PlayerWithStats(
+            player: Player(
+              id: id,
+              name: id,
+              yomigana: id,
+              gender: Gender.male,
+              excludedPartnerId: exclusions[id],
+              sameGenderPartnerId: fixedPartners[id],
+            ),
+            stats: PlayerStats(
+              totalMatches: 8,
+              totalRests: 0,
+              typeCounts: const {},
+              partnerCounts: const {},
+              opponentCounts: {
+                for (final other in ids)
+                  if (id != other &&
+                      initial.contains(id) &&
+                      initial.contains(other))
+                    other: 5,
+              },
+            ),
+          ),
+      ]);
+
+  test('keeps improving through multiple bounded passes', () {
+    final pool = makePool(['a', 'b', 'c', 'd', 'e', 'f']);
+
+    Set<String> refine(int passes) =>
+        RosterVariety.refine(pool, maleDoubles, initial, {}, maxPasses: passes);
+
+    expect(refine(0), initial);
+    expect(refine(1).intersection(initial), hasLength(3));
+    expect(refine(2).intersection(initial), hasLength(2));
+    expect(refine(3), refine(2));
+  });
+
+  test('allows a dormant fixed link but preserves existing fixed pairs', () {
+    final pool = makePool(
+      ['a', 'b', 'c', 'd', 'e', 'f'],
+      fixedPartners: {'a': 'b', 'b': 'a', 'e': 'f', 'f': 'e'},
+    );
+
+    final result = RosterVariety.refine(pool, maleDoubles, initial, {});
+    expect(result, containsAll(['a', 'b']));
+    expect(result.intersection({'e', 'f'}), hasLength(1));
+  });
+
+  test('allows an exclusion-linked player only if their counterpart rests', () {
+    final pool = makePool(
+      ['a', 'b', 'c', 'd', 'e'],
+      exclusions: {'a': 'e'},
+    );
+
+    expect(RosterVariety.refine(pool, maleDoubles, initial, {}),
+        {'e', 'b', 'c', 'd'});
+    expect(RosterVariety.refine(pool, maleDoubles, initial, {'e'}), initial);
+  });
+
+  const anchors = {'c', 'd'};
+
+  PlayerStatsPool makeDoubleSwapPool(List<String> ids) {
     int courtCount(String a, String b) {
       if (anchors.contains(a) || anchors.contains(b)) return 4;
-      if (original.contains(a) && original.contains(b)) return 1;
-      if (!original.contains(a) && !original.contains(b)) return 0;
+      if (initial.contains(a) && initial.contains(b)) return 1;
+      if (!initial.contains(a) && !initial.contains(b)) return 0;
       return 3;
     }
 
-    final pool = PlayerStatsPool([
+    return PlayerStatsPool([
       for (final id in ids)
         PlayerWithStats(
           player: Player(id: id, name: id, yomigana: id, gender: Gender.male),
@@ -39,11 +105,26 @@ void main() {
           ),
         ),
     ]);
+  }
 
-    expect(RosterVariety.refine(pool, types, original, {'e'}), original);
-    expect(RosterVariety.refine(pool, types, original, {'f'}), original);
-    expect(RosterVariety.refine(pool, types, original, {}),
+  test('improves a tied roster when neither individual swap improves it', () {
+    final pool = makeDoubleSwapPool(['a', 'b', 'c', 'd', 'e', 'f']);
+    expect(RosterVariety.refine(pool, maleDoubles, initial, {'e'}), initial);
+    expect(RosterVariety.refine(pool, maleDoubles, initial, {'f'}), initial);
+    expect(RosterVariety.refine(pool, maleDoubles, initial, {}),
         {'e', 'f', ...anchors});
+  });
+
+  test('samples capped double swaps independently of registration order', () {
+    final ids = [...initial, for (var i = 0; i < 64; i++) 'bench$i'];
+
+    Set<String> refine(List<String> order) => RosterVariety.refine(
+        makeDoubleSwapPool(order), maleDoubles, initial, {},
+        maxPasses: 1);
+
+    final refined = refine(ids);
+    expect(refined.intersection(initial), anchors);
+    expect(refine(ids.reversed.toList()), refined);
   });
 
   test('同席回数が同じでも、個人平均に対して多い相手を避ける', () {
