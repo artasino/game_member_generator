@@ -37,6 +37,214 @@ class RestRotationPlanner {
     return _lowerPriority(pair, ordered) == a ? b : a;
   }
 
+  static int _byNextRoundPriority(PlayerWithStats a, PlayerWithStats b) {
+    final restOrder = b.stats.consecutiveRests.compareTo(
+      a.stats.consecutiveRests,
+    );
+    return restOrder != 0
+        ? restOrder
+        : a.stats.appearanceBalance.compareTo(b.stats.appearanceBalance);
+  }
+
+  ({RotationSelection selection, Set<String> requiredMixedIds})?
+      planMixedPairRecall({
+    required List<MatchType> matchTypes,
+    required PlayerStatsPool pool,
+    required Set<String> playingIds,
+    required Set<String> mixedIds,
+    required Set<String> pairedMixedIds,
+    required Set<String> forcedRestIds,
+    int? fixedMaleCount,
+  }) {
+    if (mixedIds.isEmpty || pairedMixedIds.length == mixedIds.length) {
+      return null;
+    }
+    final available = pool.active.filterAvailable().all;
+    final players =
+        available.where((p) => !forcedRestIds.contains(p.id)).toList();
+    final byId = {for (final player in players) player.id: player};
+    bool excludedTogether(PlayerWithStats a, PlayerWithStats b) =>
+        a.player.excludedPartnerId == b.id ||
+        b.player.excludedPartnerId == a.id;
+
+    final recalls = <(String, PlayerWithStats)>[];
+    for (final anchorId in mixedIds.difference(pairedMixedIds)) {
+      final anchor = byId[anchorId];
+      final partner = byId[anchor?.player.mixedPartnerId];
+      if (anchor != null &&
+          partner != null &&
+          partner.player.mixedPartnerId == anchorId &&
+          partner.player.gender != anchor.player.gender &&
+          !playingIds.contains(partner.id) &&
+          !players.any((other) =>
+              playingIds.contains(other.id) &&
+              excludedTogether(partner, other))) {
+        recalls.add((anchorId, partner));
+      }
+    }
+    final slots = matchTypes.length * 4;
+    if (recalls.isEmpty ||
+        playingIds.length != slots ||
+        !playingIds.every(byId.containsKey)) {
+      return null;
+    }
+    final maxMale =
+        fixedMaleCount ?? slots - matchTypes.requiredPlayerCount(isMale: false);
+    final maxFemale = fixedMaleCount == null
+        ? slots - matchTypes.requiredPlayerCount(isMale: true)
+        : slots - fixedMaleCount;
+    final compareRest =
+        fixedMaleCount == null ? _compareRest : compareConsecutiveRestStreaks;
+    final forcedResting = available.where((p) => forcedRestIds.contains(p.id));
+
+    _Candidate score(Set<String> ids) => _scoreAttendance(
+          players.where((p) => ids.contains(p.id)),
+          players.where((p) => !ids.contains(p.id)),
+          forcedResting: forcedResting,
+          slots: slots,
+          maxMale: maxMale,
+          maxFemale: maxFemale,
+        );
+
+    final requiredMixedIds = Set<String>.of(pairedMixedIds);
+    var current = score(playingIds);
+    for (final (anchorId, incoming) in recalls) {
+      if (requiredMixedIds.length >= mixedIds.length) break;
+      if (!current.ids.contains(anchorId) ||
+          current.ids.contains(incoming.id)) {
+        continue;
+      }
+
+      _Candidate? best;
+      for (final outgoing in players) {
+        if (!current.ids.contains(outgoing.id) ||
+            outgoing.player.gender != incoming.player.gender ||
+            requiredMixedIds.contains(outgoing.id) ||
+            (outgoing.stats.firstArrivalRound &&
+                !incoming.stats.firstArrivalRound)) {
+          continue;
+        }
+
+        final ids = {...current.ids}
+          ..remove(outgoing.id)
+          ..add(incoming.id);
+        if (players.any((other) =>
+            ids.contains(other.id) && excludedTogether(incoming, other))) {
+          continue;
+        }
+        final candidate = score(ids);
+        if (compareRest(candidate.restStreaks, current.restStreaks) > 0 ||
+            candidate.compareNextRound(current) > 0 ||
+            candidate.appearanceBalance > current.appearanceBalance) {
+          continue;
+        }
+        if (best == null ||
+            candidate.compareTo(best, (_) => 0, compareRest) < 0) {
+          best = candidate;
+        }
+      }
+
+      if (best != null) {
+        current = best;
+        requiredMixedIds.addAll([anchorId, incoming.id]);
+      }
+    }
+
+    return requiredMixedIds.length == pairedMixedIds.length
+        ? null
+        : (selection: current.selection, requiredMixedIds: requiredMixedIds);
+  }
+
+  // 同じコート設定で次のラウンドを作ったときに、連続で休むことになる人の
+  // 休み回数（どう組んでもこれだけは避けられない最小の分）。候補は今休む人と
+  // 休み指定の人。男女の上限と同時出場制限で入れない人が、次も休みになる。
+  //
+  // 同時出場制限がなければ、連続休みの長い順に空き枠へ入れるのが最善になる
+  // （枠と男女の上限だけの制約なので、長い順に取れば取り残しが最小になる）。
+  // 2人とも候補にいる同時出場制限のペアは、どちらを外すかを全通り試す。
+  //
+  // 自動設定では次のラウンドの種目が変わり、男女の人数も変わることがある。
+  // [anyMatchTypes] のときは男女の上限を外して、枠と同時出場制限だけで見積もる。
+  static List<int> _projectedRests(
+    Iterable<PlayerWithStats> bench, {
+    required Iterable<PlayerWithStats> forcedResting,
+    required int slots,
+    required int maxMale,
+    required int maxFemale,
+    bool anyMatchTypes = false,
+  }) {
+    final nextRound = [...bench, ...forcedResting]..sort(_byNextRoundPriority);
+    final byId = {for (final p in nextRound) p.id: p};
+    final pairs = <(String, String)>[
+      for (final p in nextRound)
+        if (byId[p.player.excludedPartnerId] case final partner?)
+          if (partner.player.excludedPartnerId == p.id &&
+              p.id.compareTo(partner.id) < 0)
+            (p.id, partner.id),
+    ];
+
+    List<int> fill(Set<String> excluded) {
+      var males = 0;
+      var females = 0;
+      final forcedRests = <int>[];
+      for (final player in nextRound) {
+        final male = player.player.gender == Gender.male;
+        if (excluded.contains(player.id) ||
+            males + females == slots ||
+            !anyMatchTypes &&
+                (male ? males == maxMale : females == maxFemale)) {
+          forcedRests.add(player.stats.consecutiveRests + 2);
+        } else if (male) {
+          males++;
+        } else {
+          females++;
+        }
+      }
+      return forcedRests..sort((a, b) => b.compareTo(a));
+    }
+
+    // ペアが多いときは、優先度の低い側を外す1通りだけにする。
+    final choices = pairs.length > _maxEnumeratedPairs ? 1 : 1 << pairs.length;
+    List<int>? best;
+    for (var mask = 0; mask < choices; mask++) {
+      final excluded = {
+        for (var i = 0; i < pairs.length; i++)
+          if (mask & (1 << i) == 0)
+            _lowerPriority(pairs[i], nextRound)
+          else
+            _higherPriority(pairs[i], nextRound),
+      };
+      final rests = fill(excluded);
+      if (best == null || _compareRest(rests, best) < 0) best = rests;
+    }
+    return best!;
+  }
+
+  static _Candidate _scoreAttendance(
+    Iterable<PlayerWithStats> selected,
+    Iterable<PlayerWithStats> bench, {
+    required Iterable<PlayerWithStats> forcedResting,
+    required int slots,
+    required int maxMale,
+    required int maxFemale,
+  }) {
+    List<int> projected({bool anyMatchTypes = false}) => _projectedRests(
+          bench,
+          forcedResting: forcedResting,
+          slots: slots,
+          maxMale: maxMale,
+          maxFemale: maxFemale,
+          anyMatchTypes: anyMatchTypes,
+        );
+
+    return _Candidate(
+      selected,
+      bench,
+      projected(),
+      projected(anyMatchTypes: true),
+    );
+  }
+
   ({RotationSelection? normal, RotationSelection? exception}) plan({
     required List<MatchType> matchTypes,
     required PlayerStatsPool pool,
@@ -46,31 +254,13 @@ class RestRotationPlanner {
     bool compareGendersSeparately = false,
   }) {
     final available = pool.filterAvailable().all;
-    int byNextRoundPriority(PlayerWithStats a, PlayerWithStats b) {
-      final restOrder = b.stats.consecutiveRests.compareTo(
-        a.stats.consecutiveRests,
-      );
-      return restOrder != 0
-          ? restOrder
-          : a.stats.appearanceBalance.compareTo(b.stats.appearanceBalance);
-    }
-
     final players = available
         .where((p) => !forcedRestIds.contains(p.id))
         .toList()
-      ..sort(byNextRoundPriority);
+      ..sort(_byNextRoundPriority);
     // 休みを指定された人も、次のラウンドでは出場の候補になる。
     final forcedResting =
         available.where((p) => forcedRestIds.contains(p.id)).toList();
-    final availableById = {for (final p in available) p.id: p};
-    // 同時出場制限の相手（相手も同じ人を指しているときだけ）。
-    String? linkedPartner(PlayerWithStats player) {
-      final partner = availableById[player.player.excludedPartnerId];
-      return partner != null && partner.player.excludedPartnerId == player.id
-          ? partner.id
-          : null;
-    }
-
     final slots = matchTypes.length * 4;
     if (slots == 0 || slots >= players.length) {
       return (normal: null, exception: null);
@@ -88,76 +278,17 @@ class RestRotationPlanner {
     final compareRest =
         fixedMaleCount == null ? _compareRest : compareConsecutiveRestStreaks;
 
-    // 同じコート設定で次のラウンドを作ったときに、連続で休むことになる人の
-    // 休み回数（どう組んでもこれだけは避けられない最小の分）。候補は今休む人と
-    // 休み指定の人。男女の上限と同時出場制限で入れない人が、次も休みになる。
-    //
-    // 同時出場制限がなければ、連続休みの長い順に空き枠へ入れるのが最善になる
-    // （枠と男女の上限だけの制約なので、長い順に取れば取り残しが最小になる）。
-    // 2人とも候補にいる同時出場制限のペアは、どちらを外すかを全通り試す。
-    //
-    // 自動設定では次のラウンドの種目が変わり、男女の人数も変わることがある。
-    // [anyMatchTypes] のときは男女の上限を外して、枠と同時出場制限だけで見積もる。
-    List<int> projectedRests(
-      Iterable<PlayerWithStats> bench, {
-      bool anyMatchTypes = false,
-    }) {
-      final nextRound = [...bench, ...forcedResting]..sort(byNextRoundPriority);
-      final ids = {for (final p in nextRound) p.id};
-      final pairs = <(String, String)>[
-        for (final p in nextRound)
-          if (linkedPartner(p) case final partner?)
-            if (ids.contains(partner) && p.id.compareTo(partner) < 0)
-              (p.id, partner),
-      ];
-
-      List<int> fill(Set<String> excluded) {
-        var males = 0;
-        var females = 0;
-        final forcedRests = <int>[];
-        for (final player in nextRound) {
-          final male = player.player.gender == Gender.male;
-          if (excluded.contains(player.id) ||
-              males + females == slots ||
-              !anyMatchTypes &&
-                  (male ? males == maxMale : females == maxFemale)) {
-            forcedRests.add(player.stats.consecutiveRests + 2);
-          } else if (male) {
-            males++;
-          } else {
-            females++;
-          }
-        }
-        return forcedRests..sort((a, b) => b.compareTo(a));
-      }
-
-      // ペアが多いときは、優先度の低い側を外す1通りだけにする。
-      final choices =
-          pairs.length > _maxEnumeratedPairs ? 1 : 1 << pairs.length;
-      List<int>? best;
-      for (var mask = 0; mask < choices; mask++) {
-        final excluded = {
-          for (var i = 0; i < pairs.length; i++)
-            if (mask & (1 << i) == 0)
-              _lowerPriority(pairs[i], nextRound)
-            else
-              _higherPriority(pairs[i], nextRound),
-        };
-        final rests = fill(excluded);
-        if (best == null || _compareRest(rests, best) < 0) best = rests;
-      }
-      return best!;
-    }
-
     _Candidate candidate(
       Iterable<PlayerWithStats> selected,
       Iterable<PlayerWithStats> bench,
     ) =>
-        _Candidate(
+        _scoreAttendance(
           selected,
           bench,
-          projectedRests(bench),
-          projectedRests(bench, anyMatchTypes: true),
+          forcedResting: forcedResting,
+          slots: slots,
+          maxMale: maxMale,
+          maxFemale: maxFemale,
         );
 
     final baseline = candidate(
