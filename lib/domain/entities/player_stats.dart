@@ -18,6 +18,12 @@ class PlayerStats {
   /// 種目別の出場回数
   final Map<MatchType, int> typeCounts;
 
+  /// 通常形式におけるミックスダブルスの累計期待出場回数。
+  final double? expectedMixed;
+
+  /// このプレイヤーが過去に出場した4人組の重み付き履歴（キーは正規化した4人組ID）。
+  final Map<String, int> quartetWeights;
+
   /// このプレイヤーが誰と何回ペア（味方）を組んだか (key: Player.id, value: 回数)
   final Map<String, int> partnerCounts;
 
@@ -49,6 +55,8 @@ class PlayerStats {
     this.firstArrivalRound = false,
     required this.totalRests,
     required this.typeCounts,
+    this.expectedMixed,
+    this.quartetWeights = const {},
     required this.partnerCounts,
     required this.opponentCounts,
     this.recentPartnerWeights = const {},

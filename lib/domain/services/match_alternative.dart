@@ -5,7 +5,6 @@ import '../entities/player_stats_pool.dart';
 import '../entities/player_with_stats.dart';
 import 'childcare_rotation_planner.dart';
 import 'match_making_service.dart';
-import 'rest_rotation_planner.dart';
 
 typedef MatchGenerationOption = ({
   CourtSettings settings,
@@ -53,6 +52,29 @@ int partnerRepeatCount(Iterable<Game> games, PlayerStatsPool pool) {
   return total;
 }
 
+/// 各種の別案で共通の確認内容。固定ペアの呼び寄せ後の実際のコートから判定する。
+List<AdditionalRest> additionalRestsFor(
+  MatchGenerationResult result,
+  Iterable<PlayerWithStats> playingAfterRest,
+) {
+  final playing = {
+    for (final game in result.games)
+      for (final team in [game.teamA, game.teamB]) ...[
+        team.player1.id,
+        team.player2.id
+      ],
+  };
+  return [
+    for (final player in playingAfterRest)
+      if (!playing.contains(player.id))
+        (
+          playerId: player.id,
+          name: player.name,
+          rounds: player.stats.consecutiveRests + 1
+        ),
+  ];
+}
+
 /// Builds the proposal only if changing childcare adds one consecutive rest
 /// and makes the pairs clearly fresher.
 Future<MatchAlternative?> buildChildcareAlternative({
@@ -74,18 +96,12 @@ Future<MatchAlternative?> buildChildcareAlternative({
     preferredPlayerIds: candidate.recommendation.playerIds,
     childcareIds: candidate.childcareIds,
   );
-  final playerIds = {
-    for (final game in result.games) ...[
-      game.teamA.player1.id,
-      game.teamA.player2.id,
-      game.teamB.player1.id,
-      game.teamB.player2.id,
-    ],
-  };
-  final extraRests = playersWithRestStreak
-      .where((player) => !playerIds.contains(player.id))
-      .toList();
-  if (extraRests.length != 1 || extraRests.single.id != restingId) return null;
+  final extraRests = additionalRestsFor(result, playersWithRestStreak);
+  if (extraRests.length != 1 ||
+      extraRests.single.playerId != restingId ||
+      extraRests.single.rounds != 2) {
+    return null;
+  }
   // 1人を連続で休ませる代わりに、試合が新しくなる（同じペアが減る）ときだけ出す。
   // 親の組み合わせの偏りだけで出すと、ペアがほとんど変わらない案まで毎回出る。
   if (partnerRepeatCount(normal.result.games, pool) -
@@ -101,9 +117,7 @@ Future<MatchAlternative?> buildChildcareAlternative({
       childcareIds: candidate.childcareIds
     ),
     kind: MatchAlternativeKind.childcare,
-    additionalRests: [
-      (playerId: restingId, name: extraRests.single.name, rounds: 2)
-    ],
+    additionalRests: extraRests,
   );
 }
 
@@ -111,10 +125,11 @@ Future<MatchAlternative?> buildChildcareAlternative({
 MatchAlternative? buildRotationAlternative({
   required MatchGenerationOption normal,
   required MatchGenerationResult? generated,
-  required RotationSelection? selection,
   required Iterable<PlayerWithStats> playersWithRestStreak,
 }) {
-  if (generated == null || selection == null) return null;
+  if (generated == null) return null;
+  final extraRests = additionalRestsFor(generated, playersWithRestStreak);
+  if (extraRests.isEmpty) return null;
 
   return (
     option: (
@@ -123,14 +138,6 @@ MatchAlternative? buildRotationAlternative({
       childcareIds: normal.childcareIds,
     ),
     kind: MatchAlternativeKind.rotation,
-    additionalRests: [
-      for (final player in playersWithRestStreak)
-        if (!selection.playerIds.contains(player.id))
-          (
-            playerId: player.id,
-            name: player.name,
-            rounds: player.stats.consecutiveRests + 1,
-          ),
-    ],
+    additionalRests: extraRests,
   );
 }

@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:collection/collection.dart';
 
 import '../entities/gender.dart';
@@ -7,6 +5,7 @@ import '../entities/match_type.dart';
 import '../entities/player_stats_pool.dart';
 import '../entities/player_with_stats.dart';
 import 'attendance_quality.dart';
+import 'rotation_history.dart';
 
 typedef RotationSelection = ({
   Set<String> playerIds,
@@ -289,61 +288,21 @@ class RestRotationPlanner {
       players.where((p) => baselineIds.contains(p.id)),
       players.where((p) => !baselineIds.contains(p.id)),
     );
-    final recent = <Set<String>>[];
-    final availableIds = available.map((p) => p.id).toSet();
-    final historyLength = min(
-      pool.previousMaleSelections.length,
-      pool.previousFemaleSelections.length,
+    final history = RotationHistory(
+      pool: pool,
+      available: available,
+      forcedRestIds: forcedRestIds,
+      slots: slots,
+      window: (players.length / slots).ceil() + 1,
+      byGender: compareGendersSeparately,
     );
-    final rotationWindow = (players.length / slots).ceil() + 1;
-    // Count actual rounds so alternating court counts can still be detected.
-    final firstRecentIndex = max(0, historyLength - rotationWindow);
-    if (!compareGendersSeparately) {
-      for (var i = historyLength - 1; i >= firstRecentIndex; i--) {
-        final ids = {
-          ...pool.previousMaleSelections[i],
-          ...pool.previousFemaleSelections[i],
-        };
-        if (!availableIds.containsAll(ids)) break;
-        if (ids.length == slots && !ids.any(forcedRestIds.contains)) {
-          recent.add(ids);
-        }
-      }
-    }
+    final repetition = history.repetitions;
 
-    final males = {
-      for (final player in available)
-        if (player.player.gender == Gender.male) player.id,
-    };
-    final females = {
-      for (final player in available)
-        if (player.player.gender == Gender.female) player.id,
-    };
-
-    List<Set<String>> genderHistory(
-      List<Set<String>> history,
-      Set<String> eligibleIds,
-    ) =>
-        history.reversed
-            .take(rotationWindow)
-            .takeWhile(eligibleIds.containsAll)
-            .where((ids) => ids.isNotEmpty && !ids.any(forcedRestIds.contains))
-            .toList();
-
-    final recentMales = compareGendersSeparately
-        ? genderHistory(pool.previousMaleSelections, males)
-        : const <Set<String>>[];
-    final recentFemales = compareGendersSeparately
-        ? genderHistory(pool.previousFemaleSelections, females)
-        : const <Set<String>>[];
-
-    bool repeats(Set<String> ids, List<Set<String>> history) =>
-        history.any((prior) => const SetEquality<String>().equals(prior, ids));
-
-    int repetition(Set<String> ids) {
-      if (!compareGendersSeparately) return repeats(ids, recent) ? 1 : 0;
-      return (repeats(ids.intersection(males), recentMales) ? 1 : 0) +
-          (repeats(ids.intersection(females), recentFemales) ? 1 : 0);
+    int compare(_Candidate a, _Candidate b) {
+      final order = a.compareTo(b, repetition, compareRest);
+      return order != 0
+          ? order
+          : history.overlap(a.ids).compareTo(history.overlap(b.ids));
     }
 
     final arrivalIds = {
@@ -376,11 +335,10 @@ class RestRotationPlanner {
       }
       final score = repetition(result.ids);
       final previous = bestByRepetition[score];
-      if (previous == null ||
-          result.compareTo(previous, repetition, compareRest) < 0) {
+      if (previous == null || compare(result, previous) < 0) {
         bestByRepetition[score] = result;
       }
-      if (result.compareTo(best, repetition, compareRest) < 0) best = result;
+      if (compare(result, best) < 0) best = result;
     }
 
     void trySingleSwaps(Set<String> ids) {
@@ -458,9 +416,7 @@ class RestRotationPlanner {
     _Candidate? alternative;
     for (final entry in bestByRepetition.entries) {
       if (entry.key < bestRepetition &&
-          (alternative == null ||
-              entry.value.compareTo(alternative, repetition, compareRest) <
-                  0)) {
+          (alternative == null || compare(entry.value, alternative) < 0)) {
         alternative = entry.value;
       }
     }

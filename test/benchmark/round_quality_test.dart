@@ -57,6 +57,35 @@ void main() {
     expect(q.report()['maxRestStreak'], 2);
   });
 
+  test('相互除外のペアと他の参加者の出場機会を分けて測る', () {
+    final pairedRoster = [
+      roster[0].copyWith(excludedPartnerId: 'p1'),
+      roster[1].copyWith(excludedPartnerId: 'p0'),
+      ...roster.skip(2).take(4),
+    ];
+    final q = RoundQuality()
+      ..add(
+          Session(1, [game(MatchType.fixedDoubles, 0, 3, 4, 5)],
+              childcarePlayerIds: {'p1'}),
+          pairedRoster)
+      ..add(
+          Session(2, [game(MatchType.fixedDoubles, 1, 2, 4, 5)],
+              childcarePlayerIds: {'p0'}),
+          pairedRoster)
+      ..add(
+          Session(3, [game(MatchType.fixedDoubles, 0, 2, 3, 5)],
+              childcarePlayerIds: {'p1'}),
+          pairedRoster)
+      ..add(
+          Session(4, [game(MatchType.fixedDoubles, 1, 2, 3, 4)],
+              childcarePlayerIds: {'p0'}),
+          pairedRoster);
+
+    expect(q.report()['constrainedAppearanceDeviation'], 0);
+    expect(
+        q.report()['appearanceMeanAbsoluteDeviation'], closeTo(4 / 15, 1e-10));
+  });
+
   test('面をまたぐ重複は失敗にする', () {
     expect(
         () => validateRound(Session(1, [md, xd]), roster, [md.type, xd.type]),

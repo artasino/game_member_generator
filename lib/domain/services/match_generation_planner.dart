@@ -207,7 +207,6 @@ class MatchGenerationPlanner {
         ? buildRotationAlternative(
             normal: normal,
             generated: rotation.alternative,
-            selection: rotation.exception,
             playersWithRestStreak: playersWithRestStreak,
           )
         : null;

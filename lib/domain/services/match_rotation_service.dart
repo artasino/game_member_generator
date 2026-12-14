@@ -26,7 +26,6 @@ class MatchRotationService {
       ({
         MatchGenerationResult normal,
         MatchGenerationResult? alternative,
-        RotationSelection? exception,
       })> plan({
     required List<MatchType> matchTypes,
     required PlayerStatsPool playerStats,
@@ -106,7 +105,6 @@ class MatchRotationService {
     return (
       normal: normal,
       alternative: exception == null ? null : await arrange(exception),
-      exception: exception,
     );
   }
 

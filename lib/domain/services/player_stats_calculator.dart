@@ -1,3 +1,4 @@
+import '../algorithm/group_history.dart';
 import '../entities/gender.dart';
 import '../entities/match_type.dart';
 import '../entities/player.dart';
@@ -5,6 +6,7 @@ import '../entities/player_stats.dart';
 import '../entities/player_stats_pool.dart';
 import '../entities/player_with_stats.dart';
 import '../entities/session.dart';
+import 'participation_targets.dart';
 
 /// セッション履歴からプレイヤー統計を構築するドメインサービス
 class PlayerStatsCalculator {
@@ -21,7 +23,8 @@ class PlayerStatsCalculator {
     );
 
     final startById = {for (final p in allPlayers) p.id: p.lateArrivalRound};
-    final expected = <String, int>{};
+    final targets = ParticipationTargets();
+    final quartets = <String, Map<String, int>>{};
     final nextRound = sessions.isEmpty ? 1 : sessions.last.index + 1;
 
     for (final session in sessions) {
@@ -30,33 +33,29 @@ class PlayerStatsCalculator {
           .where((p) => (startById[p.id] ?? 1) <= session.index)
           .toList();
       _collectRestStats(restingPlayers: resting, accumulator: accumulator);
-      final playing = {
-        for (final game in session.games) ...[
+      targets.add(session, resting);
+    }
+
+    for (final (offset, session) in sessions.reversed.indexed) {
+      final weight = 1 + GroupHistory.recentBonus(offset + 1);
+      for (final game in session.games) {
+        final ids = [
           game.teamA.player1.id,
           game.teamA.player2.id,
           game.teamB.player1.id,
           game.teamB.player2.id
-        ],
-      };
-      final eligible = {
-        ...playing,
-        for (final p in resting)
-          if (!p.isMustRest &&
-              !p.isEarlyDeparture &&
-              !session.childcarePlayerIds.contains(p.id))
-            p.id,
-      };
-      if (eligible.isNotEmpty) {
-        final share = (1000 * playing.length / eligible.length).round();
-        for (final id in eligible) {
-          expected.update(id, (value) => value + share, ifAbsent: () => share);
+        ];
+        final key = GroupHistory.key(ids);
+        for (final id in ids) {
+          final history = quartets.putIfAbsent(id, () => {});
+          history[key] = (history[key] ?? 0) + weight;
         }
       }
     }
 
     final recentPartnerWeights = <String, Map<String, int>>{};
     for (final (offset, session) in sessions.reversed.take(2).indexed) {
-      final weight = 2 - offset;
+      final weight = GroupHistory.recentBonus(offset + 1);
       for (final game in session.games) {
         for (final team in [game.teamA, game.teamB]) {
           for (final (player, partner) in [
@@ -109,7 +108,10 @@ class PlayerStatsCalculator {
             player: player,
             stats: PlayerStats(
               totalMatches: accumulator.totalMatches[player.id] ?? 0,
-              expectedAppearancesThousandths: expected[player.id] ?? 0,
+              expectedAppearancesThousandths:
+                  targets.appearances[player.id] ?? 0,
+              expectedMixed: targets.mixed[player.id],
+              quartetWeights: quartets[player.id] ?? const {},
               awaitingArrival: !player.hasArrivedBy(nextRound),
               firstArrivalRound: player.lateArrivalRound == nextRound,
               totalRests: accumulator.totalRests[player.id] ?? 0,

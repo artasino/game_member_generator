@@ -9,6 +9,7 @@ import '../entities/match_type.dart';
 import '../entities/player_stats_pool.dart';
 import '../entities/player_with_stats.dart';
 import '../entities/team.dart';
+import 'group_history.dart';
 
 typedef _CourtSlot = ({List<PlayerWithStats> roster, int index});
 
@@ -464,6 +465,12 @@ class GameEvaluator {
             Team(pattern[2].player, pattern[3].player));
       }
     }
+    // 同じ4人ならチーム分けによらず一定なので、1面につき一度だけ評価する。
+    final quartetWeights = patterns.first.first.stats.quartetWeights;
+    if (quartetWeights.isNotEmpty) {
+      final key = GroupHistory.key(patterns.first.map((p) => p.id));
+      minScore += (quartetWeights[key] ?? 0) * PenaltyWeights.quartetRepeat;
+    }
     return GameScore(minScore, bestGame);
   }
 
@@ -533,7 +540,16 @@ class GameEvaluator {
     final totalMatches = counts.values.fold(0, (sum, count) => sum + count) + 1;
 
     if (!type.isAppropriateFor(ps.player.gender)) return 0;
-    return (targetTypeCount + 1) / totalMatches;
+    final ratio = (targetTypeCount + 1) / totalMatches;
+    final target = ps.stats.expectedMixed;
+    if (target == null || type == MatchType.fixedDoubles) return ratio;
+    // 同性枠に占める混合の割合を基準に、不足している種目を優遇する。
+    // 過去の偏りで他の評価を圧倒しないよう差は1回分で頭打ちにする。
+    final excess =
+        ((counts[MatchType.mixedDoubles] ?? 0) - target).clamp(-1.0, 1.0);
+    return ratio +
+        (type == MatchType.mixedDoubles ? excess : -excess) *
+            PenaltyWeights.mixedOpportunityFactor;
   }
 
   double _calculateSameTypeAsPrevious(

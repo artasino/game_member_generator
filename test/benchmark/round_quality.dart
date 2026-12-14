@@ -7,6 +7,8 @@ import 'package:game_member_generator/domain/entities/session.dart';
 
 /// Measures completed rounds independently of the generation score.
 class RoundQuality {
+  final _constrainedExpected = <String, double>{};
+  final _constrainedAppearances = <String, int>{};
   final _expected = <String, double>{};
   final _appearances = <String, int>{};
   final _genders = <String, Gender>{};
@@ -34,14 +36,18 @@ class RoundQuality {
 
   void add(Session session, List<Player> roster) {
     _rounds++;
-    final eligible = {
+    final available = {
       for (final player in roster)
         if (player.isActive &&
             !player.isMustRest &&
             !player.isEarlyDeparture &&
-            (player.lateArrivalRound ?? 1) <= session.index &&
-            !session.childcarePlayerIds.contains(player.id))
+            (player.lateArrivalRound ?? 1) <= session.index)
           player.id: player,
+    };
+    final eligible = {
+      for (final entry in available.entries)
+        if (!session.childcarePlayerIds.contains(entry.key))
+          entry.key: entry.value,
     };
     final playingTypes = <String, MatchType>{};
     final mixedTeammates = <(String, String)>{};
@@ -69,6 +75,9 @@ class RoundQuality {
         }
       }
     }
+
+    _addConstrainedAppearances(
+        available, session.childcarePlayerIds, playingTypes.keys.toSet());
 
     // Each eligible person accrues the same fraction of that round's slots.
     final share =
@@ -153,6 +162,48 @@ class RoundQuality {
     }
   }
 
+  void _addConstrainedAppearances(Map<String, Player> available,
+      Set<String> childcareIds, Set<String> playingIds) {
+    final pairedIds = <String>{};
+    final constrainedIds = <String>{};
+    for (final player in available.values) {
+      final partner = available[player.excludedPartnerId];
+      if (partner == null ||
+          partner.id == player.id ||
+          partner.excludedPartnerId != player.id) {
+        continue;
+      }
+      pairedIds.add(player.id);
+      if (!(playingIds.contains(player.id) &&
+          playingIds.contains(partner.id))) {
+        constrainedIds.add(player.id);
+      }
+    }
+
+    final eligibleIds = available.keys
+        .where((id) => !childcareIds.contains(id) || pairedIds.contains(id))
+        .toList();
+    if (eligibleIds.isEmpty) return;
+
+    final slots = playingIds.length;
+    final capPairs =
+        slots > eligibleIds.length / 2 && constrainedIds.isNotEmpty;
+    final unrestrictedShare = capPairs
+        ? (slots - constrainedIds.length / 2) /
+            (eligibleIds.length - constrainedIds.length)
+        : slots / eligibleIds.length;
+
+    for (final id in eligibleIds) {
+      final share =
+          capPairs && constrainedIds.contains(id) ? 0.5 : unrestrictedShare;
+      _constrainedExpected.update(id, (old) => old + share,
+          ifAbsent: () => share);
+      if (playingIds.contains(id)) {
+        _constrainedAppearances.update(id, (old) => old + 1, ifAbsent: () => 1);
+      }
+    }
+  }
+
   Map<String, Object> report() {
     final men = _genders.entries
         .where((entry) => entry.value == Gender.male)
@@ -182,6 +233,8 @@ class RoundQuality {
       'rounds': _rounds,
       'consecutiveRestEvents': _consecutiveRestEvents,
       'maxRestStreak': _maxRestStreak,
+      'constrainedAppearanceDeviation': _mean(_constrainedExpected.entries
+          .map((e) => ((_constrainedAppearances[e.key] ?? 0) - e.value).abs())),
       'appearanceMeanAbsoluteDeviation': _mean(_expected.entries
           .map((e) => ((_appearances[e.key] ?? 0) - e.value).abs())),
       if (men.isNotEmpty && women.isNotEmpty)

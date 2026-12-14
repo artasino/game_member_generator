@@ -13,10 +13,16 @@ class PenaltyWeights {
 
   /// 種目ペナルティ
   static const double typeImbalance = 1000.0;
+
+  /// 混合の実績と期待回数の差による補正の上限（種目ペナルティの比率）。
+  static const double mixedOpportunityFactor = 0.35;
   static const double sameTypeAsPrevious = 500.0;
 
   /// ペア回数ペナルティ
   static const double pairRepeat = 100.0;
+
+  /// 同じ4人の再登場。直近分は履歴側で重くする。
+  static const double quartetRepeat = 60.0;
 
   /// 敵対回数ペナルティ
   static const double opponentRepeat = 10.0;
