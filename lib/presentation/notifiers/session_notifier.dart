@@ -221,6 +221,7 @@ class SessionNotifier extends ChangeNotifier {
     CourtSettings settings, {
     AutoMatchRecommendation? recommendation,
     Set<String> specifiedRestIds = const {},
+    bool keepApprovedRests = true,
   }) async {
     if (_isGenerating) return;
     _isGenerating = true;
@@ -229,6 +230,11 @@ class SessionNotifier extends ChangeNotifier {
     try {
       await _initialRefresh;
       final history = _sessions;
+      final current =
+          history.where((entry) => entry.index == sessionIndex).firstOrNull;
+      if (current == null) return;
+      final approvedRestIds =
+          keepApprovedRests ? current.approvedRestIds : const <String>{};
       final poolForGeneration = getPlayerStatsPoolForRecalculation(
         sessionIndex,
       );
@@ -237,12 +243,14 @@ class SessionNotifier extends ChangeNotifier {
         poolForGeneration,
         recommendation: recommendation,
         specifiedRestIds: specifiedRestIds,
+        approvedRestIds: approvedRestIds,
       );
       final updatedSession = Session(
         sessionIndex,
         generated.result.games,
         restingPlayers: generated.result.restingPlayers,
         childcarePlayerIds: generated.childcareIds,
+        approvedRestIds: approvedRestIds,
       );
       await _serializeHistoryMutation(() async {
         if (!identical(history, _sessions)) return;
@@ -286,6 +294,7 @@ class SessionNotifier extends ChangeNotifier {
       if (plan == null || !isCurrent()) return null;
 
       var selected = plan.normal;
+      var approvedRestIds = const <String>{};
       var declinedConfiguration = plan.declinedRotationConfiguration;
       final alternative = plan.alternative;
       if (alternative != null) {
@@ -301,6 +310,8 @@ class SessionNotifier extends ChangeNotifier {
         if (accepted == null || !isCurrent()) return null;
         if (accepted) {
           selected = alternative.option;
+          approvedRestIds =
+              alternative.additionalRests.map((rest) => rest.playerId).toSet();
           declinedConfiguration = null;
         }
       }
@@ -310,6 +321,7 @@ class SessionNotifier extends ChangeNotifier {
         selected.result,
         isCurrent: isCurrent,
         childcareIds: selected.childcareIds,
+        approvedRestIds: approvedRestIds,
         declinedConfiguration: declinedConfiguration,
       );
     } finally {
@@ -323,6 +335,7 @@ class SessionNotifier extends ChangeNotifier {
     MatchGenerationResult generated, {
     required bool Function() isCurrent,
     Set<String> childcareIds = const {},
+    Set<String> approvedRestIds = const {},
     String? declinedConfiguration,
   }) =>
       _serializeHistoryMutation(() async {
@@ -334,6 +347,7 @@ class SessionNotifier extends ChangeNotifier {
           generated.games,
           restingPlayers: generated.restingPlayers,
           childcarePlayerIds: childcareIds,
+          approvedRestIds: approvedRestIds,
         );
 
         await _commitHistory([
