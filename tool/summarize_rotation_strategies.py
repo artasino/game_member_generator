@@ -10,7 +10,15 @@ import re
 from compare_match_quality import TEST_FAILURE, format_mean, metric_mean
 
 
-STRATEGIES = ("normal", "always", "everyThird")
+LEGACY_STRATEGIES = ("normal", "always", "everyThird")
+STRATEGIES = (*LEGACY_STRATEGIES, "decline")
+# Allow variation of two out of 66 female pairs globally and one of a
+# player's 11 possible partners in the 13m/12f gender-separated scenario.
+ODD_COVERAGE_TOLERANCES = {
+    "femaleSameCourtCoverageAuc": 2 / 66,
+    "femaleSameCourtFinalCoverage": 2 / 66,
+    "femaleSameCourtMinPlayerCoverage": 1 / 11,
+}
 TEST_START = re.compile(r"^\d+:\d+\s+\+\d+: (\w+) seed=(\d+) strategy=(\w+)$")
 METRICS = (
     "offers", "acceptedOffers", "additionalRestEvents", "maxAdditionalRestStreak",
@@ -81,6 +89,8 @@ def read_runs(path):
 
 
 def matched_groups(after, before=None):
+    has_decline = any(key[-1] == "decline" for key in after)
+    strategies = STRATEGIES if has_decline else LEGACY_STRATEGIES
     if before is not None and before.keys() != after.keys():
         raise ValueError(
             f"Unmatched runs. Missing from before: {sorted(after.keys() - before.keys())}. "
@@ -93,7 +103,7 @@ def matched_groups(after, before=None):
         reference_key = (scenario, seed, "normal")
         if reference_key not in after:
             raise ValueError(f"Missing normal run for {(scenario, seed)}")
-        for expected in STRATEGIES:
+        for expected in strategies:
             if (scenario, seed, expected) not in after:
                 raise ValueError(f"Missing {expected} run for {(scenario, seed)}")
         reference = before[key] if before is not None else after[reference_key]
@@ -129,13 +139,64 @@ def summarize(after, before=None):
               "", json.dumps(rests, sort_keys=True), "", sep="\t")
 
 
+def check_quality(runs):
+    groups = matched_groups(runs)
+    if ("odd", "normal") not in groups:
+        raise ValueError("Quality check requires the odd scenario")
+    failures = []
+    for strategy in STRATEGIES:
+        for normal, row in groups.get(("odd", strategy), ()):
+            label = f"odd seed={row['seed']} strategy={strategy}"
+            offers = row["offers"]
+            accepted = row["acceptedOffers"]
+            expected = {"always": offers, "everyThird": offers // 3}.get(strategy, 0)
+            if strategy in ("always", "everyThird") and not accepted:
+                failures.append(f"{label}: no accepted offers ({offers} offered)")
+            elif accepted != expected:
+                failures.append(f"{label}: accepted {accepted} of {offers} offers, expected {expected}")
+
+            if strategy == "decline" and not 0 < offers <= normal["offers"]:
+                failures.append(f"{label}: expected between 1 and {normal['offers']} offers, got {offers}")
+
+            rests = row["additionalRestEvents"]
+            streak = row["maxAdditionalRestStreak"]
+            if not accepted:
+                if rests or streak:
+                    failures.append(f"{label}: additional rests without any acceptance")
+            elif not accepted <= rests <= 2 * accepted or not 2 <= streak <= 3:
+                failures.append(f"{label}: invalid or excessive additional rests ({rests} events, streak {streak})")
+            # Discourage repeatedly burdening the same person while allowing a
+            # short run to begin with a few events for the same player.
+            highest = max(row["additionalRestsByPlayer"].values(), default=0)
+            if highest > max(3, accepted / 2):
+                failures.append(f"{label}: one player took {highest} additional rests in {accepted} acceptances")
+
+            if strategy == "normal":
+                continue
+            for metric, tolerance in ODD_COVERAGE_TOLERANCES.items():
+                if metric not in normal or metric not in row:
+                    failures.append(f"{label}: missing {metric}")
+                elif normal[metric] - row[metric] > tolerance + 1e-9:
+                    failures.append(
+                        f"{label}: {metric} fell from {normal[metric]:.4f} to {row[metric]:.4f}"
+                        f" (allowed drop {tolerance:.4f})"
+                    )
+    if failures:
+        raise ValueError("Strategy quality check failed:\n" + "\n".join(failures))
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("log", type=Path, help="Expanded reporter or JSONL log")
     parser.add_argument("--before", type=Path, help="Compare the same strategy against an earlier log")
+    parser.add_argument("--check-quality", action="store_true",
+                        help="Check offers, rest burden and female coverage in the odd scenario")
     args = parser.parse_args()
     try:
-        summarize(read_runs(args.log), read_runs(args.before) if args.before else None)
+        runs = read_runs(args.log)
+        before = read_runs(args.before) if args.before else None
+        if args.check_quality:
+            check_quality(runs)
+        summarize(runs, before)
     except (OSError, ValueError, KeyError) as error:
         parser.error(str(error))
 

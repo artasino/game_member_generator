@@ -35,33 +35,66 @@ enum _Scenario {
   alternating(10, 10, AutoCourtPolicy.mix),
   mixed(10, 10, AutoCourtPolicy.mix),
   changes(11, 10, AutoCourtPolicy.balance),
-  fallback(11, 1, AutoCourtPolicy.balance);
+  fallback(11, 1, AutoCourtPolicy.balance),
+  courts1(7, 5, AutoCourtPolicy.balance, courts: 1),
+  courts2(9, 8, AutoCourtPolicy.balance, courts: 2),
+  courts3(14, 13, AutoCourtPolicy.balance),
+  courts4(16, 15, AutoCourtPolicy.balance, courts: 4),
+  courts6(19, 18, AutoCourtPolicy.balance, courts: 6),
+  roster18(10, 8, AutoCourtPolicy.balance),
+  roster21(11, 10, AutoCourtPolicy.balance),
+  roster23(12, 11, AutoCourtPolicy.balance),
+  roster24(12, 12, AutoCourtPolicy.balance),
+  roster36(18, 18, AutoCourtPolicy.balance),
+  allMen(21, 0, AutoCourtPolicy.balance),
+  allWomen(0, 21, AutoCourtPolicy.balance),
+  compound(14, 13, AutoCourtPolicy.balance),
+  varyingCourts(16, 15, AutoCourtPolicy.balance),
+  reversed(13, 12, AutoCourtPolicy.genderSeparated);
 
-  const _Scenario(this.men, this.women, this.policy);
-  final int men, women;
+  const _Scenario(this.men, this.women, this.policy, {this.courts = 3});
+  final int men, women, courts;
   final AutoCourtPolicy policy;
 
-  List<Player> roster(int round) => [
-        for (final gender in Gender.values)
-          for (var i = 0; i < (gender == Gender.male ? men : women); i++)
-            player(gender, i, round),
-      ];
+  bool get isExtended => index > fallback.index;
+  bool get hasChildcare => this == childcare || this == compound;
+  String? get lateArrivalId => switch (this) {
+        changes => 'm0',
+        compound => 'm8',
+        _ => null,
+      };
+
+  int courtCount(int round) =>
+      this == varyingCourts ? [2, 3, 4, 3][(round - 1) % 4] : courts;
+
+  List<Player> roster(int round) {
+    final players = [
+      for (final gender in Gender.values)
+        for (var i = 0; i < (gender == Gender.male ? men : women); i++)
+          player(gender, i, round),
+    ];
+    return this == reversed ? players.reversed.toList() : players;
+  }
 
   Player player(Gender gender, int i, int round) {
     final male = gender == Gender.male;
     final id = male ? 'm$i' : 'f$i';
     final partner = male ? 'f$i' : 'm$i';
+    final hasMixedPartner = this == compound
+        ? i == 6 || i == 7
+        : (this == fixed || this == mixed) && i < 3;
     return Player(
         id: id,
         name: id,
         yomigana: '',
         gender: gender,
-        excludedPartnerId: this == childcare && i < 3 ? partner : null,
-        mixedPartnerId:
-            (this == fixed || this == mixed) && i < 3 ? partner : null,
+        excludedPartnerId: hasChildcare && i < 3 ? partner : null,
+        mixedPartnerId: hasMixedPartner ? partner : null,
         sameGenderPartnerId:
-            this == fixed && (i == 4 || i == 5) ? '${id[0]}${9 - i}' : null,
-        lateArrivalRound: this == changes && id == 'm0' ? 6 : null,
+            (this == fixed || this == compound) && (i == 4 || i == 5)
+                ? '${id[0]}${9 - i}'
+                : null,
+        lateArrivalRound: id == lateArrivalId ? 6 : null,
         isMustRest: this == changes && id == 'm1' && round == 9,
         isEarlyDeparture: this == changes && id == 'f0' && round >= 17);
   }
@@ -70,6 +103,7 @@ enum _Scenario {
 const rounds = int.fromEnvironment('ROUNDS', defaultValue: 30);
 const seeds = [11, 23, 37];
 const _scenarioFilter = String.fromEnvironment('SCENARIO');
+const _extended = bool.fromEnvironment('EXTENDED');
 const _strategyFilter = String.fromEnvironment('STRATEGY');
 const _iterationBudget = bool.hasEnvironment('ITERATION_BUDGET')
     ? int.fromEnvironment('ITERATION_BUDGET')
@@ -78,10 +112,11 @@ const _iterationBudget = bool.hasEnvironment('ITERATION_BUDGET')
 enum _Strategy {
   normal,
   always,
-  everyThird;
+  everyThird,
+  decline;
 
   bool accepts(int offerNumber) => switch (this) {
-        normal => false,
+        normal || decline => false,
         always => true,
         everyThird => offerNumber % 3 == 0,
       };
@@ -94,6 +129,7 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
   var fingerprint = 0;
   var offers = 0;
   var acceptedOffers = 0;
+  String? declinedConfiguration;
   final additionalRestsByPlayer = <String, int>{};
   var maxAdditionalRestStreak = 0;
   final counts = <String, int>{};
@@ -113,7 +149,8 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
     final policy = scenario == _Scenario.alternating && round.isEven
         ? AutoCourtPolicy.genderSeparated
         : scenario.policy;
-    final rec = planner.recommendAutoCourts(pool, history, 3, policy)!;
+    final courtCount = scenario.courtCount(round);
+    final rec = planner.recommendAutoCourts(pool, history, courtCount, policy)!;
     final options = (await planner.plan(
         settings: CourtSettings(rec.matchTypes,
             autoCourtPolicy: policy, isAutoRecommendMode: true),
@@ -121,10 +158,41 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
         history: history,
         isCurrent: () => true,
         recommendation: rec,
-        // Each strategy sees all offers, independent of UI decline suppression.
+        // Only the UI decline strategy carries the suppression state between rounds.
+        declinedRotationConfiguration: declinedConfiguration,
         offerRotationAlternative: _strategyFilter.isNotEmpty,
         offerChildcareAlternative: _strategyFilter.isNotEmpty))!;
     final alternative = options.alternative;
+    if (strategy == _Strategy.decline) {
+      if (declinedConfiguration != null &&
+          declinedConfiguration == options.declinedRotationConfiguration) {
+        expect(alternative, isNull, reason: 'round $round repeated offer');
+      }
+      declinedConfiguration = options.declinedRotationConfiguration;
+    }
+    if (alternative != null) {
+      final normalRests =
+          options.normal.result.restingPlayers.map((p) => p.id).toSet();
+      final alternativeRests =
+          alternative.option.result.restingPlayers.map((p) => p.id).toSet();
+      final expectedAdditionalRests = {
+        for (final player in pool.active.filterAvailable().all)
+          if (player.stats.consecutiveRests > 0 &&
+              !normalRests.contains(player.id) &&
+              alternativeRests.contains(player.id))
+            player.id: player.stats.consecutiveRests + 1,
+      };
+      expect(expectedAdditionalRests, isNotEmpty);
+      expect(
+        alternative.additionalRests.map((rest) => (rest.playerId, rest.rounds)),
+        unorderedEquals(expectedAdditionalRests.entries
+            .map((rest) => (rest.key, rest.value))),
+        reason: 'round $round additional rests',
+      );
+      if (alternative.kind == MatchAlternativeKind.childcare) {
+        expect(alternative.additionalRests.single.rounds, 2);
+      }
+    }
     var plan = options.normal;
     if (alternative != null && strategy.accepts(++offers)) {
       plan = alternative.option;
@@ -141,7 +209,7 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
     final session = Session(round, plan.result.games,
         restingPlayers: plan.result.restingPlayers,
         childcarePlayerIds: plan.childcareIds);
-    expect(session.games, hasLength(3), reason: 'round $round');
+    expect(session.games, hasLength(courtCount), reason: 'round $round');
     validateRound(session, roster, plan.settings.matchTypes);
     if (policy == AutoCourtPolicy.genderSeparated) {
       expect(plan.settings.matchTypes,
@@ -149,10 +217,11 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
     } else if (policy == AutoCourtPolicy.mix) {
       expect(plan.settings.matchTypes, everyElement(MatchType.mixedDoubles));
     }
-    if (scenario == _Scenario.changes && round == 6) {
-      expect(session.restingPlayers.map((p) => p.id), isNot(contains('m0')));
+    if (scenario.lateArrivalId != null && round == 6) {
+      expect(session.restingPlayers.map((p) => p.id),
+          isNot(contains(scenario.lateArrivalId)));
     }
-    if (scenario == _Scenario.childcare) {
+    if (scenario.hasChildcare) {
       expect(session.childcarePlayerIds, hasLength(3));
     }
     history.add(session);
@@ -164,6 +233,13 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
       fingerprint = (31 * fingerprint + byte) & 0x7fffffff;
     }
   }
+  expect(
+      acceptedOffers,
+      switch (strategy) {
+        _Strategy.normal || _Strategy.decline => 0,
+        _Strategy.always => offers,
+        _Strategy.everyThird => offers ~/ 3,
+      });
   print(jsonEncode({
     'scenario': scenario.name,
     'seed': seed,
@@ -185,7 +261,7 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
 
 void main() {
   final scenarios = _scenarioFilter.isEmpty
-      ? _Scenario.values
+      ? _Scenario.values.where((scenario) => _extended || !scenario.isExtended)
       : [_Scenario.values.byName(_scenarioFilter)];
   final strategies = switch (_strategyFilter) {
     '' => [_Strategy.normal],
