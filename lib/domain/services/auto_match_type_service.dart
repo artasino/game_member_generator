@@ -5,7 +5,7 @@ import '../entities/gender.dart';
 import '../entities/match_type.dart';
 import '../entities/player_stats_pool.dart';
 import '../entities/player_with_stats.dart';
-import 'rest_rotation_planner.dart';
+import 'attendance_quality.dart';
 
 typedef _Counts = ({int men, int women});
 
@@ -145,8 +145,7 @@ class AutoMatchTypeService {
       for (var md = 0; md <= courts; md++) {
         for (var wd = 0; wd <= courts - md; wd++) {
           for (var xd = 0; xd <= courts - md - wd; xd++) {
-            if (policy == AutoCourtPolicy.mix && (md != 0 || wd != 0) ||
-                policy == AutoCourtPolicy.genderSeparated && xd != 0) {
+            if (!policy.allows(md: md, wd: wd, xd: xd)) {
               continue;
             }
             final fd = courts - md - wd - xd;
@@ -312,11 +311,8 @@ class _Attendance {
   }
 
   int compare(_AttendanceOption a, _AttendanceOption b) {
-    final arrivals =
-        b.selection.arrivalCount.compareTo(a.selection.arrivalCount);
-    if (arrivals != 0) return arrivals;
-    final rests = a.selection.compareRests(b.selection);
-    if (rests != 0) return rests;
+    final priority = a.selection.comparePriority(b.selection);
+    if (priority != 0) return priority;
     return _averageGap(a.counts).compareTo(_averageGap(b.counts));
   }
 
@@ -330,7 +326,7 @@ class _Attendance {
     }
     final rests = recommended.selection.restStreaks;
     final otherRests = compared.selection.restStreaks;
-    if (recommended.selection.compareRests(compared.selection) < 0) {
+    if (AttendanceQuality.longestFirst(rests, otherRests) < 0) {
       for (final streak in otherRests.toSet()) {
         final before = otherRests.where((value) => value == streak).length;
         final after = rests.where((value) => value == streak).length;
@@ -475,15 +471,17 @@ class _Selection {
       appearanceBalance + player.stats.appearanceBalance,
       arrivalCount + (player.stats.firstArrivalRound ? 1 : 0));
 
-  int compareRests(_Selection other) =>
-      compareConsecutiveRestStreaks(restStreaks, other.restStreaks);
+  int comparePriority(_Selection other) => AttendanceQuality.compare(
+        arrivals: arrivalCount,
+        otherArrivals: other.arrivalCount,
+        rests: restStreaks,
+        otherRests: other.restStreaks,
+      );
 
   int compareTo(_Selection other) {
-    final arrivals = other.arrivalCount.compareTo(arrivalCount);
-    if (arrivals != 0) return arrivals;
-    final rests = compareRests(other);
-    return rests == 0
-        ? appearanceBalance.compareTo(other.appearanceBalance)
-        : rests;
+    final priority = comparePriority(other);
+    return priority != 0
+        ? priority
+        : appearanceBalance.compareTo(other.appearanceBalance);
   }
 }

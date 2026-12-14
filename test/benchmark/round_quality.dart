@@ -1,0 +1,216 @@
+import 'dart:math';
+
+import 'package:game_member_generator/domain/entities/gender.dart';
+import 'package:game_member_generator/domain/entities/match_type.dart';
+import 'package:game_member_generator/domain/entities/player.dart';
+import 'package:game_member_generator/domain/entities/session.dart';
+
+/// Measures completed rounds independently of the generation score.
+class RoundQuality {
+  final _expected = <String, double>{};
+  final _appearances = <String, int>{};
+  final _genders = <String, Gender>{};
+  final _restStreaks = <String, int>{};
+  final _lastTypes = <String, MatchType>{};
+  final _expectedMixed = <String, double>{};
+  final _regular = <String, int>{};
+  final _actualMixed = <String, int>{};
+  final _fixedMixedIds = <String>{};
+  final _teammates = <(String, String)>{};
+  final _opponents = <(String, String)>{};
+  final _quartets = <String>{};
+  final _twoRoundsAgo = <Gender, Set<String>>{};
+  final _alternatingRepeats = <Gender, int>{};
+  final _lastGenderRosters = <Gender, Set<String>>{};
+
+  int _rounds = 0;
+  int _consecutiveRestEvents = 0;
+  int _maxRestStreak = 0;
+  int _repeatedQuartets = 0;
+  int _mixedFixedPairSuccesses = 0;
+  int _mixedFixedPairOpportunities = 0;
+  int _consecutiveSameType = 0;
+  int _sameGenderRosterRepeats = 0;
+
+  void add(Session session, List<Player> roster) {
+    _rounds++;
+    final eligible = {
+      for (final player in roster)
+        if (player.isActive &&
+            !player.isMustRest &&
+            !player.isEarlyDeparture &&
+            (player.lateArrivalRound ?? 1) <= session.index &&
+            !session.childcarePlayerIds.contains(player.id))
+          player.id: player,
+    };
+    final playingTypes = <String, MatchType>{};
+    final mixedTeammates = <(String, String)>{};
+    for (final game in session.games) {
+      final teams = [
+        [game.teamA.player1.id, game.teamA.player2.id],
+        [game.teamB.player1.id, game.teamB.player2.id],
+      ];
+      final quartet = [...teams[0], ...teams[1]]..sort();
+      if (!_quartets.add(quartet.join('\u0000'))) _repeatedQuartets++;
+
+      for (final team in teams) {
+        final pair = _pair(team.first, team.last);
+        _teammates.add(pair);
+        if (game.type == MatchType.mixedDoubles) mixedTeammates.add(pair);
+        for (final id in team) {
+          playingTypes[id] = game.type;
+          if (_lastTypes[id] == game.type) _consecutiveSameType++;
+          _lastTypes[id] = game.type;
+        }
+      }
+      for (final a in teams[0]) {
+        for (final b in teams[1]) {
+          _opponents.add(_pair(a, b));
+        }
+      }
+    }
+
+    // Each eligible person accrues the same fraction of that round's slots.
+    final share =
+        eligible.isEmpty ? 0.0 : playingTypes.length / eligible.length;
+    _restStreaks.removeWhere((id, _) => !eligible.containsKey(id));
+    for (final player in eligible.values) {
+      final id = player.id;
+      _genders[id] = player.gender;
+      _expected.update(id, (old) => old + share, ifAbsent: () => share);
+      if (playingTypes.containsKey(id)) {
+        _appearances.update(id, (old) => old + 1, ifAbsent: () => 1);
+        _restStreaks.remove(id);
+      } else {
+        final streak =
+            _restStreaks.update(id, (old) => old + 1, ifAbsent: () => 1);
+        if (streak >= 2) _consecutiveRestEvents++;
+        _maxRestStreak = max(_maxRestStreak, streak);
+      }
+    }
+
+    for (final player in roster) {
+      final partnerId = player.mixedPartnerId;
+      if (partnerId != null) _fixedMixedIds.add(player.id);
+      if (partnerId == null ||
+          player.id.compareTo(partnerId) >= 0 ||
+          !eligible.containsKey(player.id)) {
+        continue;
+      }
+      final partner = eligible[partnerId];
+      if (partner == null ||
+          partner.mixedPartnerId != player.id ||
+          partner.gender == player.gender ||
+          (playingTypes[player.id] != MatchType.mixedDoubles &&
+              playingTypes[partnerId] != MatchType.mixedDoubles)) {
+        continue;
+      }
+      _mixedFixedPairOpportunities++;
+      if (mixedTeammates.contains(_pair(player.id, partnerId))) {
+        _mixedFixedPairSuccesses++;
+      }
+    }
+
+    for (final gender in Gender.values) {
+      final playing = eligible.values
+          .where((p) => p.gender == gender && playingTypes.containsKey(p.id))
+          .map((p) => p.id)
+          .toSet();
+      final previous = _lastGenderRosters[gender];
+      if (playing.isNotEmpty &&
+          previous?.length == playing.length &&
+          playing.containsAll(previous!)) {
+        _sameGenderRosterRepeats++;
+      }
+      final earlier = _twoRoundsAgo[gender];
+      if (playing.isNotEmpty &&
+          earlier != null &&
+          earlier.length == playing.length &&
+          playing.containsAll(earlier)) {
+        _alternatingRepeats.update(gender, (n) => n + 1, ifAbsent: () => 1);
+      }
+      if (previous != null) _twoRoundsAgo[gender] = previous;
+      _lastGenderRosters[gender] = playing;
+
+      // For each MD/WD/XD appearance, expected XD is the share of these
+      // slots that was XD for this gender in this round.
+      final regular = playing
+          .where((id) => playingTypes[id] != MatchType.fixedDoubles)
+          .toList();
+      if (regular.isEmpty) continue;
+      final mixed = regular
+          .where((id) => playingTypes[id] == MatchType.mixedDoubles)
+          .toSet();
+      final mixedShare = mixed.length / regular.length;
+      for (final id in regular) {
+        _regular.update(id, (n) => n + 1, ifAbsent: () => 1);
+        _expectedMixed.update(id, (old) => old + mixedShare,
+            ifAbsent: () => mixedShare);
+        if (mixed.contains(id)) {
+          _actualMixed.update(id, (old) => old + 1, ifAbsent: () => 1);
+        }
+      }
+    }
+  }
+
+  Map<String, Object> report() {
+    final men = _genders.entries
+        .where((entry) => entry.value == Gender.male)
+        .map((entry) => (_appearances[entry.key] ?? 0).toDouble())
+        .toList();
+    final women = _genders.entries
+        .where((entry) => entry.value == Gender.female)
+        .map((entry) => (_appearances[entry.key] ?? 0).toDouble())
+        .toList();
+
+    Iterable<double> mixedDeviation(Iterable<String> ids) => ids.map(
+          (id) => ((_actualMixed[id] ?? 0) - _expectedMixed[id]!).abs(),
+        );
+
+    // Also detect skew across rounds that offer only one type at a time.
+    final deviations = <double>[];
+    for (final gender in Gender.values) {
+      final ids = _regular.keys.where((id) => _genders[id] == gender);
+      if (ids.isEmpty) continue;
+      final mixed = ids.fold<int>(0, (n, id) => n + (_actualMixed[id] ?? 0));
+      final total = ids.fold<int>(0, (n, id) => n + _regular[id]!);
+      deviations.addAll(ids.map((id) =>
+          ((_actualMixed[id] ?? 0) - _regular[id]! * mixed / total).abs()));
+    }
+    return {
+      'sessionMixedMeanAbsoluteDeviation': _mean(deviations),
+      'rounds': _rounds,
+      'consecutiveRestEvents': _consecutiveRestEvents,
+      'maxRestStreak': _maxRestStreak,
+      'appearanceMeanAbsoluteDeviation': _mean(_expected.entries
+          .map((e) => ((_appearances[e.key] ?? 0) - e.value).abs())),
+      if (men.isNotEmpty && women.isNotEmpty)
+        'genderAppearanceGap': (_mean(men) - _mean(women)).abs(),
+      'uniqueTeammatePairs': _teammates.length,
+      'uniqueOpponentPairs': _opponents.length,
+      'repeatedQuartets': _repeatedQuartets,
+      'mixedFixedPairSuccesses': _mixedFixedPairSuccesses,
+      'mixedFixedPairOpportunities': _mixedFixedPairOpportunities,
+      'mixedMeanAbsoluteDeviation': _mean(mixedDeviation(_expectedMixed.keys)),
+      'nonfixedMixedMeanAbsoluteDeviation': _mean(mixedDeviation(
+          _expectedMixed.keys.where((id) => !_fixedMixedIds.contains(id)))),
+      'consecutiveSameType': _consecutiveSameType,
+      for (final gender in Gender.values)
+        '${gender.name}TwoRoundRepeats': _alternatingRepeats[gender] ?? 0,
+      'sameGenderRosterRepeats': _sameGenderRosterRepeats,
+    };
+  }
+
+  static (String, String) _pair(String a, String b) =>
+      a.compareTo(b) < 0 ? (a, b) : (b, a);
+
+  static double _mean(Iterable<double> values) {
+    var sum = 0.0;
+    var count = 0;
+    for (final value in values) {
+      sum += value;
+      count++;
+    }
+    return count == 0 ? 0 : sum / count;
+  }
+}

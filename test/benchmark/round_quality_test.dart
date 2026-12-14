@@ -1,0 +1,65 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:game_member_generator/domain/entities/game.dart';
+import 'package:game_member_generator/domain/entities/gender.dart';
+import 'package:game_member_generator/domain/entities/match_type.dart';
+import 'package:game_member_generator/domain/entities/player.dart';
+import 'package:game_member_generator/domain/entities/session.dart';
+import 'package:game_member_generator/domain/entities/team.dart';
+
+import 'round_quality.dart';
+import 'validate_round.dart';
+
+void main() {
+  final roster = List.generate(
+      8,
+      (i) => Player(
+          id: 'p$i',
+          name: 'p$i',
+          yomigana: '',
+          gender: i < 4 ? Gender.male : Gender.female));
+  Game game(MatchType type, int a, int b, int c, int d) =>
+      Game(type, Team(roster[a], roster[b]), Team(roster[c], roster[d]));
+  final md = game(MatchType.maleDoubles, 0, 1, 2, 3);
+  final wd = game(MatchType.femaleDoubles, 4, 5, 6, 7);
+  final xd = game(MatchType.mixedDoubles, 0, 4, 1, 5);
+
+  test('交互の固定化と、ペアを変えた同じ4人を数える', () {
+    final q = RoundQuality()
+      ..add(Session(1, [md]), roster)
+      ..add(Session(2, [wd]), roster)
+      ..add(Session(3, [game(MatchType.maleDoubles, 1, 2, 3, 0)]), roster);
+    final result = q.report();
+    expect(result['maleTwoRoundRepeats'], 1);
+    expect(result['femaleTwoRoundRepeats'], 0);
+    expect(result['sameGenderRosterRepeats'], 0);
+    expect(result['repeatedQuartets'], 1);
+    expect(result['uniqueTeammatePairs'], 6);
+    expect(result['uniqueOpponentPairs'], 10);
+    expect(result['appearanceMeanAbsoluteDeviation'], 0.5);
+    expect(result['genderAppearanceGap'], 1);
+  });
+
+  test('全員が同じ種目でも練習全体の混合枠の偏りを検知する', () {
+    final q = RoundQuality()
+      ..add(Session(1, [md, wd]), roster)
+      ..add(Session(2, [xd]), roster);
+    expect(q.report()['mixedMeanAbsoluteDeviation'], 0);
+    expect(
+        q.report()['sessionMixedMeanAbsoluteDeviation'], closeTo(1 / 3, 1e-10));
+  });
+
+  test('育児担当と一時休みを連続休みから除く', () {
+    final q = RoundQuality()
+      ..add(Session(1, [md]), roster)
+      ..add(Session(2, [md], childcarePlayerIds: {'p4'}),
+          [...roster.take(7), roster.last.copyWith(isMustRest: true)]);
+    expect(q.report()['consecutiveRestEvents'], 2);
+    expect(q.report()['maxRestStreak'], 2);
+  });
+
+  test('面をまたぐ重複は失敗にする', () {
+    expect(
+        () => validateRound(Session(1, [md, xd]), roster, [md.type, xd.type]),
+        throwsA(isA<TestFailure>()));
+  });
+}
