@@ -6,6 +6,7 @@ import '../entities/gender.dart';
 import '../entities/match_type.dart';
 import '../entities/player_stats_pool.dart';
 import '../entities/player_with_stats.dart';
+import 'attendance_quality.dart';
 
 typedef RotationSelection = ({
   Set<String> playerIds,
@@ -35,15 +36,6 @@ class RestRotationPlanner {
   ) {
     final (a, b) = pair;
     return _lowerPriority(pair, ordered) == a ? b : a;
-  }
-
-  static int _byNextRoundPriority(PlayerWithStats a, PlayerWithStats b) {
-    final restOrder = b.stats.consecutiveRests.compareTo(
-      a.stats.consecutiveRests,
-    );
-    return restOrder != 0
-        ? restOrder
-        : a.stats.appearanceBalance.compareTo(b.stats.appearanceBalance);
   }
 
   ({RotationSelection selection, Set<String> requiredMixedIds})?
@@ -93,8 +85,7 @@ class RestRotationPlanner {
     final maxFemale = fixedMaleCount == null
         ? slots - matchTypes.requiredPlayerCount(isMale: true)
         : slots - fixedMaleCount;
-    final compareRest =
-        fixedMaleCount == null ? _compareRest : compareConsecutiveRestStreaks;
+    final compareRest = AttendanceQuality.forRotation(fixedMaleCount);
     final forcedResting = available.where((p) => forcedRestIds.contains(p.id));
 
     _Candidate score(Set<String> ids) => _scoreAttendance(
@@ -173,7 +164,8 @@ class RestRotationPlanner {
     required int maxFemale,
     bool anyMatchTypes = false,
   }) {
-    final nextRound = [...bench, ...forcedResting]..sort(_byNextRoundPriority);
+    final nextRound = [...bench, ...forcedResting]
+      ..sort(AttendanceQuality.nextPlayer);
     final byId = {for (final p in nextRound) p.id: p};
     final pairs = <(String, String)>[
       for (final p in nextRound)
@@ -215,7 +207,10 @@ class RestRotationPlanner {
             _higherPriority(pairs[i], nextRound),
       };
       final rests = fill(excluded);
-      if (best == null || _compareRest(rests, best) < 0) best = rests;
+      if (best == null ||
+          AttendanceQuality.fewestAfterLongest(rests, best) < 0) {
+        best = rests;
+      }
     }
     return best!;
   }
@@ -257,7 +252,7 @@ class RestRotationPlanner {
     final players = available
         .where((p) => !forcedRestIds.contains(p.id))
         .toList()
-      ..sort(_byNextRoundPriority);
+      ..sort(AttendanceQuality.nextPlayer);
     // 休みを指定された人も、次のラウンドでは出場の候補になる。
     final forcedResting =
         available.where((p) => forcedRestIds.contains(p.id)).toList();
@@ -275,8 +270,7 @@ class RestRotationPlanner {
     final maxMale = fixedMaleCount ?? slots - requiredFemale;
     final maxFemale =
         fixedMaleCount == null ? slots - requiredMale : slots - fixedMaleCount;
-    final compareRest =
-        fixedMaleCount == null ? _compareRest : compareConsecutiveRestStreaks;
+    final compareRest = AttendanceQuality.forRotation(fixedMaleCount);
 
     _Candidate candidate(
       Iterable<PlayerWithStats> selected,
@@ -521,9 +515,11 @@ class _Candidate {
   /// 次のラウンドの見積もりを比べる。同じ種目で作った場合が同じなら、
   /// 種目が変わった場合も考える。
   int compareNextRound(_Candidate other) {
-    final sameTypes = _compareRest(projectedRests, other.projectedRests);
+    final sameTypes = AttendanceQuality.fewestAfterLongest(
+        projectedRests, other.projectedRests);
     if (sameTypes != 0) return sameTypes;
-    return _compareRest(projectedRestsAnyTypes, other.projectedRestsAnyTypes);
+    return AttendanceQuality.fewestAfterLongest(
+        projectedRestsAnyTypes, other.projectedRestsAnyTypes);
   }
 
   int compareTo(
@@ -546,25 +542,3 @@ List<int> _restStreaks(Iterable<PlayerWithStats> bench) => bench
     .map((p) => p.stats.consecutiveRests + 1)
     .where((streak) => streak > 1)
     .sorted((a, b) => b.compareTo(a));
-
-int _compareRest(List<int> left, List<int> right) {
-  final longest = (left.firstOrNull ?? 1).compareTo(right.firstOrNull ?? 1);
-  if (longest != 0) return longest;
-  final count = left.length.compareTo(right.length);
-  if (count != 0) return count;
-  for (var i = 1; i < left.length; i++) {
-    final order = left[i].compareTo(right[i]);
-    if (order != 0) return order;
-  }
-  return 0;
-}
-
-// The inputs are ordered longest-first. Additional rests of a given length
-// matter only after all longer streaks have been compared.
-int compareConsecutiveRestStreaks(List<int> left, List<int> right) {
-  for (var i = 0; i < min(left.length, right.length); i++) {
-    final order = left[i].compareTo(right[i]);
-    if (order != 0) return order;
-  }
-  return left.length.compareTo(right.length);
-}

@@ -6,8 +6,8 @@ import '../entities/player_stats.dart';
 import '../entities/player_stats_pool.dart';
 import '../entities/player_with_stats.dart';
 import '../entities/session.dart';
+import 'attendance_quality.dart';
 import 'auto_match_type_service.dart';
-import 'rest_rotation_planner.dart';
 
 typedef ChildcareOption = ({
   Set<String> childcareIds,
@@ -169,15 +169,14 @@ class ChildcareRotationPlanner {
         a.recommendation.matchTypes.length,
       );
       if (courts != 0) return courts;
-      final arrivals = b.recommendation.arrivalCount
-          .compareTo(a.recommendation.arrivalCount);
-      if (arrivals != 0) return arrivals;
-      final rest = compareConsecutiveRestStreaks(
-        a.recommendation.consecutiveRestStreaks,
-        b.recommendation.consecutiveRestStreaks,
+      final priority = AttendanceQuality.compare(
+        arrivals: a.recommendation.arrivalCount,
+        otherArrivals: b.recommendation.arrivalCount,
+        rests: a.recommendation.consecutiveRestStreaks,
+        otherRests: b.recommendation.consecutiveRestStreaks,
       );
-      if (rest != 0) return rest;
-      final nextRound = compareConsecutiveRestStreaks(
+      if (priority != 0) return priority;
+      final nextRound = AttendanceQuality.longestFirst(
         a.nextRestStreaks,
         b.nextRestStreaks,
       );
@@ -220,7 +219,7 @@ class ChildcareRotationPlanner {
         continue;
       }
       // 代案のせいで、次の試合に知らせていない連続休みが増えるなら出さない。
-      if (compareConsecutiveRestStreaks(
+      if (AttendanceQuality.longestFirst(
             option.nextRestStreaks,
             normal.nextRestStreaks,
           ) >
@@ -245,7 +244,7 @@ class ChildcareRotationPlanner {
             other.repetition <= option.repetition &&
             other.childcareIds.intersection(previous).length <=
                 normal.childcareIds.intersection(previous).length &&
-            compareConsecutiveRestStreaks(
+            AttendanceQuality.longestFirst(
                   other.recommendation.consecutiveRestStreaks,
                   normal.recommendation.consecutiveRestStreaks,
                 ) <=
@@ -343,14 +342,7 @@ Set<String> _withPartnersPlaying(
             p.stats.consecutiveRests <= partner.stats.consecutiveRests &&
             (partnerOf(p) == null || playing.contains(partnerOf(p))))
         .toList()
-      ..sort((a, b) {
-        final rests = a.stats.consecutiveRests.compareTo(
-          b.stats.consecutiveRests,
-        );
-        return rests != 0
-            ? rests
-            : b.stats.appearanceBalance.compareTo(a.stats.appearanceBalance);
-      });
+      ..sort((a, b) => AttendanceQuality.nextPlayer(b, a));
     if (candidates.isEmpty) continue;
     playing
       ..remove(candidates.first.id)
@@ -382,8 +374,7 @@ int _matchTypeChoices(
   for (var md = 0; md <= courts; md++) {
     for (var wd = 0; wd <= courts - md; wd++) {
       final xd = courts - md - wd;
-      if (policy == AutoCourtPolicy.mix && (md != 0 || wd != 0) ||
-          policy == AutoCourtPolicy.genderSeparated && xd != 0) {
+      if (!policy.allows(md: md, wd: wd, xd: xd)) {
         continue;
       }
       if (men >= md * 4 + xd * 2 && women >= wd * 4 + xd * 2) choices++;

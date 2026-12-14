@@ -7,6 +7,14 @@ enum AutoCourtPolicy {
 }
 
 extension AutoCourtPolicyX on AutoCourtPolicy {
+  /// FDで補う前の種目構成。自動提案と育児担当の次回予測で共有する。
+  bool allows({required int md, required int wd, required int xd}) =>
+      switch (this) {
+        AutoCourtPolicy.genderSeparated => xd == 0,
+        AutoCourtPolicy.mix => md == 0 && wd == 0,
+        AutoCourtPolicy.balance => true,
+      };
+
   String get displayName {
     switch (this) {
       case AutoCourtPolicy.genderSeparated:
