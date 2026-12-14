@@ -23,6 +23,24 @@ void main() {
   final wd = game(MatchType.femaleDoubles, 4, 5, 6, 7);
   final xd = game(MatchType.mixedDoubles, 0, 4, 1, 5);
 
+  test('5・10・15回時点の男女別カバー率をその時点の参加者で記録する', () {
+    final quality = RoundQuality();
+    for (var n = 1; n <= 5; n++) {
+      quality
+          .add(Session(n, [xd]), [roster[0], roster[1], roster[4], roster[5]]);
+    }
+    expect(quality.report(), isNot(contains('maleSameCourtCoverageAt10')));
+    for (var n = 6; n <= 15; n++) {
+      quality.add(Session(n, [n <= 10 ? md : wd]), roster);
+    }
+    final result = quality.report();
+    expect(result['maleSameCourtCoverageAt5'], 1);
+    expect(result['femaleSameCourtCoverageAt5'], 1);
+    expect(result['maleSameCourtCoverageAt10'], 1);
+    expect(result['femaleSameCourtCoverageAt10'], closeTo(1 / 6, 1e-9));
+    expect(result['femaleSameCourtCoverageAt15'], 1);
+  });
+
   test('同じコートの同性ペアは種目とチームをまたいで集計する', () {
     final result = (RoundQuality()
           ..add(Session(1, [xd]), roster)
@@ -35,10 +53,26 @@ void main() {
     expect(result['maleSameCourtFirstCompleteRound'], 2);
     expect(result['maleSameCourtComplete'], 1);
     expect(result['maleSameCourtCountSpread'], 1);
+    expect(result['maleSameCourtMinPlayerCoverage'], 1);
+    expect(result['maleSameCourtCompletePlayerShare'], 1);
+    expect(result['allSameCourtMinPlayerCoverage'], 0);
     expect(result['femaleSameCourtFinalCoverage'], closeTo(1 / 6, 1e-10));
     expect(result['femaleSameCourtFirstCompleteRound'], 0);
     expect(result['femaleSameCourtComplete'], 0);
     expect(result['femaleSameCourtCountSpread'], 1);
+  });
+
+  test('全ペアがそろったラウンドの番号を性別ごとに記録する', () {
+    final result = (RoundQuality()
+          ..add(Session(2, [xd]), roster)
+          ..add(Session(4, [md]), roster)
+          ..add(Session(7, [wd]), roster))
+        .report();
+
+    expect(result['maleSameCourtFirstCompleteRound'], 4);
+    expect(result['femaleSameCourtFirstCompleteRound'], 7);
+    expect(result['crossSameCourtFirstCompleteRound'], 0);
+    expect(result['allSameCourtFirstCompleteRound'], 0);
   });
 
   test('同時に参加できないペアと相互除外ペアを分母から除く', () {
@@ -61,6 +95,23 @@ void main() {
     expect(result['maleSameCourtFinalCoverage'], 0);
     expect(result['femaleSameCourtEligiblePairs'], 0);
     expect(result['femaleSameCourtComplete'], 0);
+  });
+
+  test('選手別の網羅率は未経験の相手を含み、対象の相手がいない選手を除く', () {
+    final sitting = roster[0].copyWith(id: 'p8');
+    final alone = roster[0].copyWith(id: 'p9');
+    final result = (RoundQuality()
+          ..add(Session(1, [md]), roster.take(4).toList())
+          ..add(Session(2, []), [roster[0], sitting])
+          ..add(Session(3, []), [alone]))
+        .report();
+
+    expect(result['maleSameCourtMinPlayerCoverage'], 0);
+    expect(result['maleSameCourtCompletePlayerShare'], 3 / 5);
+    expect(result['allSameCourtMinPlayerCoverage'], 0);
+    expect(result['allSameCourtCompletePlayerShare'], 3 / 5);
+    expect(result['crossSameCourtMinPlayerCoverage'], 0);
+    expect(result['crossSameCourtCompletePlayerShare'], 0);
   });
 
   test('交互の固定化と、ペアを変えた同じ4人を数える', () {

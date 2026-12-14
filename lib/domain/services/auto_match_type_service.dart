@@ -6,6 +6,7 @@ import '../entities/match_type.dart';
 import '../entities/player_stats_pool.dart';
 import '../entities/player_with_stats.dart';
 import 'attendance_quality.dart';
+import 'roster_variety.dart';
 
 typedef _Counts = ({int men, int women});
 typedef _TypeOption = ({
@@ -67,7 +68,28 @@ class AutoMatchRecommendation {
   final AutoMatchReason? reason;
   final PlayerStatsPool _pool;
 
-  AutoMatchRecommendation._({
+  factory AutoMatchRecommendation._({
+    required List<MatchType> matchTypes,
+    required _AttendanceOption option,
+    required _Attendance attendance,
+    required PlayerStatsPool pool,
+    AutoMatchReason? reason,
+    Set<String> forcedRestIds = const {},
+  }) {
+    final ids = RosterVariety.refine(
+        pool, matchTypes, option.selection.ids.toSet(), forcedRestIds);
+    return AutoMatchRecommendation._selected(
+        matchTypes: matchTypes,
+        option: option,
+        attendance: attendance,
+        pool: pool,
+        reason: reason,
+        forcedRestIds: forcedRestIds,
+        ids: ids);
+  }
+
+  AutoMatchRecommendation._selected({
+    required Set<String> ids,
     required List<MatchType> matchTypes,
     required _AttendanceOption option,
     required _Attendance attendance,
@@ -75,13 +97,12 @@ class AutoMatchRecommendation {
     this.reason,
     Set<String> forcedRestIds = const {},
   })  : matchTypes = List.unmodifiable(matchTypes),
-        playerIds = Set.unmodifiable(option.selection.ids),
+        playerIds = Set.unmodifiable(ids),
         forcedRestIds = Set.unmodifiable(forcedRestIds),
         consecutiveRestStreaks =
             List.unmodifiable(option.selection.restStreaks),
         restrictedRestPlayerNames = List.unmodifiable(
-          _restrictedRestNames(
-              pool, option.selection.ids.toSet(), forcedRestIds),
+          _restrictedRestNames(pool, ids, forcedRestIds),
         ),
         arrivalCount = option.selection.arrivalCount,
         // 画面に出す人数と平均は、育児担当も含めた参加者全員のもの。

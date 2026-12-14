@@ -2,6 +2,12 @@ import 'match_type.dart';
 
 /// プレイヤーの出場統計を保持するドメインエンティティ
 class PlayerStats {
+  int courtCount(String otherId) =>
+      (partnerCounts[otherId] ?? 0) + (opponentCounts[otherId] ?? 0);
+
+  /// 同じコートに入ることの新しさ。味方・対戦ともに1回と数える。
+  double courtNovelty(String otherId) => 1 / (1 + courtCount(otherId));
+
   OpportunityBalance? get mixedBalance => expectedMixed == null
       ? null
       : OpportunityBalance(

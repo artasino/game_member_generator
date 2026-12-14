@@ -516,8 +516,7 @@ class GameEvaluator {
       final a = players[i];
       for (var j = i + 1; j < players.length; j++) {
         final b = players[j];
-        final count = (a.stats.partnerCounts[b.id] ?? 0) +
-            (a.stats.opponentCounts[b.id] ?? 0);
+        final count = a.stats.courtCount(b.id);
         if (count == 0) continue;
         final weight = a.player.gender == b.player.gender
             ? PenaltyWeights.sameCourt * 2

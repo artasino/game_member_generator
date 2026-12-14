@@ -81,11 +81,18 @@ def read_runs(path):
     return runs
 
 
+SAME_COURT_GROUPS = ("male", "female", "cross", "all")
 SAME_COURT_METRICS = {
     gender + "SameCourt" + suffix
-    for gender in ("male", "female", "cross", "all")
+    for gender in SAME_COURT_GROUPS
     for suffix in ("EligiblePairs", "CoverageAuc", "FinalCoverage", "Complete",
                    "FirstCompleteRound", "CountSpread", "Mean", "StdDev")
+}
+
+PLAYER_COVERAGE_METRICS = {
+    group + "SameCourt" + suffix
+    for group in SAME_COURT_GROUPS
+    for suffix in ("MinPlayerCoverage", "CompletePlayerShare")
 }
 
 
@@ -101,10 +108,30 @@ def matched_groups(before, after):
         updated = after[key]
         if original["rounds"] != updated["rounds"]:
             raise ValueError(f"Differing round counts for {key}")
-        # v3.28.0 predates the same-court metrics. Accept only the complete
-        # extension and keep strict comparison for all pre-existing metrics.
+        # Accept complete metric extensions for the v3.28 and v3.31 baselines.
         extra = updated.keys() - original.keys()
-        if original.keys() - updated.keys() or (extra and extra != SAME_COURT_METRICS):
+        checkpoints = {
+            f"{gender}SameCourtCoverageAt{n}"
+            for n in (5, 10, 15) if n <= updated["rounds"]
+            for gender in ("male", "female")
+        }
+        if checkpoints and checkpoints <= extra:
+            extra -= checkpoints
+        accepted_extensions = (
+            set(),
+            SAME_COURT_METRICS,
+            PLAYER_COVERAGE_METRICS,
+            SAME_COURT_METRICS | PLAYER_COVERAGE_METRICS,
+        )
+        incomplete_same_court = (
+            bool(extra & PLAYER_COVERAGE_METRICS)
+            and not SAME_COURT_METRICS <= updated.keys()
+        )
+        if (
+            original.keys() - updated.keys()
+            or extra not in accepted_extensions
+            or incomplete_same_court
+        ):
             raise ValueError(f"Differing metrics for {key}")
         group = groups[key[0]]
         if group and (group[0][0].keys() != original.keys() or group[0][1].keys() != updated.keys()):
@@ -115,6 +142,9 @@ def matched_groups(before, after):
 
 
 def metric_mean(metric, rows):
+    group, separator, suffix = metric.partition("SameCourt")
+    if separator and suffix != "EligiblePairs":
+        rows = (row for row in rows if row.get(group + "SameCourtEligiblePairs", 1) > 0)
     values = [row[metric] for row in rows if metric in row]
     # Zero denotes incomplete coverage, not an instant completion.
     if metric.endswith("SameCourtFirstCompleteRound"):

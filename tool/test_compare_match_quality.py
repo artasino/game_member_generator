@@ -8,7 +8,9 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
-from compare_match_quality import SAME_COURT_METRICS, quality_regressions, read_runs
+from compare_match_quality import (
+    PLAYER_COVERAGE_METRICS, SAME_COURT_METRICS, metric_mean, quality_regressions, read_runs,
+)
 
 
 BASELINE = Path(__file__).resolve().parents[1] / "test/benchmark/baseline.jsonl"
@@ -26,6 +28,27 @@ class QualityComparisonTest(unittest.TestCase):
         del next(iter(self.after.values()))["allSameCourtStdDev"]
         with self.assertRaisesRegex(ValueError, "Differing metrics"):
             quality_regressions(self.before, self.after)
+
+    def test_player_coverage_extension_against_both_baselines(self):
+        for row in self.after.values():
+            row.update(dict.fromkeys(SAME_COURT_METRICS | PLAYER_COVERAGE_METRICS, 0))
+        self.assertEqual(quality_regressions(self.before, self.after), [])
+        for row in self.before.values():
+            row.update(dict.fromkeys(SAME_COURT_METRICS, 0))
+        self.assertEqual(quality_regressions(self.before, self.after), [])
+        del next(iter(self.after.values()))["allSameCourtMinPlayerCoverage"]
+        with self.assertRaisesRegex(ValueError, "Differing metrics"):
+            quality_regressions(self.before, self.after)
+
+    def test_completion_round_means_exclude_incomplete_seeds(self):
+        rows = [
+            {"maleSameCourtFirstCompleteRound": 0, "maleSameCourtComplete": 0},
+            {"maleSameCourtFirstCompleteRound": 4, "maleSameCourtComplete": 1},
+            {"maleSameCourtFirstCompleteRound": 6, "maleSameCourtComplete": 1},
+        ]
+        self.assertEqual(metric_mean("maleSameCourtFirstCompleteRound", rows), 5)
+        self.assertEqual(metric_mean("maleSameCourtComplete", rows), 2 / 3)
+        self.assertIsNone(metric_mean("maleSameCourtFirstCompleteRound", rows[:1]))
 
     def test_baseline_and_timing_changes_pass(self):
         self.assertEqual(len(self.before), 24)
