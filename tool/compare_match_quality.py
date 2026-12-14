@@ -2,6 +2,7 @@
 
 import argparse
 from collections import defaultdict
+from fractions import Fraction
 import json
 import math
 from pathlib import Path
@@ -12,6 +13,24 @@ from statistics import mean
 TEST_START = re.compile(r"^\d+:\d+\s+\+\d+: (\w+) seed=(\d+)$")
 TEST_FAILURE = re.compile(r"^\d+:\d+\s+\+\d+\s+-[1-9]\d*:")
 REQUIRED = {"rounds", "courts", "fingerprint", "ms"}
+QUALITY_INCREASE_LIMITS = {
+    "maxRestStreak": 0,
+    "consecutiveRestEvents": 0,
+    "genderAppearanceGap": 0.25,
+    "constrainedAppearanceDeviation": 0.25,
+    "sessionMixedMeanAbsoluteDeviation": 0.25,
+    "mixedMeanAbsoluteDeviation": 0.25,
+    "nonfixedMixedMeanAbsoluteDeviation": 0.25,
+    "repeatedQuartets": 3,
+}
+DIVERSITY_METRICS = ("uniqueTeammatePairs", "uniqueOpponentPairs")
+SUCCESSES = "mixedFixedPairSuccesses"
+OPPORTUNITIES = "mixedFixedPairOpportunities"
+QUALITY_METRICS = {*QUALITY_INCREASE_LIMITS, *DIVERSITY_METRICS, SUCCESSES, OPPORTUNITIES}
+QUALITY_COUNTS = {
+    "maxRestStreak", "consecutiveRestEvents", "repeatedQuartets",
+    *DIVERSITY_METRICS, SUCCESSES, OPPORTUNITIES,
+}
 
 
 def read_runs(path):
@@ -27,10 +46,12 @@ def read_runs(path):
         start = TEST_START.fullmatch(line)
         if start:
             announced.add((start[1], int(start[2])))
-        if not line.startswith("{"):
+        if not line or (path.suffix != ".jsonl" and not line.startswith("{")):
             continue
 
         record = json.loads(line)
+        if not isinstance(record, dict):
+            raise ValueError(f"{path}:{number}: expected a benchmark object")
         scenario, seed = record.pop("scenario"), record.pop("seed")
         if not isinstance(scenario, str) or not scenario or type(seed) is not int:
             raise ValueError(f"{path}:{number}: invalid scenario or seed")
@@ -40,7 +61,7 @@ def read_runs(path):
         if not REQUIRED <= record.keys():
             raise ValueError(f"{path}:{number}: missing required metrics")
         courts = record["courts"]
-        if not isinstance(courts, dict) or any(type(count) is not int for count in courts.values()):
+        if not isinstance(courts, dict) or any(type(count) is not int or count < 0 for count in courts.values()):
             raise ValueError(f"{path}:{number}: invalid court counts")
         for metric, value in record.items():
             if metric == "courts":
@@ -60,7 +81,7 @@ def read_runs(path):
     return runs
 
 
-def compare(before, after):
+def matched_groups(before, after):
     if before.keys() != after.keys():
         raise ValueError(
             f"Unmatched runs. Missing from before: {sorted(after.keys() - before.keys())}. "
@@ -79,6 +100,11 @@ def compare(before, after):
             raise ValueError(f"Inconsistent metrics for scenario {key[0]}")
         group.append((original, updated))
 
+    return groups
+
+
+def compare(before, after):
+    groups = matched_groups(before, after)
     identical = True
     print("scenario\tmetric\tbefore mean\tafter mean\tdelta")
     for scenario, group in groups.items():
@@ -100,17 +126,77 @@ def compare(before, after):
     return identical
 
 
+def quality_regressions(before, after):
+    for side, runs in (("before", before), ("after", after)):
+        for key, row in runs.items():
+            missing = QUALITY_METRICS - row.keys()
+            if missing:
+                raise ValueError(f"{side} {key}: missing quality metrics {sorted(missing)}")
+            for metric in QUALITY_METRICS:
+                value = row[metric]
+                if (
+                    type(value) not in (int, float)
+                    or not math.isfinite(value)
+                    or value < 0
+                    or (metric in QUALITY_COUNTS and type(value) is not int)
+                ):
+                    raise ValueError(f"{side} {key}: invalid quality metric {metric}")
+            if row[SUCCESSES] > row[OPPORTUNITIES]:
+                raise ValueError(f"{side} {key}: fixed-pair successes exceed opportunities")
+
+    regressions = []
+    for scenario, group in matched_groups(before, after).items():
+        for metric, limit in QUALITY_INCREASE_LIMITS.items():
+            # Exact decimal arithmetic keeps changes at a threshold from failing
+            # due to floating-point subtraction or averaging.
+            increase = mean(
+                Fraction(str(updated[metric])) - Fraction(str(original[metric]))
+                for original, updated in group
+            )
+            if increase > Fraction(str(limit)):
+                regressions.append(f"{scenario} {metric}: increased by {float(increase):.6g} (limit {limit})")
+
+        for metric in DIVERSITY_METRICS:
+            total_before = sum(original[metric] for original, _ in group)
+            total_after = sum(updated[metric] for _, updated in group)
+            if total_after * 10 < total_before * 9:
+                drop = 1 - total_after / total_before
+                regressions.append(f"{scenario} {metric}: fell by {drop:.2%} (limit 10%)")
+
+        # Compare per-seed rates. Count opportunities lost from a matched
+        # baseline seed as failures, including when none remain.
+        rate_changes = [
+            Fraction(updated[SUCCESSES], max(original[OPPORTUNITIES], updated[OPPORTUNITIES]))
+            - Fraction(original[SUCCESSES], original[OPPORTUNITIES])
+            for original, updated in group
+            if original[OPPORTUNITIES]
+        ]
+        if rate_changes:
+            drop = -mean(rate_changes)
+            if drop > Fraction(5, 100):
+                regressions.append(
+                    f"{scenario} mixed fixed-pair success rate: fell by "
+                    f"{float(drop) * 100:.2f} percentage points (limit 5)"
+                )
+    return regressions
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("before", type=Path)
     parser.add_argument("after", type=Path)
     parser.add_argument("--require-identical", action="store_true", help="Fail if any non-timing value changes.")
+    parser.add_argument("--check-quality", action="store_true", help="Fail if scenario quality regresses beyond its limits.")
     args = parser.parse_args()
 
     try:
-        identical = compare(read_runs(args.before), read_runs(args.after))
+        before, after = read_runs(args.before), read_runs(args.after)
+        regressions = quality_regressions(before, after) if args.check_quality else []
+        identical = compare(before, after)
     except (OSError, ValueError, KeyError) as error:
         parser.error(str(error))
+    if regressions:
+        parser.exit(1, "Match quality regressed:\n" + "\n".join(regressions) + "\n")
     if args.require_identical and not identical:
         parser.exit(1, "Non-timing values changed.\n")
 

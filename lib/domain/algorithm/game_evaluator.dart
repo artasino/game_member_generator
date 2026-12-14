@@ -466,12 +466,35 @@ class GameEvaluator {
       }
     }
     // 同じ4人ならチーム分けによらず一定なので、1面につき一度だけ評価する。
-    final quartetWeights = patterns.first.first.stats.quartetWeights;
-    if (quartetWeights.isNotEmpty) {
-      final key = GroupHistory.key(patterns.first.map((p) => p.id));
-      minScore += (quartetWeights[key] ?? 0) * PenaltyWeights.quartetRepeat;
-    }
+    minScore += _calculateQuartetPenalty(patterns.first);
     return GameScore(minScore, bestGame);
+  }
+
+  /// Evaluates the diversity cost of the actual teams on a court.
+  double calculateGameDiversityPenalty(
+    Game game,
+    Map<String, PlayerWithStats> stats,
+  ) {
+    final a = stats[game.teamA.player1.id]!;
+    final b = stats[game.teamA.player2.id]!;
+    final c = stats[game.teamB.player1.id]!;
+    final d = stats[game.teamB.player2.id]!;
+    final quartet = _calculateQuartetPenalty([a, b, c, d]);
+    if (game.type == MatchType.fixedDoubles) return quartet;
+    final recentPartners =
+        (_isFixedPair(a, b, game.type) ? 0 : _recentPairWeight(a, b)) +
+            (_isFixedPair(c, d, game.type) ? 0 : _recentPairWeight(c, d));
+    return quartet +
+        _calculatePairCountPenalty(game.type, a, b, c, d) +
+        _calculateOpponentCountPenalty(a, b, c, d) +
+        recentPartners * PenaltyWeights.pairRepeat;
+  }
+
+  double _calculateQuartetPenalty(List<PlayerWithStats> players) {
+    final weights = players.first.stats.quartetWeights;
+    if (weights.isEmpty) return 0;
+    final key = GroupHistory.key(players.map((player) => player.id));
+    return (weights[key] ?? 0) * PenaltyWeights.quartetRepeat;
   }
 
   // score is minus (gain for resting last time)
@@ -525,7 +548,9 @@ class GameEvaluator {
         final p2 = restingPlayers[j];
         if (p1.player.gender == p2.player.gender) {
           final count = p1.stats.restTogetherCounts[p2.player.id] ?? 0;
-          penalty += count * PenaltyWeights.restTogether;
+          final recent = p1.stats.recentRestTogetherWeights[p2.id] ?? 0;
+          penalty += GroupHistory.withModestRecency(count, recent) *
+              PenaltyWeights.restTogether;
           maxCount = max(maxCount, count);
         }
       }
@@ -579,7 +604,10 @@ class GameEvaluator {
 
     for (var p in [p1, p2]) {
       for (var opp in opponentsA) {
-        penalty += (p.stats.opponentCounts[opp.player.id] ?? 0) *
+        penalty += GroupHistory.withModestRecency(
+              p.stats.opponentCounts[opp.id] ?? 0,
+              p.stats.recentOpponentWeights[opp.id] ?? 0,
+            ) *
             PenaltyWeights.opponentRepeat;
       }
     }

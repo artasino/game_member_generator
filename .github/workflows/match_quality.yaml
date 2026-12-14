@@ -1,0 +1,41 @@
+name: Match Quality
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'lib/domain/algorithm/**'
+      - 'lib/domain/entities/**'
+      - 'lib/domain/services/**'
+      - '!lib/domain/services/expense*'
+      - '!lib/domain/services/attendance_image*'
+      - 'lib/config/app_config.dart'
+      - 'test/benchmark/**'
+      - 'tool/compare_match_quality.py'
+      - 'tool/test_compare_match_quality.py'
+      - '.github/workflows/match_quality.yaml'
+  workflow_dispatch:
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test the quality comparator
+        run: python3 -m unittest discover -s tool -p test_compare_match_quality.py
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Simulate match scenarios
+        shell: bash
+        run: flutter test --reporter expanded test/benchmark/match_quality.dart | tee match-quality.log
+
+      - name: Check for quality regressions
+        run: python3 tool/compare_match_quality.py test/benchmark/baseline.jsonl match-quality.log --check-quality

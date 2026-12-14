@@ -136,7 +136,6 @@ class MatchGenerationPlanner {
     final forcedRestIds = suggested?.childcareIds ?? specifiedRestIds;
     // 手動で選んだ休む側も育児担当として残し、次の試合で交代できるようにする。
     final childcareIds = forcedRestIds;
-    final activePlayers = pool.active.filterAvailable().all;
     final configuration =
         _rotationConfiguration(pool, normalSettings, forcedRestIds);
     final declined = declinedRotationConfiguration == configuration;
@@ -162,22 +161,12 @@ class MatchGenerationPlanner {
       result: rotation.normal,
       childcareIds: childcareIds,
     );
-    final normalRestingIds =
-        normal.result.restingPlayers.map((player) => player.id).toSet();
-
-    final playersWithRestStreak = activePlayers.where(
-      (player) =>
-          player.stats.consecutiveRests > 0 &&
-          !normalRestingIds.contains(player.id),
-    );
-
     if (offerChildcareAlternative) {
       final alternative = await buildChildcareAlternative(
         normal: normal,
         pool: pool,
         candidate: childcare?.alternative,
         restingId: childcare?.restingId,
-        playersWithRestStreak: playersWithRestStreak,
         arrange: ({
           required matchTypes,
           required preferredPlayerIds,
@@ -207,7 +196,7 @@ class MatchGenerationPlanner {
         ? buildRotationAlternative(
             normal: normal,
             generated: rotation.alternative,
-            playersWithRestStreak: playersWithRestStreak,
+            pool: pool,
           )
         : null;
     return (

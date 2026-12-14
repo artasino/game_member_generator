@@ -27,48 +27,23 @@ class PlayerStatsCalculator {
     final quartets = <String, Map<String, int>>{};
     final nextRound = sessions.isEmpty ? 1 : sessions.last.index + 1;
 
-    for (final session in sessions) {
-      _collectGameStats(session: session, accumulator: accumulator);
+    for (final (index, session) in sessions.indexed) {
+      final recentBonus = GroupHistory.recentBonus(sessions.length - index);
+      _collectGameStats(
+        session: session,
+        accumulator: accumulator,
+        recentBonus: recentBonus,
+        quartets: quartets,
+      );
       final resting = session.restingPlayers
           .where((p) => (startById[p.id] ?? 1) <= session.index)
           .toList();
-      _collectRestStats(restingPlayers: resting, accumulator: accumulator);
+      _collectRestStats(
+        restingPlayers: resting,
+        accumulator: accumulator,
+        recentBonus: recentBonus,
+      );
       targets.add(session, resting);
-    }
-
-    for (final (offset, session) in sessions.reversed.indexed) {
-      final weight = 1 + GroupHistory.recentBonus(offset + 1);
-      for (final game in session.games) {
-        final ids = [
-          game.teamA.player1.id,
-          game.teamA.player2.id,
-          game.teamB.player1.id,
-          game.teamB.player2.id
-        ];
-        final key = GroupHistory.key(ids);
-        for (final id in ids) {
-          final history = quartets.putIfAbsent(id, () => {});
-          history[key] = (history[key] ?? 0) + weight;
-        }
-      }
-    }
-
-    final recentPartnerWeights = <String, Map<String, int>>{};
-    for (final (offset, session) in sessions.reversed.take(2).indexed) {
-      final weight = GroupHistory.recentBonus(offset + 1);
-      for (final game in session.games) {
-        for (final team in [game.teamA, game.teamB]) {
-          for (final (player, partner) in [
-            (team.player1, team.player2),
-            (team.player2, team.player1),
-          ]) {
-            final weights =
-                recentPartnerWeights.putIfAbsent(player.id, () => {});
-            weights.update(partner.id, (value) => value + weight,
-                ifAbsent: () => weight);
-          }
-        }
-      }
     }
 
     final sessionsSinceLastRest =
@@ -118,7 +93,11 @@ class PlayerStatsCalculator {
               typeCounts: accumulator.typeCounts[player.id] ?? {},
               partnerCounts: accumulator.partnerCounts[player.id] ?? {},
               opponentCounts: accumulator.opponentCounts[player.id] ?? {},
-              recentPartnerWeights: recentPartnerWeights[player.id] ?? {},
+              recentPartnerWeights: accumulator.recentPartners[player.id] ?? {},
+              recentOpponentWeights:
+                  accumulator.recentOpponents[player.id] ?? {},
+              recentRestTogetherWeights:
+                  accumulator.recentCoRests[player.id] ?? {},
               restTogetherCounts:
                   accumulator.restTogetherCounts[player.id] ?? {},
               restedLastTime: sessions.isNotEmpty &&
@@ -166,39 +145,30 @@ class PlayerStatsCalculator {
   void _collectGameStats({
     required Session session,
     required _StatsAccumulator accumulator,
+    required int recentBonus,
+    required Map<String, Map<String, int>> quartets,
   }) {
     for (final game in session.games) {
       final teamA = [game.teamA.player1, game.teamA.player2];
       final teamB = [game.teamB.player1, game.teamB.player2];
 
-      _recordPlayerInGame(
-        player: teamA[0],
-        partner: teamA[1],
-        opponents: teamB,
-        type: game.type,
-        accumulator: accumulator,
-      );
-      _recordPlayerInGame(
-        player: teamA[1],
-        partner: teamA[0],
-        opponents: teamB,
-        type: game.type,
-        accumulator: accumulator,
-      );
-      _recordPlayerInGame(
-        player: teamB[0],
-        partner: teamB[1],
-        opponents: teamA,
-        type: game.type,
-        accumulator: accumulator,
-      );
-      _recordPlayerInGame(
-        player: teamB[1],
-        partner: teamB[0],
-        opponents: teamA,
-        type: game.type,
-        accumulator: accumulator,
-      );
+      final ids = [...teamA, ...teamB].map((p) => p.id).toList();
+      final key = GroupHistory.key(ids);
+      for (final id in ids) {
+        _recordHistory(quartets, id, key, 1 + recentBonus);
+      }
+      for (final (team, opponents) in [(teamA, teamB), (teamB, teamA)]) {
+        for (final (index, player) in team.indexed) {
+          _recordPlayerInGame(
+            player: player,
+            partner: team[1 - index],
+            opponents: opponents,
+            type: game.type,
+            accumulator: accumulator,
+            recentBonus: recentBonus,
+          );
+        }
+      }
     }
   }
 
@@ -208,6 +178,7 @@ class PlayerStatsCalculator {
     required List<Player> opponents,
     required MatchType type,
     required _StatsAccumulator accumulator,
+    required int recentBonus,
   }) {
     final playerId = player.id;
 
@@ -223,7 +194,11 @@ class PlayerStatsCalculator {
     accumulator.partnerCounts[playerId]![partner.id] =
         (accumulator.partnerCounts[playerId]![partner.id] ?? 0) + 1;
 
+    _recordHistory(
+        accumulator.recentPartners, playerId, partner.id, recentBonus);
     for (final opponent in opponents) {
+      _recordHistory(
+          accumulator.recentOpponents, playerId, opponent.id, recentBonus);
       accumulator.opponentCounts[playerId]![opponent.id] =
           (accumulator.opponentCounts[playerId]![opponent.id] ?? 0) + 1;
     }
@@ -232,6 +207,7 @@ class PlayerStatsCalculator {
   void _collectRestStats({
     required List<Player> restingPlayers,
     required _StatsAccumulator accumulator,
+    required int recentBonus,
   }) {
     for (int i = 0; i < restingPlayers.length; i++) {
       final p1 = restingPlayers[i];
@@ -243,6 +219,8 @@ class PlayerStatsCalculator {
         final p2 = restingPlayers[j];
         if (!accumulator.totalRests.containsKey(p2.id)) continue;
 
+        _recordHistory(accumulator.recentCoRests, p1.id, p2.id, recentBonus);
+        _recordHistory(accumulator.recentCoRests, p2.id, p1.id, recentBonus);
         accumulator.restTogetherCounts[p1.id]![p2.id] =
             (accumulator.restTogetherCounts[p1.id]![p2.id] ?? 0) + 1;
         accumulator.restTogetherCounts[p2.id]![p1.id] =
@@ -296,7 +274,22 @@ class PlayerStatsCalculator {
   }
 }
 
+void _recordHistory(
+  Map<String, Map<String, int>> history,
+  String playerId,
+  String key,
+  int weight,
+) {
+  if (weight == 0) return;
+  final values = history.putIfAbsent(playerId, () => {});
+  values.update(key, (value) => value + weight, ifAbsent: () => weight);
+}
+
 class _StatsAccumulator {
+  final recentPartners = <String, Map<String, int>>{};
+  final recentOpponents = <String, Map<String, int>>{};
+  final recentCoRests = <String, Map<String, int>>{};
+
   final Map<String, int> totalMatches;
   final Map<String, int> totalRests;
   final Map<String, Map<MatchType, int>> typeCounts;
