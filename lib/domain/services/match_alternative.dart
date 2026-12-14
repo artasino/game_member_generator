@@ -1,10 +1,13 @@
+import 'package:collection/collection.dart';
+
+import '../algorithm/game_evaluator.dart';
 import '../entities/court_settings.dart';
 import '../entities/game.dart';
 import '../entities/match_type.dart';
 import '../entities/player_stats_pool.dart';
-import '../entities/player_with_stats.dart';
 import 'childcare_rotation_planner.dart';
 import 'match_making_service.dart';
+import 'rotation_history.dart';
 
 typedef MatchGenerationOption = ({
   CourtSettings settings,
@@ -52,27 +55,77 @@ int partnerRepeatCount(Iterable<Game> games, PlayerStatsPool pool) {
   return total;
 }
 
-/// 各種の別案で共通の確認内容。固定ペアの呼び寄せ後の実際のコートから判定する。
-List<AdditionalRest> additionalRestsFor(
-  MatchGenerationResult result,
-  Iterable<PlayerWithStats> playingAfterRest,
+Set<String> _playingIds(Iterable<Game> games) => {
+      for (final game in games)
+        for (final team in [game.teamA, game.teamB]) ...[
+          team.player1.id,
+          team.player2.id,
+        ],
+    };
+
+/// 固定ペアの呼び寄せ後のコートを使い、通常案との差を評価する。
+({
+  List<AdditionalRest> additionalRests,
+  bool rosterChanged,
+  int partnerRepeatReduction,
+  double courtPenaltyReduction,
+  int rosterRepeatReduction,
+  int opportunityBalanceReduction,
+}) _compareAlternative(
+  MatchGenerationOption normal,
+  MatchGenerationResult alternative,
+  PlayerStatsPool pool,
 ) {
-  final playing = {
-    for (final game in result.games)
-      for (final team in [game.teamA, game.teamB]) ...[
-        team.player1.id,
-        team.player2.id
-      ],
-  };
-  return [
-    for (final player in playingAfterRest)
-      if (!playing.contains(player.id))
+  final normalIds = _playingIds(normal.result.games);
+  final alternativeIds = _playingIds(alternative.games);
+  final available = pool.active.filterAvailable().all;
+  final byId = {for (final player in pool.all) player.id: player};
+  final additionalRests = [
+    for (final player in available)
+      if (player.stats.consecutiveRests > 0 &&
+          normalIds.contains(player.id) &&
+          !alternativeIds.contains(player.id))
         (
           playerId: player.id,
           name: player.name,
-          rounds: player.stats.consecutiveRests + 1
+          rounds: player.stats.consecutiveRests + 1,
         ),
   ];
+  int opportunityBalance(Set<String> ids) => ids.fold(
+        0,
+        (sum, id) => sum + (byId[id]?.stats.appearanceBalance ?? 0),
+      );
+
+  final evaluator = GameEvaluator();
+  double diversityPenalty(Iterable<Game> games) => games.fold(
+        0.0,
+        (sum, game) =>
+            sum + evaluator.calculateGameDiversityPenalty(game, byId),
+      );
+
+  final candidates =
+      available.where((p) => !normal.childcareIds.contains(p.id)).length;
+  final history = RotationHistory(
+    pool: pool,
+    available: available,
+    forcedRestIds: normal.childcareIds,
+    slots: normalIds.length,
+    window: normalIds.isEmpty ? 0 : (candidates / normalIds.length).ceil() + 1,
+    byGender: normal.settings.isAutoRecommendMode,
+  );
+  return (
+    additionalRests: additionalRests,
+    rosterChanged:
+        !const SetEquality<String>().equals(normalIds, alternativeIds),
+    partnerRepeatReduction: partnerRepeatCount(normal.result.games, pool) -
+        partnerRepeatCount(alternative.games, pool),
+    courtPenaltyReduction: diversityPenalty(normal.result.games) -
+        diversityPenalty(alternative.games),
+    rosterRepeatReduction:
+        history.repetitions(normalIds) - history.repetitions(alternativeIds),
+    opportunityBalanceReduction:
+        opportunityBalance(normalIds) - opportunityBalance(alternativeIds),
+  );
 }
 
 /// Builds the proposal only if changing childcare adds one consecutive rest
@@ -82,7 +135,6 @@ Future<MatchAlternative?> buildChildcareAlternative({
   required PlayerStatsPool pool,
   required ChildcareOption? candidate,
   required String? restingId,
-  required Iterable<PlayerWithStats> playersWithRestStreak,
   required ArrangeChildcareRound arrange,
 }) async {
   if (candidate == null || restingId == null) return null;
@@ -96,7 +148,8 @@ Future<MatchAlternative?> buildChildcareAlternative({
     preferredPlayerIds: candidate.recommendation.playerIds,
     childcareIds: candidate.childcareIds,
   );
-  final extraRests = additionalRestsFor(result, playersWithRestStreak);
+  final quality = _compareAlternative(normal, result, pool);
+  final extraRests = quality.additionalRests;
   if (extraRests.length != 1 ||
       extraRests.single.playerId != restingId ||
       extraRests.single.rounds != 2) {
@@ -104,9 +157,7 @@ Future<MatchAlternative?> buildChildcareAlternative({
   }
   // 1人を連続で休ませる代わりに、試合が新しくなる（同じペアが減る）ときだけ出す。
   // 親の組み合わせの偏りだけで出すと、ペアがほとんど変わらない案まで毎回出る。
-  if (partnerRepeatCount(normal.result.games, pool) -
-          partnerRepeatCount(result.games, pool) <
-      minimumPartnerRepeatReduction) {
+  if (quality.partnerRepeatReduction < minimumPartnerRepeatReduction) {
     return null;
   }
 
@@ -125,11 +176,17 @@ Future<MatchAlternative?> buildChildcareAlternative({
 MatchAlternative? buildRotationAlternative({
   required MatchGenerationOption normal,
   required MatchGenerationResult? generated,
-  required Iterable<PlayerWithStats> playersWithRestStreak,
+  required PlayerStatsPool pool,
 }) {
   if (generated == null) return null;
-  final extraRests = additionalRestsFor(generated, playersWithRestStreak);
-  if (extraRests.isEmpty) return null;
+  final quality = _compareAlternative(normal, generated, pool);
+  if (quality.additionalRests.isEmpty ||
+      !quality.rosterChanged ||
+      !(quality.courtPenaltyReduction > 0 ||
+          quality.rosterRepeatReduction > 0 ||
+          quality.opportunityBalanceReduction > 0)) {
+    return null;
+  }
 
   return (
     option: (
@@ -138,6 +195,6 @@ MatchAlternative? buildRotationAlternative({
       childcareIds: normal.childcareIds,
     ),
     kind: MatchAlternativeKind.rotation,
-    additionalRests: extraRests,
+    additionalRests: quality.additionalRests,
   );
 }

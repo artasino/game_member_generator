@@ -14,6 +14,7 @@ typedef ChildcareOption = ({
   Set<String> childcareIds,
   AutoMatchRecommendation recommendation,
   int repetition,
+  int recentRepetition,
 
   /// 各夫婦のもう片方が育児担当になる次の試合で、連続して休む人の休み回数。
   List<int> nextRestStreaks,
@@ -97,12 +98,12 @@ class ChildcareRotationPlanner {
         forcedRestIds: nextChildcare,
       );
       // 担当者の組数で定めた提案閾値は回数のまま維持する。
-      final repetition = recent.fold<int>(
-          0, (sum, round) => sum + GroupHistory.repeatedPairs(ids, round));
+      final repetition = GroupHistory.pairRepetitions(ids, recent);
       options.add((
         childcareIds: ids,
         recommendation: recommendation,
-        repetition: repetition,
+        repetition: repetition.count,
+        recentRepetition: repetition.recentBonus,
         nextRestStreaks: next?.consecutiveRestStreaks ?? const [99],
         matchTypeChoices: min(
           _matchTypeChoices(pool, courts, policy, ids),
@@ -158,6 +159,12 @@ class ChildcareRotationPlanner {
     explore(0, {...specifiedRestIds, ...initial}, 0);
     if (options.isEmpty) return null;
 
+    int compareRepetition(ChildcareOption a, ChildcareOption b) {
+      final raw = a.repetition.compareTo(b.repetition);
+      if (raw != 0) return raw;
+      return a.recentRepetition.compareTo(b.recentRepetition);
+    }
+
     int compare(ChildcareOption a, ChildcareOption b) {
       final courts = b.recommendation.matchTypes.length.compareTo(
         a.recommendation.matchTypes.length,
@@ -182,7 +189,7 @@ class ChildcareRotationPlanner {
           .length
           .compareTo(b.childcareIds.intersection(previous).length);
       if (repeats != 0) return repeats;
-      return a.repetition.compareTo(b.repetition);
+      return compareRepetition(a, b);
     }
 
     final normal = options.reduce((a, b) => compare(a, b) <= 0 ? a : b);
@@ -245,7 +252,7 @@ class ChildcareRotationPlanner {
                 0,
       );
       if (equallyFreshWithoutExtraRest) continue;
-      if (alternative == null || option.repetition < alternative.repetition) {
+      if (alternative == null || compareRepetition(option, alternative) < 0) {
         alternative = option;
         restingId = id;
       }
@@ -277,6 +284,8 @@ PlayerStatsPool _afterRound(PlayerStatsPool pool, Set<String> playing) {
         opponentCounts: stats.opponentCounts,
         recentPartnerWeights: stats.recentPartnerWeights,
         restTogetherCounts: stats.restTogetherCounts,
+        recentOpponentWeights: stats.recentOpponentWeights,
+        recentRestTogetherWeights: stats.recentRestTogetherWeights,
         restedLastTime: !plays,
         sessionsSinceLastRest: plays ? stats.sessionsSinceLastRest + 1 : 0,
         consecutiveRests: plays ? 0 : stats.consecutiveRests + 1,

@@ -33,9 +33,14 @@ void main() {
         [500, 500, 750, 750, 750, 750]);
   });
   test('出場率が半分を下回れば制限ペアにも全員と同じ期待値を使う', () {
-    final round = Session(1, [one],
-        restingPlayers: [players[1], ...players.skip(5)],
-        childcarePlayerIds: {'p1'});
+    final round = Session(1, [
+      one
+    ], restingPlayers: [
+      players[1],
+      ...players.skip(5).map((p) => p.copyWith(gender: Gender.male))
+    ], childcarePlayerIds: {
+      'p1'
+    });
     expect(target(round, 0), 333);
     expect(target(round, 1), 333);
     expect(target(round, 5), 333);
@@ -64,5 +69,44 @@ void main() {
     expect(pool.getPlayer('p4').stats.expectedMixed, closeTo(4 / 3, 1e-8));
     expect(pool.getPlayer('p6').stats.expectedMixed, 2);
     expect(pool.getPlayer('p8').stats.expectedMixed, isNull);
+  });
+
+  test('男子のみの回は女子に不足を積み上げず、FDなら全員に配分する', () {
+    final waiting = [players[5], players[6]];
+    final male = Session(1, [one], restingPlayers: waiting);
+    expect(target(male, 6), 0);
+    expect(target(male, 5), 800);
+    final flexible = Session(1, [game(MatchType.fixedDoubles, 0, 2, 3, 4)],
+        restingPlayers: waiting);
+    expect(target(flexible, 6), 667);
+  });
+  test('混合で男子全員が必要な回は相互制限の相手に二重配分しない', () {
+    final man = players[0].copyWith(excludedPartnerId: 'p8');
+    final woman = players[8].copyWith(excludedPartnerId: 'p0');
+    final round = Session(1, [
+      Game(MatchType.mixedDoubles, Team(man, players[6]),
+          Team(players[2], players[7]))
+    ], restingPlayers: [
+      woman,
+      players[9]
+    ]);
+    expect(target(round, 0), 1000);
+    expect(target(round, 8), 0);
+    expect(target(round, 9), 667);
+  });
+  test('混合固定ペアの片方に同性種目がない場合、両者に混合1回を割り当てる', () {
+    final man = players[4].copyWith(mixedPartnerId: 'p6');
+    final woman = players[6].copyWith(mixedPartnerId: 'p4');
+    final pool =
+        PlayerStatsCalculator().buildPool(allPlayers: players, sessions: [
+      Session(1, [
+        game(md, 0, 1, 2, 3),
+        Game(MatchType.mixedDoubles, Team(man, woman),
+            Team(players[5], players[7]))
+      ])
+    ]);
+    expect(pool.getPlayer('p4').stats.expectedMixed, 1);
+    expect(pool.getPlayer('p6').stats.expectedMixed, 1);
+    expect(pool.getPlayer('p0').stats.expectedMixed, closeTo(0.2, 1e-8));
   });
 }

@@ -19,14 +19,29 @@ abstract final class GroupHistory {
     return _pairs(common) - _pairs(unavoidable);
   }
 
+  static double withModestRecency(int count, int recentBonus) =>
+      count + recentBonus * 0.1;
+
+  static ({int count, int recentBonus}) pairRepetitions(
+    Set<String> ids,
+    List<Set<String>> newestFirst, {
+    int? population,
+  }) {
+    var count = 0;
+    var bonus = 0;
+    for (final (offset, prior) in newestFirst.indexed) {
+      final repeated = repeatedPairs(ids, prior, population: population);
+      count += repeated;
+      bonus += repeated * recentBonus(offset + 1);
+    }
+    return (count: count, recentBonus: bonus);
+  }
+
   static int overlap(
       Set<String> ids, List<Set<String>> newestFirst, int population) {
-    var score = 0;
-    for (final (offset, prior) in newestFirst.indexed) {
-      score += repeatedPairs(ids, prior, population: population) *
-          (1 + recentBonus(offset + 1));
-    }
-    return score;
+    final repetition =
+        pairRepetitions(ids, newestFirst, population: population);
+    return repetition.count + repetition.recentBonus;
   }
 
   static int _pairs(int count) => count < 2 ? 0 : count * (count - 1) ~/ 2;

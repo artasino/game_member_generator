@@ -36,6 +36,9 @@ class PlayerStats {
   /// このプレイヤーが誰と一緒に休んだか (key: Player.id, value: 回数)
   final Map<String, int> restTogetherCounts;
 
+  final Map<String, int> recentOpponentWeights;
+  final Map<String, int> recentRestTogetherWeights;
+
   /// 直近のセッションでお休みだったかどうか
   final bool restedLastTime;
 
@@ -60,6 +63,8 @@ class PlayerStats {
     required this.partnerCounts,
     required this.opponentCounts,
     this.recentPartnerWeights = const {},
+    this.recentOpponentWeights = const {},
+    this.recentRestTogetherWeights = const {},
     this.restTogetherCounts = const {},
     this.restedLastTime = false,
     this.sessionsSinceLastRest = 99,

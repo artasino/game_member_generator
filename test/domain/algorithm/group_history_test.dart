@@ -36,6 +36,57 @@ void main() {
             6),
         16);
   });
+  test('直近の重複と累計を別々に数える', () {
+    final current = {'a', 'b', 'c'};
+    final recent = GroupHistory.pairRepetitions(current, [
+      {'a', 'b'},
+      {'d', 'e'},
+      {'a', 'c'},
+    ]);
+    expect(recent, (count: 2, recentBonus: 2));
+  });
+
+  test('対戦と休みの直近履歴は累計が同じ場合に差をつける', () {
+    final players = List.generate(7,
+        (i) => Player(id: '$i', name: '$i', yomigana: '', gender: Gender.male));
+    final [a, b, c, d, e, f, g] = players;
+    const type = MatchType.maleDoubles;
+    final first = Game(type, Team(a, b), Team(c, d));
+    final last = Game(type, Team(a, b), Team(c, e));
+    final pool = PlayerStatsCalculator().buildPool(
+      allPlayers: players,
+      sessions: [
+        Session(1, [first], restingPlayers: [f, e]),
+        Session(2, [last], restingPlayers: [f, d]),
+      ],
+    );
+    final stats = {for (final player in pool.all) player.id: player};
+    expect(stats[a.id]!.stats.opponentCounts[d.id], 1);
+    expect(stats[a.id]!.stats.opponentCounts[e.id], 1);
+    expect(stats[a.id]!.stats.recentOpponentWeights[d.id], 1);
+    expect(stats[a.id]!.stats.recentOpponentWeights[e.id], 2);
+    expect(stats[f.id]!.stats.restTogetherCounts[d.id], 1);
+    expect(stats[f.id]!.stats.restTogetherCounts[e.id], 1);
+
+    final evaluator = GameEvaluator();
+    expect(
+      evaluator.calculateRestTogetherPenalty([stats[f.id]!, stats[d.id]!]),
+      greaterThan(
+        evaluator.calculateRestTogetherPenalty([stats[f.id]!, stats[e.id]!]),
+      ),
+    );
+    expect(
+      evaluator.calculateGameDiversityPenalty(
+        Game(type, Team(a, b), Team(e, g)),
+        stats,
+      ),
+      greaterThan(evaluator.calculateGameDiversityPenalty(
+        Game(type, Team(a, b), Team(d, g)),
+        stats,
+      )),
+    );
+  });
+
   test('組み方が違っても4人の再登場を1面ごとに1回減点する', () {
     final players = List.generate(5,
         (i) => Player(id: '$i', name: '$i', yomigana: '', gender: Gender.male));

@@ -72,15 +72,11 @@ void main() {
             .where((p) =>
                 !g.teamA.containsPlayer(p.id) && !g.teamB.containsPlayer(p.id))
             .toList());
-    MatchAlternative? propose(Game g) => buildRotationAlternative(
-            normal: (
-              settings: const CourtSettings([md]),
-              result: result(first),
-              childcareIds: <String>{}
-            ),
-            generated: result(g),
-            playersWithRestStreak:
-                stats.all.where((p) => p.stats.consecutiveRests > 0));
+    MatchAlternative? propose(Game g) => buildRotationAlternative(normal: (
+          settings: const CourtSettings([md]),
+          result: result(first),
+          childcareIds: <String>{}
+        ), generated: result(g), pool: stats);
     expect(propose(first), isNull);
     expect(propose(game(0, 1, 2, 4))!.additionalRests,
         [(playerId: '3', name: 'P3', rounds: 2)]);
