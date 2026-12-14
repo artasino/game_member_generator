@@ -7,6 +7,9 @@ import '../algorithm/game_evaluator.dart';
 import '../entities/game.dart';
 import '../entities/match_type.dart';
 import '../entities/player_stats_pool.dart';
+import 'match_alternative.dart' show partnerRepeatCount;
+import 'court_balance.dart';
+import 'roster_variety.dart';
 import 'match_making_service.dart';
 import 'rest_rotation_planner.dart';
 
@@ -55,11 +58,11 @@ class MatchRotationService {
       compareGendersSeparately,
     );
 
-    Future<MatchGenerationResult> arrange(RotationSelection selection) async {
+    Future<MatchGenerationResult> arrange(Set<String> playerIds) async {
       final result = await _generateMatchSession(
         matchTypes: matchTypes,
         playerStats: pool,
-        selectedPlayerIds: selection.playerIds,
+        selectedPlayerIds: playerIds,
       );
       return MatchGenerationResult(
         games: result.games,
@@ -69,12 +72,30 @@ class MatchRotationService {
                   .where((p) => baselineIds.contains(p.id))
                   .map((p) => p.player),
             )
-            .where((p) => !selection.playerIds.contains(p.id))
+            .where((p) => !playerIds.contains(p.id))
             .toList(growable: false),
       );
     }
 
-    var normal = plan.normal == null ? baseline : await arrange(plan.normal!);
+    var normal =
+        plan.normal == null ? baseline : await arrange(plan.normal!.playerIds);
+    // 休みの調整後にもう一つだけ候補を配置し、実際の4人組で比較する。
+    if (preferredPlayerIds != null) {
+      final currentIds = _playingIds(normal.games);
+      final refined = RosterVariety.refine(
+        pool,
+        matchTypes,
+        currentIds,
+        forcedRestIds,
+        maxPasses: 2,
+      );
+      if (!setEquals(currentIds, refined)) {
+        final candidate = await arrange(refined);
+        if (improvesPlacement(normal.games, candidate.games, pool)) {
+          normal = candidate;
+        }
+      }
+    }
     final mixedGames =
         normal.games.where((game) => game.type == MatchType.mixedDoubles);
     final mixedIds = _playingIds(mixedGames);
@@ -82,14 +103,14 @@ class MatchRotationService {
     final recall = RestRotationPlanner().planMixedPairRecall(
       matchTypes: matchTypes,
       pool: pool,
-      playingIds: plan.normal?.playerIds ?? baselineIds,
+      playingIds: _playingIds(normal.games),
       mixedIds: mixedIds,
       pairedMixedIds: pairedMixedIds,
       forcedRestIds: forcedRestIds,
       fixedMaleCount: fixedMaleCount,
     );
     if (recall != null) {
-      final recalled = await arrange(recall.selection);
+      final recalled = await arrange(recall.selection.playerIds);
       final games = GameEvaluator().prioritizeMixedPairs(
         recalled.games,
         recall.requiredMixedIds,
@@ -116,8 +137,32 @@ class MatchRotationService {
     final exception = offerException ? plan.exception : null;
     return (
       normal: normal,
-      alternative: exception == null ? null : await arrange(exception),
+      alternative:
+          exception == null ? null : await arrange(exception.playerIds),
     );
+  }
+
+  @visibleForTesting
+  static bool improvesPlacement(
+    List<Game> current,
+    List<Game> candidate,
+    PlayerStatsPool pool,
+  ) {
+    if (partnerRepeatCount(candidate, pool) >
+        partnerRepeatCount(current, pool)) {
+      return false;
+    }
+    final players = pool.active.arrived.filterAvailable().all;
+    final balance = CourtBalance(players);
+    final byId = {for (final player in players) player.id: player};
+    final evaluator = GameEvaluator();
+    double penalty(List<Game> games) => games.fold<double>(
+          0,
+          (sum, game) =>
+              sum + evaluator.calculateGameDiversityPenalty(game, byId),
+        );
+    return balance.cost(candidate, byId) < balance.cost(current, byId) - 1e-9 &&
+        penalty(candidate) <= penalty(current);
   }
 
   static Set<String> _playingIds(Iterable<Game> games) => {
