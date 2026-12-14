@@ -164,3 +164,17 @@ python3 tool/compare_match_quality.py test/benchmark/baseline.jsonl after.log --
 - 参加状況変化は男性1人が6回目に参加、別の男性が9回目だけ休み、女性1人が17回目から早退。
 - 混合差の「—」は混合と同性種目の両方を選ぶ余地がない。混合固定は最適で54機会中54回、混合で162機会中162回成立した（3シード合計）。ほかの条件での成立を保証する値ではない。
 - 男女別の女子は8人と4人が交互に出場し、2回前の集合が毎回再現した。12人の女子を2回でちょうど一巡させ、連続休みを避け続けると入れ替えの余地がなくなる。24人・3面でも全員の連続休みを避ける限り同じ現象が起きる。11/1のケースは12人全員が毎回出るため一致する。
+
+## 別案を採用する頻度の比較
+
+男子13人・女子12人、男女別3面で「通常案」「提示ごとに別案」「提示3回ごとに別案」を比較する。各方針が採用した試合を次の履歴に追加する。各試行で提案の回数を数え直す。3回ごとは3、6、9件目を指す。育児の別案を先に検討し、通常の交代案と合わせて1件と数える。提示を断った後の画面上の再提示抑制を無効にした実験で、通常のアプリ操作で同じ頻度の提案を保証するものではない。
+
+```sh
+flutter test --reporter expanded --dart-define=SCENARIO=odd --dart-define=STRATEGY=all --dart-define=ITERATION_BUDGET=2000 test/benchmark/match_quality.dart > strategies.log
+python3 tool/summarize_rotation_strategies.py strategies.log
+python3 tool/summarize_rotation_strategies.py strategies.log --before before-strategies.log
+```
+
+SCENARIO を省くと全条件を実行する。STRATEGY は normal、always、everyThird も指定できる。単独の方針は同じ方針の変更前ログと比較する。通常の品質チェックでは STRATEGY を省き、通常案だけを評価する。
+
+追加休みは、選んだ別案で新たに連続休みになる人数の延べ数。累計の連続休みには、その後の試合への影響も含む。カバー率・同じコートに入った回数の標準偏差・追加休みの個人別内訳を併せて見る。全組未達は初達成回の平均から外す。

@@ -24,18 +24,24 @@ void main() {
         Team(players[2], players[last]),
       );
 
-  MatchAlternative? propose({Map<String, int> quartetWeights = const {}}) {
+  MatchAlternative? propose(
+      {Map<String, int> quartetWeights = const {},
+      int excess = 0,
+      int appearances = 0}) {
     final pool = PlayerStatsPool([
       for (final player in players)
         PlayerWithStats(
           player: player,
           stats: PlayerStats(
-            totalMatches: 1,
+            totalMatches: player.id == '3' ? 1 + appearances : 1,
             totalRests: 0,
             consecutiveRests: player.id == '3' ? 1 : 0,
             typeCounts: const {},
             partnerCounts: const {},
-            opponentCounts: const {},
+            opponentCounts: {
+              if (player.id == '3') '2': excess,
+              if (player.id == '2') '3': excess,
+            },
             quartetWeights: quartetWeights,
           ),
         ),
@@ -65,5 +71,13 @@ void main() {
     expect(alternative?.additionalRests, [
       (playerId: '3', name: 'P3', rounds: 2),
     ]);
+  });
+
+  test('出場回数差だけの改善では追加の連続休みを提案しない', () {
+    expect(propose(appearances: 2), isNull);
+  });
+
+  test('対戦が集中していた相手との同席を避ける案は提示する', () {
+    expect(propose(excess: 4), isNotNull);
   });
 }

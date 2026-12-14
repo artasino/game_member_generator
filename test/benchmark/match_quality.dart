@@ -69,19 +69,42 @@ enum _Scenario {
 
 const rounds = int.fromEnvironment('ROUNDS', defaultValue: 30);
 const seeds = [11, 23, 37];
+const _scenarioFilter = String.fromEnvironment('SCENARIO');
+const _strategyFilter = String.fromEnvironment('STRATEGY');
+const _iterationBudget = bool.hasEnvironment('ITERATION_BUDGET')
+    ? int.fromEnvironment('ITERATION_BUDGET')
+    : null;
 
-Future<void> _simulate(_Scenario scenario, int seed) async {
+enum _Strategy {
+  normal,
+  always,
+  everyThird;
+
+  bool accepts(int offerNumber) => switch (this) {
+        normal => false,
+        always => true,
+        everyThird => offerNumber % 3 == 0,
+      };
+}
+
+Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
   final history = <Session>[];
   final quality = RoundQuality();
   final watch = Stopwatch();
   var fingerprint = 0;
+  var offers = 0;
+  var acceptedOffers = 0;
+  final additionalRestsByPlayer = <String, int>{};
+  var maxAdditionalRestStreak = 0;
   final counts = <String, int>{};
   for (var round = 1; round <= rounds; round++) {
     final roster = scenario.roster(round);
     final service = MatchMakingService(
         BalancedMatchAlgorithm(
             courtAssignmentAlgorithm: StochasticCourtAssignmentAlgorithm(
-                gameEvaluator: GameEvaluator(), seed: seed * 1000 + round)),
+                gameEvaluator: GameEvaluator(),
+                seed: seed * 1000 + round,
+                iterationBudget: _iterationBudget)),
         _Roster(roster));
     final planner = MatchGenerationPlanner(service.generateMatchSession);
     watch.start();
@@ -91,14 +114,29 @@ Future<void> _simulate(_Scenario scenario, int seed) async {
         ? AutoCourtPolicy.genderSeparated
         : scenario.policy;
     final rec = planner.recommendAutoCourts(pool, history, 3, policy)!;
-    final plan = (await planner.plan(
-            settings: CourtSettings(rec.matchTypes,
-                autoCourtPolicy: policy, isAutoRecommendMode: true),
-            pool: pool,
-            history: history,
-            isCurrent: () => true,
-            recommendation: rec))!
-        .normal;
+    final options = (await planner.plan(
+        settings: CourtSettings(rec.matchTypes,
+            autoCourtPolicy: policy, isAutoRecommendMode: true),
+        pool: pool,
+        history: history,
+        isCurrent: () => true,
+        recommendation: rec,
+        // Each strategy sees all offers, independent of UI decline suppression.
+        offerRotationAlternative: _strategyFilter.isNotEmpty,
+        offerChildcareAlternative: _strategyFilter.isNotEmpty))!;
+    final alternative = options.alternative;
+    var plan = options.normal;
+    if (alternative != null && strategy.accepts(++offers)) {
+      plan = alternative.option;
+      acceptedOffers++;
+      for (final rest in alternative.additionalRests) {
+        additionalRestsByPlayer.update(rest.playerId, (n) => n + 1,
+            ifAbsent: () => 1);
+        if (rest.rounds > maxAdditionalRestStreak) {
+          maxAdditionalRestStreak = rest.rounds;
+        }
+      }
+    }
     watch.stop();
     final session = Session(round, plan.result.games,
         restingPlayers: plan.result.restingPlayers,
@@ -129,6 +167,15 @@ Future<void> _simulate(_Scenario scenario, int seed) async {
   print(jsonEncode({
     'scenario': scenario.name,
     'seed': seed,
+    if (_strategyFilter.isNotEmpty) ...{
+      'strategy': strategy.name,
+      'offers': offers,
+      'acceptedOffers': acceptedOffers,
+      'additionalRestEvents':
+          additionalRestsByPlayer.values.fold<int>(0, (a, b) => a + b),
+      'additionalRestsByPlayer': additionalRestsByPlayer,
+      'maxAdditionalRestStreak': maxAdditionalRestStreak,
+    },
     'courts': counts,
     ...quality.report(),
     'fingerprint': fingerprint,
@@ -137,10 +184,25 @@ Future<void> _simulate(_Scenario scenario, int seed) async {
 }
 
 void main() {
-  for (final scenario in _Scenario.values) {
+  final scenarios = _scenarioFilter.isEmpty
+      ? _Scenario.values
+      : [_Scenario.values.byName(_scenarioFilter)];
+  final strategies = switch (_strategyFilter) {
+    '' => [_Strategy.normal],
+    'all' => _Strategy.values,
+    _ => [_Strategy.values.byName(_strategyFilter)],
+  };
+  if ((_iterationBudget ?? 1) <= 0) {
+    throw ArgumentError.value(_iterationBudget, 'ITERATION_BUDGET');
+  }
+  for (final scenario in scenarios) {
     for (final seed in seeds) {
-      test('${scenario.name} seed=$seed', () => _simulate(scenario, seed),
-          timeout: const Timeout(Duration(minutes: 10)));
+      for (final strategy in strategies) {
+        final name = '${scenario.name} seed=$seed';
+        test(_strategyFilter.isEmpty ? name : '$name strategy=${strategy.name}',
+            () => _simulate(scenario, seed, strategy),
+            timeout: const Timeout(Duration(minutes: 10)));
+      }
     }
   }
 }

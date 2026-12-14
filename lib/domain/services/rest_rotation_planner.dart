@@ -5,6 +5,7 @@ import '../entities/match_type.dart';
 import '../entities/player_stats_pool.dart';
 import '../entities/player_with_stats.dart';
 import 'attendance_quality.dart';
+import 'court_balance.dart';
 import 'rotation_history.dart';
 
 typedef RotationSelection = ({
@@ -311,6 +312,21 @@ class RestRotationPlanner {
     };
     final arrivalCount = baselineIds.intersection(arrivalIds).length;
     final baselineRepetition = repetition(baselineIds);
+    final balance = CourtBalance(players);
+    final cache = Expando<double>();
+    double cost(_Candidate candidate) =>
+        cache[candidate] ??= balance.rosterCost(
+            players.where((p) => candidate.ids.contains(p.id)).toList());
+
+    // 同じ休み負担で完全一致を崩せる別案は、普段別々に出る人を優先する。
+    int compareAlternative(_Candidate a, _Candidate b) {
+      final order = a.compareTo(b, repetition, compareRest);
+      if (order != 0) return order;
+      final difference = cost(a) - cost(b);
+      if (difference.abs() > 1e-9) return difference.sign.toInt();
+      return history.overlap(a.ids).compareTo(history.overlap(b.ids));
+    }
+
     // 今のラウンドの休みに問題がなくても、次のラウンドで誰か（同時出場制限の
     // 2人に限らない）が連続で休むことになる組み方なら、選び方を探し直す。
     final onlyNextRound = baseline.longestRest < 2 && baselineRepetition == 0;
@@ -335,7 +351,11 @@ class RestRotationPlanner {
       }
       final score = repetition(result.ids);
       final previous = bestByRepetition[score];
-      if (previous == null || compare(result, previous) < 0) {
+      if (previous == null ||
+          (score < baselineRepetition
+                  ? compareAlternative(result, previous)
+                  : compare(result, previous)) <
+              0) {
         bestByRepetition[score] = result;
       }
       if (compare(result, best) < 0) best = result;
