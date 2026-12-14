@@ -103,16 +103,27 @@ def matched_groups(before, after):
             raise ValueError(f"Differing round counts for {key}")
         # v3.28.0 predates the same-court metrics. Accept only the complete
         # extension and keep strict comparison for all pre-existing metrics.
-        if updated.keys() - original.keys() == SAME_COURT_METRICS:
-            updated = {k: v for k, v in updated.items() if k not in SAME_COURT_METRICS}
-        if original.keys() != updated.keys():
+        extra = updated.keys() - original.keys()
+        if original.keys() - updated.keys() or (extra and extra != SAME_COURT_METRICS):
             raise ValueError(f"Differing metrics for {key}")
         group = groups[key[0]]
-        if group and group[0][0].keys() != original.keys():
+        if group and (group[0][0].keys() != original.keys() or group[0][1].keys() != updated.keys()):
             raise ValueError(f"Inconsistent metrics for scenario {key[0]}")
         group.append((original, updated))
 
     return groups
+
+
+def metric_mean(metric, rows):
+    values = [row[metric] for row in rows if metric in row]
+    # Zero denotes incomplete coverage, not an instant completion.
+    if metric.endswith("SameCourtFirstCompleteRound"):
+        values = [v for v in values if v > 0]
+    return mean(values) if values else None
+
+
+def format_mean(value):
+    return "n/a" if value is None else f"{value:.9g}"
 
 
 def compare(before, after):
@@ -120,20 +131,12 @@ def compare(before, after):
     identical = True
     print("scenario\tmetric\tbefore mean\tafter mean\tdelta")
     for scenario, group in groups.items():
-        for metric in sorted(group[0][0].keys() - {"courts", "fingerprint"}):
-            # Zero denotes incomplete coverage, not an instant completion.
-            def metric_mean(rows):
-                values = [row[metric] for row in rows]
-                if metric.endswith("SameCourtFirstCompleteRound"):
-                    values = [v for v in values if v > 0]
-                return mean(values) if values else None
-
-            before_mean = metric_mean(original for original, _ in group)
-            after_mean = metric_mean(updated for _, updated in group)
-            if before_mean is None or after_mean is None:
-                print(f"{scenario}\t{metric}\t{before_mean}\t{after_mean}\tn/a")
-                continue
-            print(f"{scenario}\t{metric}\t{before_mean:.9g}\t{after_mean:.9g}\t{after_mean - before_mean:+.9g}")
+        for metric in sorted(group[0][1].keys() - {"courts", "fingerprint"}):
+            before_mean = metric_mean(metric, (original for original, _ in group))
+            after_mean = metric_mean(metric, (updated for _, updated in group))
+            delta = None if before_mean is None or after_mean is None else after_mean - before_mean
+            print(scenario, metric, format_mean(before_mean), format_mean(after_mean),
+                  "n/a" if delta is None else f"{delta:+.9g}", sep="\t")
         changes = {
             metric: sum(original[metric] != updated[metric] for original, updated in group)
             for metric in ("fingerprint", "courts")

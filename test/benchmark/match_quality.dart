@@ -4,7 +4,6 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:game_member_generator/config/app_config.dart';
 import 'package:game_member_generator/domain/algorithm/balanced_match_algorithm.dart';
 import 'package:game_member_generator/domain/algorithm/court_assignment/stochastic_court_assignment_algorithm.dart';
 import 'package:game_member_generator/domain/algorithm/game_evaluator.dart';
@@ -138,8 +137,6 @@ Future<void> _simulate(_Scenario scenario, int seed) async {
 }
 
 void main() {
-  AppConfig.loopCount =
-      const int.fromEnvironment('ITERATIONS', defaultValue: 10000);
   for (final scenario in _Scenario.values) {
     for (final seed in seeds) {
       test('${scenario.name} seed=$seed', () => _simulate(scenario, seed),

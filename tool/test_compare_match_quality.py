@@ -8,7 +8,7 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
-from compare_match_quality import quality_regressions, read_runs
+from compare_match_quality import SAME_COURT_METRICS, quality_regressions, read_runs
 
 
 BASELINE = Path(__file__).resolve().parents[1] / "test/benchmark/baseline.jsonl"
@@ -18,6 +18,14 @@ class QualityComparisonTest(unittest.TestCase):
     def setUp(self):
         self.before = read_runs(BASELINE)
         self.after = deepcopy(self.before)
+
+    def test_complete_same_court_extension_against_legacy_baseline(self):
+        for row in self.after.values():
+            row.update(dict.fromkeys(SAME_COURT_METRICS, 0))
+        self.assertEqual(quality_regressions(self.before, self.after), [])
+        del next(iter(self.after.values()))["allSameCourtStdDev"]
+        with self.assertRaisesRegex(ValueError, "Differing metrics"):
+            quality_regressions(self.before, self.after)
 
     def test_baseline_and_timing_changes_pass(self):
         self.assertEqual(len(self.before), 24)
