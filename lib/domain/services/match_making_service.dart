@@ -229,6 +229,8 @@ class _MatchGenerationInputDto {
         for (final entry in stats.typeCounts.entries)
           entry.key.index.toString(): entry.value,
       },
+      'expectedMixed': stats.expectedMixed,
+      'quartetWeights': stats.quartetWeights,
       'partnerCounts': stats.partnerCounts,
       'recentPartnerWeights': stats.recentPartnerWeights,
       'opponentCounts': stats.opponentCounts,
@@ -251,6 +253,8 @@ class _MatchGenerationInputDto {
         for (final entry in typeCountsDto.entries)
           MatchType.values[int.parse(entry.key)]: entry.value! as int,
       },
+      expectedMixed: dto['expectedMixed'] as double?,
+      quartetWeights: Map<String, int>.from(dto['quartetWeights']! as Map),
       partnerCounts: Map<String, int>.from(dto['partnerCounts']! as Map),
       recentPartnerWeights:
           Map<String, int>.from(dto['recentPartnerWeights']! as Map),

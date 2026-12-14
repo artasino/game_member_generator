@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../algorithm/group_history.dart';
 import '../entities/court_settings.dart';
 import '../entities/gender.dart';
 import '../entities/player_stats.dart';
@@ -95,16 +96,9 @@ class ChildcareRotationPlanner {
         policy,
         forcedRestIds: nextChildcare,
       );
-      final chosen = ids.toList();
-      var repetition = 0;
-      for (final round in recent) {
-        for (var i = 0; i < chosen.length; i++) {
-          if (!round.contains(chosen[i])) continue;
-          for (var j = i + 1; j < chosen.length; j++) {
-            if (round.contains(chosen[j])) repetition++;
-          }
-        }
-      }
+      // 担当者の組数で定めた提案閾値は回数のまま維持する。
+      final repetition = recent.fold<int>(
+          0, (sum, round) => sum + GroupHistory.repeatedPairs(ids, round));
       options.add((
         childcareIds: ids,
         recommendation: recommendation,
@@ -277,6 +271,8 @@ PlayerStatsPool _afterRound(PlayerStatsPool pool, Set<String> playing) {
         awaitingArrival: stats.awaitingArrival,
         totalRests: stats.totalRests + (plays ? 0 : 1),
         typeCounts: stats.typeCounts,
+        expectedMixed: stats.expectedMixed,
+        quartetWeights: stats.quartetWeights,
         partnerCounts: stats.partnerCounts,
         opponentCounts: stats.opponentCounts,
         recentPartnerWeights: stats.recentPartnerWeights,
