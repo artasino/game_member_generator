@@ -244,6 +244,8 @@ class StochasticCourtAssignmentAlgorithm
           if (kDebugMode && const bool.fromEnvironment('COURT_SCORE_DEBUG')) {
             coverageBonus += coverage;
           }
+          // 同性の相手が1人か3人かで同席機会が変わる場合に補う。
+          if (!variableCourtCapacity.contains(a.player.gender)) continue;
           final missed = a.stats.coAppearanceCounts[b.id] ?? 0;
           final squaredMissed = missed * missed;
           final firstEncounter = PenaltyWeights.firstCourtOpportunityMaxBonus *
