@@ -35,6 +35,21 @@ class PlayerStatsCalculator {
         recentBonus: recentBonus,
         quartets: quartets,
       );
+      final playingIds = {
+        for (final game in session.games)
+          for (final team in [game.teamA, game.teamB]) ...[
+            team.player1.id,
+            team.player2.id,
+          ],
+      };
+      for (final id in playingIds) {
+        final counts = accumulator.coAppearances[id];
+        if (counts == null) continue;
+        for (final other in playingIds) {
+          if (other != id)
+            counts.update(other, (n) => n + 1, ifAbsent: () => 1);
+        }
+      }
       final resting = session.restingPlayers
           .where((p) => (startById[p.id] ?? 1) <= session.index)
           .toList();
@@ -94,6 +109,7 @@ class PlayerStatsCalculator {
               typeCounts: accumulator.typeCounts[player.id] ?? {},
               partnerCounts: accumulator.partnerCounts[player.id] ?? {},
               opponentCounts: accumulator.opponentCounts[player.id] ?? {},
+              coAppearanceCounts: accumulator.coAppearances[player.id] ?? {},
               recentPartnerWeights: accumulator.recentPartners[player.id] ?? {},
               recentOpponentWeights:
                   accumulator.recentOpponents[player.id] ?? {},
@@ -322,6 +338,7 @@ void _recordHistory(
 }
 
 class _StatsAccumulator {
+  final coAppearances = <String, Map<String, int>>{};
   final recentPartners = <String, Map<String, int>>{};
   final recentOpponents = <String, Map<String, double>>{};
   final recentCoRests = <String, Map<String, int>>{};
@@ -371,6 +388,6 @@ class _StatsAccumulator {
       opponentCounts: opponentCounts,
       restTogetherCounts: restTogetherCounts,
       lastMatchType: lastMatchType,
-    );
+    )..coAppearances.addEntries(players.map((p) => MapEntry(p.id, {})));
   }
 }

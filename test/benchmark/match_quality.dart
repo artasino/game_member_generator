@@ -49,6 +49,7 @@ enum _Scenario {
   allMen(21, 0, AutoCourtPolicy.balance),
   allWomen(0, 21, AutoCourtPolicy.balance),
   compound(14, 13, AutoCourtPolicy.balance),
+  courtOpportunity(9, 11, AutoCourtPolicy.balance),
   varyingCourts(16, 15, AutoCourtPolicy.balance),
   reversed(13, 12, AutoCourtPolicy.genderSeparated);
 
@@ -80,18 +81,26 @@ enum _Scenario {
     final male = gender == Gender.male;
     final id = male ? 'm$i' : 'f$i';
     final partner = male ? 'f$i' : 'm$i';
-    final hasMixedPartner = this == compound
-        ? i == 6 || i == 7
-        : (this == fixed || this == mixed) && i < 3;
+    final hasMixedPartner = this == courtOpportunity
+        ? i == 4
+        : this == compound
+            ? i == 6 || i == 7
+            : (this == fixed || this == mixed) && i < 3;
+    final excludedPartner = this == courtOpportunity && i < 2
+        ? partner
+        : hasChildcare && i < 3
+            ? partner
+            : null;
     return Player(
         id: id,
         name: id,
         yomigana: '',
         gender: gender,
-        excludedPartnerId: hasChildcare && i < 3 ? partner : null,
+        excludedPartnerId: excludedPartner,
         mixedPartnerId: hasMixedPartner ? partner : null,
         sameGenderPartnerId:
-            (this == fixed || this == compound) && (i == 4 || i == 5)
+            (this == fixed || this == compound) && (i == 4 || i == 5) ||
+                    this == courtOpportunity && male && (i == 4 || i == 5)
                 ? '${id[0]}${9 - i}'
                 : null,
         lateArrivalRound: id == lateArrivalId ? 6 : null,
@@ -133,6 +142,8 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
   final additionalRestsByPlayer = <String, int>{};
   var maxAdditionalRestStreak = 0;
   final counts = <String, int>{};
+  final bothPlayed = <(String, String), int>{};
+  final sameCourt = <(String, String), int>{};
   for (var round = 1; round <= rounds; round++) {
     final roster = scenario.roster(round);
     final service = MatchMakingService(
@@ -225,6 +236,31 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
       expect(session.childcarePlayerIds, hasLength(3));
     }
     history.add(session);
+    if (scenario == _Scenario.courtOpportunity) {
+      final courts = [
+        for (final game in session.games)
+          [
+            game.teamA.player1.id,
+            game.teamA.player2.id,
+            game.teamB.player1.id,
+            game.teamB.player2.id,
+          ],
+      ];
+      for (var first = 0; first < scenario.women; first++) {
+        for (var second = first + 1; second < scenario.women; second++) {
+          final pair = ('f$first', 'f$second');
+          final firstPlayed = courts.any((court) => court.contains(pair.$1));
+          final secondPlayed = courts.any((court) => court.contains(pair.$2));
+          if (firstPlayed && secondPlayed) {
+            bothPlayed.update(pair, (count) => count + 1, ifAbsent: () => 1);
+          }
+          if (courts.any(
+              (court) => court.contains(pair.$1) && court.contains(pair.$2))) {
+            sameCourt.update(pair, (count) => count + 1, ifAbsent: () => 1);
+          }
+        }
+      }
+    }
     quality.add(session, roster);
     for (final game in session.games) {
       counts.update(game.type.name, (n) => n + 1, ifAbsent: () => 1);
@@ -257,6 +293,16 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
     'fingerprint': fingerprint,
     'ms': watch.elapsedMilliseconds
   }));
+  if (scenario == _Scenario.courtOpportunity) {
+    final neverTogether = [
+      for (var first = 0; first < scenario.women; first++)
+        for (var second = first + 1; second < scenario.women; second++)
+          if (!sameCourt.containsKey(('f$first', 'f$second')))
+            'f$first,f$second:${bothPlayed[('f$first', 'f$second')] ?? 0}',
+    ];
+    print('COURT_OPPORTUNITY seed=$seed neverShared=${neverTogether.length} '
+        'pairs=${neverTogether.join(' ')}');
+  }
 }
 
 void main() {

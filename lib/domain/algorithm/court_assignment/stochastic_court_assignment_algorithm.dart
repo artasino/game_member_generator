@@ -21,10 +21,13 @@ class StochasticCourtAssignmentAlgorithm
 
   final int? iterationBudget;
 
+  final bool rewardCourtOpportunities;
+
   StochasticCourtAssignmentAlgorithm({
     required this.gameEvaluator,
     this.seed,
     this.iterationBudget,
+    this.rewardCourtOpportunities = true,
   });
 
   @override
@@ -124,10 +127,28 @@ class StochasticCourtAssignmentAlgorithm
           requiredFemale: requiredFemale,
         );
 
+    // A roster is fixed whenever every candidate fits, even when the
+    // caller represents some of those players as candidates.
+    final fixedRoster = rewardCourtOpportunities &&
+            (candidateMales.isEmpty ||
+                mustMales.length + candidateMales.length == requiredMale) &&
+            (candidateFemales.isEmpty ||
+                mustFemales.length + candidateFemales.length == requiredFemale)
+        ? {
+            for (final player in [
+              ...mustMales,
+              ...candidateMales,
+              ...mustFemales,
+              ...candidateFemales,
+            ])
+              player.id: player,
+          }
+        : const <String, PlayerWithStats>{};
+
     return _StochasticSearch(
       loopCount: iterationBudget ?? AppConfig.loopCount,
       evaluate: (state) => _evaluate(state, types, previousMaleSelections,
-          previousFemaleSelections, strongRestThreshold),
+          previousFemaleSelections, strongRestThreshold, fixedRoster),
       initial: start(),
       restart: () => start().shuffled(),
     );
@@ -155,8 +176,9 @@ class StochasticCourtAssignmentAlgorithm
     List<Set<String>> prevMales,
     List<Set<String>> prevFemales,
     int strongRestThreshold,
+    Map<String, PlayerWithStats> fixedRoster,
   ) {
-    return gameEvaluator.evaluateSession(
+    final result = gameEvaluator.evaluateSession(
       matchTypes: types,
       selectedMales: state.selectedMales,
       benchMales: state.benchMales,
@@ -166,6 +188,17 @@ class StochasticCourtAssignmentAlgorithm
       previousMaleSelections: prevMales,
       previousFemaleSelections: prevFemales,
     );
+    if (fixedRoster.isEmpty || result.games.isEmpty) return result;
+    var bonus = 0.0;
+    for (final game in result.games) {
+      bonus += GameEvaluator.courtOpportunityBonus([
+        for (final team in [game.teamA, game.teamB]) ...[
+          fixedRoster[team.player1.id]!,
+          fixedRoster[team.player2.id]!,
+        ],
+      ]);
+    }
+    return SessionScore(result.score - bonus, result.games);
   }
 }
 

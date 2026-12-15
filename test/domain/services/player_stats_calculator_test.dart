@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:game_member_generator/domain/algorithm/game_evaluator.dart';
 import 'package:game_member_generator/domain/entities/game.dart';
 import 'package:game_member_generator/domain/entities/gender.dart';
 import 'package:game_member_generator/domain/entities/match_type.dart';
@@ -39,6 +40,33 @@ void main() {
         restingPlayers: [p1],
       ),
     ];
+
+    test('同時出場は別コートも数え、休憩は除く', () {
+      final others = [
+        for (var i = 6; i <= 8; i++) p5.copyWith(id: 'p$i'),
+      ];
+      final history = [
+        ...sessions,
+        for (var round = 4; round <= 7; round++)
+          Session(round, [
+            Game(MatchType.maleDoubles, Team(p1, p2), Team(p3, p4)),
+            Game(MatchType.maleDoubles, Team(p5, others[0]),
+                Team(others[1], others[2])),
+          ]),
+      ];
+      final pool = PlayerStatsCalculator()
+          .buildPool(allPlayers: [...players, ...others], sessions: history);
+      final a = pool.getPlayer('p1');
+      final teammate = pool.getPlayer('p2');
+      final otherCourt = pool.getPlayer('p5');
+      expect(a.stats.coAppearanceCounts['p5'], 4);
+      expect(otherCourt.stats.coAppearanceCounts['p1'], 4);
+      expect(a.stats.courtCount('p5'), 0);
+      expect(a.stats.coAppearanceCounts['p2'], 5);
+      expect(GameEvaluator.courtOpportunityBonus([a, otherCourt]),
+          greaterThan(GameEvaluator.courtOpportunityBonus([a, teammate])));
+      expect(GameEvaluator.courtOpportunityBonus([a, teammate]), 0);
+    });
 
     test(
         '休憩関連の統計値（restedLastTime / sessionsSinceLastRest / consecutiveRests）を計算できる',
