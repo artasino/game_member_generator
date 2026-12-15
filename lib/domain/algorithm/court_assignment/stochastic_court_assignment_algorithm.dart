@@ -216,6 +216,7 @@ class StochasticCourtAssignmentAlgorithm
     if (fixedRoster.isEmpty || result.games.isEmpty) return result;
     var opportunityBonus = 0.0;
     var coverageBonus = 0.0;
+    var firstEncounterBonus = 0.0;
     var bonus = 0.0;
     for (final game in result.games) {
       final players = [
@@ -232,15 +233,25 @@ class StochasticCourtAssignmentAlgorithm
       }
       for (final (index, a) in players.indexed) {
         for (final b in players.skip(index + 1)) {
-          if (a.player.gender == b.player.gender &&
-              a.stats.courtCount(b.id) == 0) {
-            final coverage = PenaltyWeights.sameCourt *
-                (a.stats.sameGenderCoverageDeficit +
-                    b.stats.sameGenderCoverageDeficit);
-            bonus += coverage;
-            if (kDebugMode && const bool.fromEnvironment('COURT_SCORE_DEBUG')) {
-              coverageBonus += coverage;
-            }
+          if (a.player.gender != b.player.gender ||
+              a.stats.courtCount(b.id) != 0) {
+            continue;
+          }
+          final coverage = PenaltyWeights.sameCourt *
+              (a.stats.sameGenderCoverageDeficit +
+                  b.stats.sameGenderCoverageDeficit);
+          bonus += coverage;
+          if (kDebugMode && const bool.fromEnvironment('COURT_SCORE_DEBUG')) {
+            coverageBonus += coverage;
+          }
+          final missed = a.stats.coAppearanceCounts[b.id] ?? 0;
+          final squaredMissed = missed * missed;
+          final firstEncounter = PenaltyWeights.firstCourtOpportunityMaxBonus *
+              squaredMissed /
+              (squaredMissed + 16);
+          bonus += firstEncounter;
+          if (kDebugMode && const bool.fromEnvironment('COURT_SCORE_DEBUG')) {
+            firstEncounterBonus += firstEncounter;
           }
         }
       }
@@ -262,6 +273,7 @@ class StochasticCourtAssignmentAlgorithm
           'selectionAndRest': result.score - courtTotal,
           'courtOpportunityBonus': -opportunityBonus,
           'coverageBonus': -coverageBonus,
+          'firstEncounterBonus': -firstEncounterBonus,
         };
       });
     }

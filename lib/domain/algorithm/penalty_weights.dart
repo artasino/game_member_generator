@@ -24,6 +24,8 @@ class PenaltyWeights {
   /// 同じコートに入った回数の補正。同性は2倍。
   static const double sameCourt = 8.0;
 
+  static const double firstCourtOpportunityMaxBonus = sameCourt;
+
   /// 同じ4人の再登場。直近分は履歴側で重くする。
   static const double quartetRepeat = 60.0;
 
