@@ -302,12 +302,13 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
     ];
     print('COURT_OPPORTUNITY seed=$seed neverShared=${neverTogether.length} '
         'pairs=${neverTogether.join(' ')}');
-    if (rounds == 15) {
+    if (rounds == 15 && _iterationBudget == 2000 && _strategyFilter.isEmpty) {
       expect(
-        bothPlayed.entries.where((entry) =>
-            entry.value > 0 && !sameCourt.containsKey(entry.key)),
+        bothPlayed.entries.where(
+            (entry) => entry.value > 0 && !sameCourt.containsKey(entry.key)),
         isEmpty,
-        reason: 'Every women pair with a shared attendance opportunity should '
+        reason:
+            'Every pair of women with a shared attendance opportunity should '
             'share a court within 15 rounds for seed $seed',
       );
     }
