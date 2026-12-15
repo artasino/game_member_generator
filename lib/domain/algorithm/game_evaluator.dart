@@ -531,7 +531,30 @@ class GameEvaluator {
     return bonus;
   }
 
-  double _courtDiversityPenalty(List<PlayerWithStats> players) {
+  /// Components used during court search, before the final team refinement.
+  Map<String, double> courtSearchCosts(
+      Game game, Map<String, PlayerWithStats> stats) {
+    final a = stats[game.teamA.player1.id]!;
+    final b = stats[game.teamA.player2.id]!;
+    final c = stats[game.teamB.player1.id]!;
+    final d = stats[game.teamB.player2.id]!;
+    final players = [a, b, c, d];
+    final repeatedCourt = _sameCourtPenalty(players);
+    return {
+      'sameCourt': repeatedCourt,
+      'quartet': _quartetPenalty(players),
+      'matchType': calculateGameTypePenalty(game, stats),
+      if (game.type != MatchType.fixedDoubles) ...{
+        'partners': _calculatePairCountPenalty(game.type, a, b, c, d),
+        'opponents': _calculateOpponentCountPenalty(a, b, c, d),
+      },
+    };
+  }
+
+  double _courtDiversityPenalty(List<PlayerWithStats> players) =>
+      _sameCourtPenalty(players) + _quartetPenalty(players);
+
+  double _sameCourtPenalty(List<PlayerWithStats> players) {
     var cost = 0.0;
     for (var i = 0; i < players.length; i++) {
       final a = players[i];
@@ -545,10 +568,14 @@ class GameEvaluator {
         cost += weight * count / (count + 1);
       }
     }
+    return cost;
+  }
+
+  double _quartetPenalty(List<PlayerWithStats> players) {
     final weights = players.first.stats.quartetWeights;
-    if (weights.isEmpty) return cost;
+    if (weights.isEmpty) return 0;
     final key = GroupHistory.key(players.map((player) => player.id));
-    return cost + (weights[key] ?? 0) * PenaltyWeights.quartetRepeat;
+    return (weights[key] ?? 0) * PenaltyWeights.quartetRepeat;
   }
 
   // score is minus (gain for resting last time)

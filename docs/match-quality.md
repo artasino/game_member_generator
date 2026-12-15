@@ -203,3 +203,13 @@ PRでは基本条件に加え、男子13人・女子12人の男女別3面で4通
 flutter test --reporter expanded --dart-define=EXTENDED=true --dart-define=STRATEGY=all --dart-define=ITERATION_BUDGET=2000 test/benchmark/match_quality.dart > extended.log
 python3 tool/summarize_rotation_strategies.py extended.log > extended.tsv
 ```
+
+### コート配置の得点を調べる
+
+次のコマンドは、男子9人・女子11人、夫婦2組、男子固定ペアと混合固定ペアが男性1人を共有する条件で、第8試合を調べる。
+
+```sh
+flutter test --reporter expanded --dart-define=COURT_SCORE_DEBUG=true --dart-define=SCENARIO=courtOpportunity --dart-define=ROUNDS=15 --dart-define=ITERATION_BUDGET=2000 test/benchmark/match_quality.dart
+```
+
+`COURT_SCORE` のJSONに、採用コートの探索時の得点と、種目ごとの出場者を揃えた候補の中で対象の2人が同席した最良得点が出る。見つからなかった候補は `null` になる。得点は小さいほど良い。既定値は乱数シード11、第8試合、選手ID `f1` と `f9`。それぞれ `COURT_SCORE_SEED`、`COURT_SCORE_ROUND`、`COURT_SCORE_FIRST`、`COURT_SCORE_SECOND` で指定できる。診断はデバッグ実行で明示的に有効にしたときだけ働く。

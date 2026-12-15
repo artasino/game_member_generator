@@ -1,6 +1,8 @@
 import 'dart:developer' as dev;
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:game_member_generator/config/app_config.dart';
 import 'package:game_member_generator/domain/algorithm/court_assignment/court_assignment_algorithm.dart';
 import 'package:game_member_generator/domain/algorithm/game_evaluator.dart';
@@ -25,11 +27,16 @@ class StochasticCourtAssignmentAlgorithm
 
   final bool rewardCourtOpportunities;
 
+  /// Observes candidates when running the opt-in debug benchmark.
+  final void Function(SessionScore, double, Map<String, double> Function())?
+      onDebugScore;
+
   StochasticCourtAssignmentAlgorithm({
     required this.gameEvaluator,
     this.seed,
     this.iterationBudget,
     this.rewardCourtOpportunities = true,
+    this.onDebugScore,
   });
 
   @override
@@ -207,6 +214,8 @@ class StochasticCourtAssignmentAlgorithm
       previousFemaleSelections: prevFemales,
     );
     if (fixedRoster.isEmpty || result.games.isEmpty) return result;
+    var opportunityBonus = 0.0;
+    var coverageBonus = 0.0;
     var bonus = 0.0;
     for (final game in result.games) {
       final players = [
@@ -215,20 +224,48 @@ class StochasticCourtAssignmentAlgorithm
           fixedRoster[team.player2.id]!,
         ],
       ];
-      bonus += GameEvaluator.courtOpportunityBonus(players,
+      final opportunity = GameEvaluator.courtOpportunityBonus(players,
           genders: variableCourtCapacity);
+      bonus += opportunity;
+      if (kDebugMode && const bool.fromEnvironment('COURT_SCORE_DEBUG')) {
+        opportunityBonus += opportunity;
+      }
       for (final (index, a) in players.indexed) {
         for (final b in players.skip(index + 1)) {
           if (a.player.gender == b.player.gender &&
               a.stats.courtCount(b.id) == 0) {
-            bonus += PenaltyWeights.sameCourt *
+            final coverage = PenaltyWeights.sameCourt *
                 (a.stats.sameGenderCoverageDeficit +
                     b.stats.sameGenderCoverageDeficit);
+            bonus += coverage;
+            if (kDebugMode && const bool.fromEnvironment('COURT_SCORE_DEBUG')) {
+              coverageBonus += coverage;
+            }
           }
         }
       }
     }
-    return SessionScore(result.score - bonus, result.games);
+    final scored = SessionScore(result.score - bonus, result.games);
+    if (kDebugMode && const bool.fromEnvironment('COURT_SCORE_DEBUG')) {
+      onDebugScore?.call(scored, result.score, () {
+        final costs = <String, double>{};
+        for (final game in result.games) {
+          for (final entry
+              in gameEvaluator.courtSearchCosts(game, fixedRoster).entries) {
+            costs.update(entry.key, (value) => value + entry.value,
+                ifAbsent: () => entry.value);
+          }
+        }
+        final courtTotal = costs.values.fold(0.0, (sum, cost) => sum + cost);
+        return {
+          ...costs,
+          'selectionAndRest': result.score - courtTotal,
+          'courtOpportunityBonus': -opportunityBonus,
+          'coverageBonus': -coverageBonus,
+        };
+      });
+    }
+    return scored;
   }
 }
 
