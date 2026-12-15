@@ -1,6 +1,8 @@
 """Regression checks for the match-quality comparator."""
 
+from contextlib import redirect_stdout
 from copy import deepcopy
+from io import StringIO
 import json
 from pathlib import Path
 import subprocess
@@ -9,7 +11,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from compare_match_quality import (
-    CHECKPOINTS, PLAYER_COVERAGE_METRICS, SAME_COURT_METRICS, metric_mean,
+    CHECKPOINTS, PLAYER_COVERAGE_METRICS, SAME_COURT_METRICS, compare, metric_mean,
     quality_regressions, read_runs,
 )
 
@@ -47,6 +49,32 @@ class QualityComparisonTest(unittest.TestCase):
             row.update(dict.fromkeys(SAME_COURT_METRICS, 0))
         self.assertEqual(quality_regressions(self.before, self.after), [])
         del next(iter(self.after.values()))["allSameCourtMinPlayerCoverage"]
+        with self.assertRaisesRegex(ValueError, "Differing metrics"):
+            quality_regressions(self.before, self.after)
+
+    def test_same_gender_slot_coverage_compares_with_and_without_baseline_values(self):
+        for row in self.after.values():
+            for checkpoint in CHECKPOINTS:
+                row[f"sameGenderSlotCoverageMeanAt{checkpoint}"] = 0.75
+                row[f"sameGenderSlotCoverageBottomDecileAt{checkpoint}"] = 0.5
+        report = StringIO()
+        with redirect_stdout(report):
+            self.assertTrue(compare(self.before, self.after))
+        self.assertIn("odd\tsameGenderSlotCoverageMeanAt5\tn/a\t0.75\tn/a", report.getvalue())
+
+        self.before = deepcopy(self.after)
+        for row in self.after.values():
+            row["sameGenderSlotCoverageBottomDecileAt15"] = 0.25
+        report = StringIO()
+        with redirect_stdout(report):
+            self.assertFalse(compare(self.before, self.after))
+        self.assertIn(
+            "odd\tsameGenderSlotCoverageBottomDecileAt15\t0.5\t0.25\t-0.25",
+            report.getvalue(),
+        )
+        self.assertEqual(quality_regressions(self.before, self.after), [])
+
+        del next(iter(self.after.values()))["sameGenderSlotCoverageMeanAt5"]
         with self.assertRaisesRegex(ValueError, "Differing metrics"):
             quality_regressions(self.before, self.after)
 

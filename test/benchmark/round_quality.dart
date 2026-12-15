@@ -25,6 +25,7 @@ class RoundQuality {
       group: <(String, String), int>{},
   };
   final _firstSameCourtRound = <(String, String), int>{};
+  final _sameGenderSlots = <String, int>{};
   final _checkpoints = <String, double>{};
   final _roundIndices = <int>[];
   final _quartets = <String>{};
@@ -74,6 +75,17 @@ class RoundQuality {
       }
     }
     for (final game in session.games) {
+      final court = [
+        game.teamA.player1,
+        game.teamA.player2,
+        game.teamB.player1,
+        game.teamB.player2,
+      ];
+      for (final player in court) {
+        final slots = court.where((p) => p.gender == player.gender).length - 1;
+        _sameGenderSlots.update(player.id, (n) => n + slots,
+            ifAbsent: () => slots);
+      }
       final teams = [
         [game.teamA.player1.id, game.teamA.player2.id],
         [game.teamB.player1.id, game.teamB.player2.id],
@@ -109,6 +121,11 @@ class RoundQuality {
 
     // Snapshot the denominator before later arrivals can change it.
     if (const {5, 10, 15}.contains(_rounds)) {
+      final slotCoverage = _sameGenderSlotCoverage();
+      _checkpoints['sameGenderSlotCoverageMeanAt$_rounds'] =
+          _mean(slotCoverage);
+      _checkpoints['sameGenderSlotCoverageBottomDecileAt$_rounds'] =
+          _mean(slotCoverage.take((slotCoverage.length / 10).ceil()));
       for (final gender in Gender.values) {
         final counts = _sameCourtPairs[gender.name]!;
         final prefix = '${gender.name}SameCourt';
@@ -303,6 +320,27 @@ class RoundQuality {
       ..._sameCourtReport(
           'all', {for (final counts in _sameCourtPairs.values) ...counts}),
     };
+  }
+
+  List<double> _sameGenderSlotCoverage() {
+    final eligible = <String, int>{};
+    final covered = <String, int>{};
+    for (final gender in Gender.values) {
+      for (final entry in _sameCourtPairs[gender.name]!.entries) {
+        for (final id in [entry.key.$1, entry.key.$2]) {
+          eligible.update(id, (n) => n + 1, ifAbsent: () => 1);
+          if (entry.value > 0) {
+            covered.update(id, (n) => n + 1, ifAbsent: () => 1);
+          }
+        }
+      }
+    }
+    return [
+      for (final entry in eligible.entries)
+        if ((_sameGenderSlots[entry.key] ?? 0) > 0)
+          (covered[entry.key] ?? 0) /
+              min(entry.value, _sameGenderSlots[entry.key]!),
+    ]..sort();
   }
 
   Map<String, Object> _sameCourtReport(

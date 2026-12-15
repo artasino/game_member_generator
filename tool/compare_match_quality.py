@@ -96,6 +96,7 @@ SAME_COURT_GATES = {
     "FirstCompleteRound": (1, 1, 3),
 }
 CHECKPOINTS = (5, 10, 15)
+SLOT_COVERAGE_SUMMARIES = ("Mean", "BottomDecile")
 SAME_GENDERS = ("male", "female")
 SAME_COURT_GROUPS = ("male", "female", "cross", "all")
 SAME_COURT_METRICS = {
@@ -134,6 +135,13 @@ def matched_groups(before, after):
             }
             if checkpoints and checkpoints <= extra:
                 extra -= checkpoints
+        slot_coverage = {
+            f"sameGenderSlotCoverage{summary}At{n}"
+            for n in CHECKPOINTS if n <= updated["rounds"]
+            for summary in SLOT_COVERAGE_SUMMARIES
+        }
+        if slot_coverage <= extra:
+            extra -= slot_coverage
         accepted_extensions = (
             set(),
             SAME_COURT_METRICS,
