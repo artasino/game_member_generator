@@ -153,7 +153,7 @@ void main() {
         contains(containsAll([focal.id, '7'])));
   });
 
-  test('fixed courts reward only pairs with missed first meetings', () {
+  test('first meeting supplement requires variable same-gender capacity', () {
     final players = _players().take(4).toList();
     for (final (index, coAppearances, partners) in const [
       (0, {'1': 2, '2': 4}, {'2': 1}),
@@ -168,6 +168,7 @@ void main() {
           typeCounts: const {},
           partnerCounts: partners,
           opponentCounts: const {},
+          hadVariableCourtCapacity: true,
           coAppearanceCounts: coAppearances,
         ),
       );
@@ -191,7 +192,10 @@ void main() {
     // Only 0 and 1 have played in the same round without sharing a court.
     expect(
       assign(false).score - assign(true).score,
-      closeTo(PenaltyWeights.firstCourtOpportunityMaxBonus / 5, 1e-9),
+      closeTo(
+          PenaltyWeights.sameCourt * 2 * (2 / 6 + 3 / 7 / 2) +
+              PenaltyWeights.firstCourtOpportunityMaxBonus / 5,
+          1e-9),
     );
   });
 
