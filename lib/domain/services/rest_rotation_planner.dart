@@ -312,10 +312,9 @@ class RestRotationPlanner {
     };
     final arrivalCount = baselineIds.intersection(arrivalIds).length;
     final baselineRepetition = repetition(baselineIds);
-    final balance = CourtBalance(players);
     final cache = Expando<double>();
     double cost(_Candidate candidate) =>
-        cache[candidate] ??= balance.rosterCost(
+        cache[candidate] ??= CourtBalance.rosterCost(
             players.where((p) => candidate.ids.contains(p.id)).toList());
 
     // 同じ休み負担で完全一致を崩せる別案は、普段別々に出る人を優先する。

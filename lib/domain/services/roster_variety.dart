@@ -62,34 +62,9 @@ class RosterVariety {
     }
     final mixed = types.contains(MatchType.mixedDoubles) ||
         types.contains(MatchType.fixedDoubles);
-    final balance = CourtBalance(available);
-    final needs = <String, double>{};
-    double need(PlayerWithStats a) => needs.putIfAbsent(a.id, () {
-          var total = 0.0;
-          var peers = 0;
-          for (final b in available) {
-            if (a.id == b.id ||
-                a.player.gender != b.player.gender ||
-                a.player.excludedPartnerId == b.id ||
-                b.player.excludedPartnerId == a.id) {
-              continue;
-            }
-            total += a.stats.courtNovelty(b.id);
-            peers++;
-          }
-          return peers == 0 ? 0 : total / peers;
-        });
     double potential(PlayerWithStats a, PlayerWithStats b) {
-      final same = a.player.gender == b.player.gender;
-      if (!same && !mixed) return 0;
-      final missed = same && a.stats.courtCount(b.id) == 0
-          ? a.stats.missedJointAppearances[b.id] ?? 0
-          : 0;
-      final opportunity = missed / (missed + 4);
-      return opportunity +
-          (same ? 2 : 1) *
-              (a.stats.courtNovelty(b.id) - 0.25 * balance.excess(a, b)) *
-              (1 + need(a) + need(b));
+      if (a.player.gender != b.player.gender && !mixed) return 0;
+      return CourtBalance.weight(a, b) * CourtBalance.value(a, b);
     }
 
     bool samePriority(PlayerWithStats a, PlayerWithStats b) =>

@@ -17,7 +17,6 @@ class AutoCourtAssignmentPreview {
       gameEvaluator: _evaluator,
       seed: 42,
       iterationBudget: 24,
-      rewardCourtOpportunities: false,
     ),
   );
 

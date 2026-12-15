@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:game_member_generator/domain/algorithm/game_evaluator.dart';
 import 'package:game_member_generator/domain/entities/game.dart';
 import 'package:game_member_generator/domain/entities/gender.dart';
 import 'package:game_member_generator/domain/entities/match_type.dart';
@@ -41,38 +40,7 @@ void main() {
       ),
     ];
 
-    test('同時出場は別コートも数え、休憩は除く', () {
-      final others = [
-        for (var i = 6; i <= 8; i++) p5.copyWith(id: 'p$i'),
-      ];
-      final history = [
-        ...sessions,
-        for (var round = 4; round <= 7; round++)
-          Session(round, [
-            Game(MatchType.maleDoubles, Team(p1, p2), Team(p3, p4)),
-            Game(MatchType.maleDoubles, Team(p5, others[0]),
-                Team(others[1], others[2])),
-          ]),
-      ];
-      final pool = PlayerStatsCalculator()
-          .buildPool(allPlayers: [...players, ...others], sessions: history);
-      final a = pool.getPlayer('p1');
-      final teammate = pool.getPlayer('p2');
-      final otherCourt = pool.getPlayer('p5');
-      expect(a.stats.coAppearanceCounts['p5'], 4);
-      expect(otherCourt.stats.coAppearanceCounts['p1'], 4);
-      expect(a.stats.courtCount('p5'), 0);
-      expect(a.stats.coAppearanceCounts['p2'], 5);
-      expect(GameEvaluator.courtOpportunityBonus([a, otherCourt]),
-          greaterThan(GameEvaluator.courtOpportunityBonus([a, teammate])));
-      expect(GameEvaluator.courtOpportunityBonus([a, teammate]), 0);
-      expect(
-          GameEvaluator.courtOpportunityBonus([a, otherCourt],
-              genders: {Gender.female}),
-          0);
-    });
-
-    test('counts alternating ordinary rests as missed joint appearances', () {
+    test('同性の平均に対して同席相手の少ない人だけに不足分を付ける', () {
       final p6 = p5.copyWith(id: 'p6', lateArrivalRound: 2);
       final history = [
         sessions.first.copyWith(restingPlayers: [p5, p6]),
@@ -94,11 +62,6 @@ void main() {
         sessions: history,
       );
       final a = pool.getPlayer('p1').stats;
-      final b = pool.getPlayer('p5').stats;
-      expect(a.missedJointAppearances['p5'], 3);
-      expect(b.missedJointAppearances['p1'], 3);
-      expect(a.missedJointAppearances['p6'], 5);
-      expect(a.missedJointAppearances['p4'], 2);
       expect(pool.getPlayer('p6').stats.sameGenderCoverageDeficit,
           greaterThan(a.sameGenderCoverageDeficit));
       expect(pool.getPlayer('p2').stats.sameGenderCoverageDeficit, 0);

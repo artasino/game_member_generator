@@ -107,7 +107,7 @@ void main() {
         score,
         4 * (PenaltyWeights.typeImbalance + PenaltyWeights.sameTypeAsPrevious) +
             6 * PenaltyWeights.quartetRepeat +
-            6 * 2 * PenaltyWeights.sameCourt * 3 / 4);
+            6 * 4 * PenaltyWeights.sameCourt * 15 / 16);
   });
 
   test('同じコートの履歴は味方と対戦を同じ1回として数え、重複が少ない配置を優先する', () {

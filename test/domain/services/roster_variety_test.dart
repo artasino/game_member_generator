@@ -44,7 +44,7 @@ void main() {
           ),
       ]);
 
-  test('prefers a never-met pair separated by ordinary rests', () {
+  test('同じ出場優先度なら初同席の相手が少ない人を優先する', () {
     final pool = PlayerStatsPool([
       for (final id in ['a', 'b', 'c', 'd', 'e'])
         PlayerWithStats(
@@ -55,16 +55,12 @@ void main() {
             typeCounts: const {},
             partnerCounts: const {},
             opponentCounts: const {},
-            missedJointAppearances: switch (id) {
-              'a' => {'e': 3},
-              'e' => {'a': 3},
-              _ => const {},
-            },
+            sameGenderCoverageDeficit: id == 'e' ? 0.25 : 0,
           ),
         ),
     ]);
     final result = RosterVariety.refine(pool, maleDoubles, initial, {});
-    expect(result, containsAll(['a', 'e']));
+    expect(result, contains('e'));
   });
 
   test('keeps improving through multiple bounded passes', () {
@@ -150,27 +146,25 @@ void main() {
     expect(refine(ids.reversed.toList()), refined);
   });
 
-  test('同席回数が同じでも、個人平均に対して多い相手を避ける', () {
-    final players = [
-      for (final id in ['a', 'b', 'c', 'd'])
+  test('初同席の補正は同性の未同席相手だけに対称に適用する', () {
+    PlayerWithStats player(String id, Gender gender, double deficit) =>
         PlayerWithStats(
-            player: Player(id: id, name: id, yomigana: '', gender: Gender.male),
-            stats: PlayerStats(
-                totalMatches: 8,
-                totalRests: 0,
-                typeCounts: {},
-                partnerCounts: {},
-                opponentCounts: {
-                  if (id == 'a') ...{'b': 2, 'c': 2},
-                  if (id == 'b') 'a': 2,
-                  if (id == 'c') ...{'a': 2, 'd': 8},
-                  if (id == 'd') 'c': 8,
-                }))
-    ];
-    final balance = CourtBalance(players);
-    expect(balance.excess(players[0], players[1]), greaterThan(0));
-    expect(balance.excess(players[0], players[2]), lessThan(0));
-    expect(balance.excess(players[2], players[0]),
-        balance.excess(players[0], players[2]));
+          player: Player(id: id, name: id, yomigana: '', gender: gender),
+          stats: PlayerStats(
+              totalMatches: 2,
+              totalRests: 0,
+              typeCounts: {},
+              partnerCounts: {'p': 1},
+              opponentCounts: {'q': 2},
+              sameGenderCoverageDeficit: deficit),
+        );
+    final a = player('a', Gender.female, 0.2);
+    final b = player('b', Gender.female, 0.1);
+    expect(CourtBalance.value(a, b), closeTo(2.2, 1e-9));
+    expect(CourtBalance.value(b, a), CourtBalance.value(a, b));
+    expect(CourtBalance.costOfPair(a, b), closeTo(-4.8, 1e-9));
+    expect(CourtBalance.value(a, player('m', Gender.male, 0.3)), 1);
+    expect(CourtBalance.value(a, player('p', Gender.female, 0.2)), 1 / 4);
+    expect(CourtBalance.value(a, player('q', Gender.female, 0.2)), 1 / 9);
   });
 }

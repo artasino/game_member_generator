@@ -78,14 +78,6 @@ extension MatchTypeX on MatchType {
 }
 
 extension MatchTypeIterableX on Iterable<MatchType> {
-  /// A player can meet a different number of same-gender players depending
-  /// on whether they are placed in same-gender or mixed doubles.
-  bool hasVariableCourtCapacity(Gender gender) {
-    final doubles =
-        gender == Gender.male ? MatchType.maleDoubles : MatchType.femaleDoubles;
-    return contains(MatchType.mixedDoubles) && contains(doubles);
-  }
-
   int requiredPlayerCount({required bool isMale}) {
     return fold(
         0,
