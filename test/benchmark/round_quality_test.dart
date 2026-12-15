@@ -39,6 +39,23 @@ void main() {
     expect(result['maleSameCourtCoverageAt10'], 1);
     expect(result['femaleSameCourtCoverageAt10'], closeTo(1 / 6, 1e-9));
     expect(result['femaleSameCourtCoverageAt15'], 1);
+    expect(result['sameGenderSlotCoverageMeanAt5'], 1);
+    expect(result['sameGenderSlotCoverageMeanAt10'], closeTo(7 / 9, 1e-9));
+    expect(result['sameGenderSlotCoverageBottomDecileAt10'], 1 / 3);
+    expect(result['sameGenderSlotCoverageBottomDecileAt15'], 1);
+  });
+
+  test('同性枠の網羅率は固定ダブルスの実際の構成と味方・対戦相手を数える', () {
+    final quality = RoundQuality()
+      ..add(Session(1, [game(MatchType.fixedDoubles, 0, 1, 2, 6)]), roster)
+      ..add(Session(2, [xd]), roster);
+    for (var n = 3; n <= 5; n++) {
+      quality.add(Session(n, []), roster);
+    }
+
+    final result = quality.report();
+    expect(result['sameGenderSlotCoverageMeanAt5'], closeTo(13 / 15, 1e-9));
+    expect(result['sameGenderSlotCoverageBottomDecileAt5'], 2 / 3);
   });
 
   test('同じコートの同性ペアは種目とチームをまたいで集計する', () {

@@ -19,6 +19,7 @@ import 'package:game_member_generator/domain/services/match_making_service.dart'
 import 'package:game_member_generator/domain/services/player_stats_calculator.dart';
 
 import 'round_quality.dart';
+import 'score_trials.dart';
 import 'validate_round.dart';
 
 class _Roster extends Fake implements PlayerRepository {
@@ -147,7 +148,40 @@ enum _Scenario {
 }
 
 const rounds = int.fromEnvironment('ROUNDS', defaultValue: 30);
-const seeds = [11, 23, 37];
+const seeds = [
+  11,
+  23,
+  37,
+  if (bool.fromEnvironment('LONG_SAMPLE')) ...[
+    41,
+    43,
+    47,
+    53,
+    59,
+    61,
+    67,
+    71,
+    73,
+    79,
+    83,
+    89,
+    97,
+    101,
+    103,
+    107,
+    109,
+    113,
+    127,
+    131,
+    137,
+    139,
+    149,
+    151,
+    157,
+    163,
+    167,
+  ],
+];
 const _scenarioFilter = String.fromEnvironment('SCENARIO');
 const _extended = bool.fromEnvironment('EXTENDED');
 const _strategyFilter = String.fromEnvironment('STRATEGY');
@@ -190,7 +224,10 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
     final service = MatchMakingService(
         BalancedMatchAlgorithm(
             courtAssignmentAlgorithm: StochasticCourtAssignmentAlgorithm(
-                gameEvaluator: GameEvaluator(),
+                gameEvaluator:
+                    const bool.fromEnvironment('HALF_COURT_OPPONENTS')
+                        ? HalfCourtOpponents()
+                        : GameEvaluator(),
                 seed: seed * 1000 + round,
                 iterationBudget: _iterationBudget,
                 onDebugScore: !trace
@@ -223,8 +260,11 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
         _Roster(roster));
     final planner = MatchGenerationPlanner(service.generateMatchSession);
     watch.start();
-    final pool = PlayerStatsCalculator()
+    final standardPool = PlayerStatsCalculator()
         .buildPool(allPlayers: roster, sessions: history);
+    final pool = const bool.fromEnvironment('BLEND_SLOT_DEFICIT')
+        ? blendSlotDeficit(standardPool)
+        : standardPool;
     final policy = scenario == _Scenario.alternating && round.isEven
         ? AutoCourtPolicy.genderSeparated
         : scenario.policy;
