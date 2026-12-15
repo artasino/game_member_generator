@@ -162,6 +162,9 @@ class MatchMakingService {
       return runGeneration();
     }
 
+    if (kDebugMode && const bool.fromEnvironment('COURT_SCORE_DEBUG')) {
+      return runGeneration();
+    }
     return Isolate.run(
       runGeneration,
       debugName: 'matchmaking_search_isolate',

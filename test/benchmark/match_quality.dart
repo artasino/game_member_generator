@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:game_member_generator/domain/algorithm/balanced_match_algorithm.dart';
 import 'package:game_member_generator/domain/algorithm/court_assignment/stochastic_court_assignment_algorithm.dart';
 import 'package:game_member_generator/domain/algorithm/game_evaluator.dart';
+import 'package:game_member_generator/domain/entities/game.dart';
 import 'package:game_member_generator/domain/entities/court_settings.dart';
 import 'package:game_member_generator/domain/entities/gender.dart';
 import 'package:game_member_generator/domain/entities/match_type.dart';
@@ -26,6 +27,40 @@ class _Roster extends Fake implements PlayerRepository {
   @override
   Future<List<Player>> getActive() async => players;
 }
+
+const _scoreDebug = bool.fromEnvironment('COURT_SCORE_DEBUG');
+const _debugRound = int.fromEnvironment('COURT_SCORE_ROUND', defaultValue: 8);
+const _debugSeed = int.fromEnvironment('COURT_SCORE_SEED', defaultValue: 11);
+const _debugFirst =
+    String.fromEnvironment('COURT_SCORE_FIRST', defaultValue: 'f1');
+const _debugSecond =
+    String.fromEnvironment('COURT_SCORE_SECOND', defaultValue: 'f9');
+
+List<String> _courtIds(Game game) => [
+      game.teamA.player1.id,
+      game.teamA.player2.id,
+      game.teamB.player1.id,
+      game.teamB.player2.id,
+    ];
+
+String _rosterKey(List<Game> games) {
+  final byType = <String, List<String>>{};
+  for (final game in games) {
+    (byType[game.type.name] ??= []).addAll(_courtIds(game));
+  }
+  return jsonEncode({
+    for (final type in byType.keys.toList()..sort())
+      type: byType[type]!..sort(),
+  });
+}
+
+bool _shareCourt(List<Game> games) => games.any(
+    (game) => _courtIds(game).toSet().containsAll([_debugFirst, _debugSecond]));
+
+String _courtKey(List<Game> games) => jsonEncode([
+      for (final game in games)
+        '${game.type.name}:${(_courtIds(game)..sort()).join(",")}',
+    ]..sort());
 
 enum _Scenario {
   odd(13, 12, AutoCourtPolicy.genderSeparated),
@@ -91,6 +126,7 @@ enum _Scenario {
         : hasChildcare && i < 3
             ? partner
             : null;
+    final debugParentPair = _scoreDebug && this == courtOpportunity && male;
     return Player(
         id: id,
         name: id,
@@ -98,8 +134,9 @@ enum _Scenario {
         gender: gender,
         excludedPartnerId: excludedPartner,
         mixedPartnerId: hasMixedPartner ? partner : null,
-        sameGenderPartnerId:
-            (this == fixed || this == compound) && (i == 4 || i == 5) ||
+        sameGenderPartnerId: debugParentPair
+            ? {'m0': 'm4', 'm4': 'm0'}[id]
+            : (this == fixed || this == compound) && (i == 4 || i == 5) ||
                     this == courtOpportunity && male && (i == 4 || i == 5)
                 ? '${id[0]}${9 - i}'
                 : null,
@@ -146,12 +183,43 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
   final sameCourt = <(String, String), int>{};
   for (var round = 1; round <= rounds; round++) {
     final roster = scenario.roster(round);
+    final trace = _scoreDebug && seed == _debugSeed && round == _debugRound;
+    final bestTogether = <String, Map<String, Object>>{};
+    final bestByCourt = <String, Map<String, Object>>{};
+
     final service = MatchMakingService(
         BalancedMatchAlgorithm(
             courtAssignmentAlgorithm: StochasticCourtAssignmentAlgorithm(
                 gameEvaluator: GameEvaluator(),
                 seed: seed * 1000 + round,
-                iterationBudget: _iterationBudget)),
+                iterationBudget: _iterationBudget,
+                onDebugScore: !trace
+                    ? null
+                    : (candidate, base, costs) {
+                        void record(
+                            Map<String, Map<String, Object>> destination,
+                            String key) {
+                          if (candidate.score >=
+                              ((destination[key]?['score'] as double?) ??
+                                  double.infinity)) {
+                            return;
+                          }
+                          destination[key] = {
+                            'score': candidate.score,
+                            'base': base,
+                            'costs': costs(),
+                            'courts': [
+                              for (final game in candidate.games)
+                                _courtIds(game)
+                            ],
+                          };
+                        }
+
+                        record(bestByCourt, _courtKey(candidate.games));
+                        if (_shareCourt(candidate.games)) {
+                          record(bestTogether, _rosterKey(candidate.games));
+                        }
+                      })),
         _Roster(roster));
     final planner = MatchGenerationPlanner(service.generateMatchSession);
     watch.start();
@@ -235,6 +303,16 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
     if (scenario.hasChildcare) {
       expect(session.childcarePlayerIds, hasLength(3));
     }
+    if (trace) {
+      print('COURT_SCORE ${jsonEncode({
+            'seed': seed,
+            'round': round,
+            'pair': [_debugFirst, _debugSecond],
+            'rosterByType': jsonDecode(_rosterKey(session.games)),
+            'selected': bestByCourt[_courtKey(session.games)],
+            'bestTogether': bestTogether[_rosterKey(session.games)],
+          })}');
+    }
     history.add(session);
     if (scenario == _Scenario.courtOpportunity) {
       final courts = [
@@ -302,7 +380,10 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
     ];
     print('COURT_OPPORTUNITY seed=$seed neverShared=${neverTogether.length} '
         'pairs=${neverTogether.join(' ')}');
-    if (rounds == 15 && _iterationBudget == 2000 && _strategyFilter.isEmpty) {
+    if (!_scoreDebug &&
+        rounds == 15 &&
+        _iterationBudget == 2000 &&
+        _strategyFilter.isEmpty) {
       expect(
         bothPlayed.entries.where(
             (entry) => entry.value > 0 && !sameCourt.containsKey(entry.key)),
