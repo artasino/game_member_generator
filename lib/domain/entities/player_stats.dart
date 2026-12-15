@@ -45,6 +45,10 @@ class PlayerStats {
   /// このプレイヤーが誰と何回対戦（敵）したか (key: Player.id, value: 回数)
   final Map<String, int> opponentCounts;
 
+  /// 二人とも出場したラウンド数。
+  final Map<String, int> coAppearanceCounts;
+  final bool hadVariableCourtCapacity;
+
   /// このプレイヤーが誰と一緒に休んだか (key: Player.id, value: 回数)
   final Map<String, int> restTogetherCounts;
 
@@ -74,6 +78,8 @@ class PlayerStats {
     this.quartetWeights = const {},
     required this.partnerCounts,
     required this.opponentCounts,
+    this.coAppearanceCounts = const {},
+    this.hadVariableCourtCapacity = false,
     this.recentPartnerWeights = const {},
     this.recentOpponentWeights = const {},
     this.recentRestTogetherWeights = const {},

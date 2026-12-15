@@ -5,6 +5,7 @@ import 'package:game_member_generator/config/app_config.dart';
 import 'package:game_member_generator/domain/algorithm/court_assignment/court_assignment_algorithm.dart';
 import 'package:game_member_generator/domain/algorithm/game_evaluator.dart';
 import 'package:game_member_generator/domain/algorithm/session_score.dart';
+import 'package:game_member_generator/domain/entities/gender.dart';
 import 'package:game_member_generator/domain/entities/match_type.dart';
 import 'package:game_member_generator/domain/entities/player_with_stats.dart';
 
@@ -21,10 +22,13 @@ class StochasticCourtAssignmentAlgorithm
 
   final int? iterationBudget;
 
+  final bool rewardCourtOpportunities;
+
   StochasticCourtAssignmentAlgorithm({
     required this.gameEvaluator,
     this.seed,
     this.iterationBudget,
+    this.rewardCourtOpportunities = true,
   });
 
   @override
@@ -124,10 +128,44 @@ class StochasticCourtAssignmentAlgorithm
           requiredFemale: requiredFemale,
         );
 
+    final variableCourtCapacity = {
+      for (final gender in Gender.values)
+        if (types.hasVariableCourtCapacity(gender) ||
+            (gender == Gender.male
+                    ? mustMales.followedBy(candidateMales)
+                    : mustFemales.followedBy(candidateFemales))
+                .any((p) => p.stats.hadVariableCourtCapacity))
+          gender,
+    };
+    // A roster is fixed whenever every candidate fits, even when the
+    // caller represents some of those players as candidates.
+    final fixedRoster = rewardCourtOpportunities &&
+            variableCourtCapacity.isNotEmpty &&
+            (candidateMales.isEmpty ||
+                mustMales.length + candidateMales.length == requiredMale) &&
+            (candidateFemales.isEmpty ||
+                mustFemales.length + candidateFemales.length == requiredFemale)
+        ? {
+            for (final player in [
+              ...mustMales,
+              ...candidateMales,
+              ...mustFemales,
+              ...candidateFemales,
+            ])
+              player.id: player,
+          }
+        : const <String, PlayerWithStats>{};
+
     return _StochasticSearch(
       loopCount: iterationBudget ?? AppConfig.loopCount,
-      evaluate: (state) => _evaluate(state, types, previousMaleSelections,
-          previousFemaleSelections, strongRestThreshold),
+      evaluate: (state) => _evaluate(
+          state,
+          types,
+          previousMaleSelections,
+          previousFemaleSelections,
+          strongRestThreshold,
+          fixedRoster,
+          variableCourtCapacity),
       initial: start(),
       restart: () => start().shuffled(),
     );
@@ -155,8 +193,10 @@ class StochasticCourtAssignmentAlgorithm
     List<Set<String>> prevMales,
     List<Set<String>> prevFemales,
     int strongRestThreshold,
+    Map<String, PlayerWithStats> fixedRoster,
+    Set<Gender> variableCourtCapacity,
   ) {
-    return gameEvaluator.evaluateSession(
+    final result = gameEvaluator.evaluateSession(
       matchTypes: types,
       selectedMales: state.selectedMales,
       benchMales: state.benchMales,
@@ -166,6 +206,17 @@ class StochasticCourtAssignmentAlgorithm
       previousMaleSelections: prevMales,
       previousFemaleSelections: prevFemales,
     );
+    if (fixedRoster.isEmpty || result.games.isEmpty) return result;
+    var bonus = 0.0;
+    for (final game in result.games) {
+      bonus += GameEvaluator.courtOpportunityBonus([
+        for (final team in [game.teamA, game.teamB]) ...[
+          fixedRoster[team.player1.id]!,
+          fixedRoster[team.player2.id]!,
+        ],
+      ], genders: variableCourtCapacity);
+    }
+    return SessionScore(result.score - bonus, result.games);
   }
 }
 

@@ -240,6 +240,8 @@ class _MatchGenerationInputDto {
       'partnerCounts': stats.partnerCounts,
       'recentPartnerWeights': stats.recentPartnerWeights,
       'opponentCounts': stats.opponentCounts,
+      'coAppearanceCounts': stats.coAppearanceCounts,
+      'hadVariableCourtCapacity': stats.hadVariableCourtCapacity,
       'recentOpponentWeights': stats.recentOpponentWeights,
       'recentRestTogetherWeights': stats.recentRestTogetherWeights,
       'restTogetherCounts': stats.restTogetherCounts,
@@ -267,6 +269,9 @@ class _MatchGenerationInputDto {
       recentPartnerWeights:
           Map<String, int>.from(dto['recentPartnerWeights']! as Map),
       opponentCounts: Map<String, int>.from(dto['opponentCounts']! as Map),
+      coAppearanceCounts:
+          Map<String, int>.from(dto['coAppearanceCounts']! as Map),
+      hadVariableCourtCapacity: dto['hadVariableCourtCapacity']! as bool,
       recentOpponentWeights:
           Map<String, double>.from(dto['recentOpponentWeights']! as Map),
       recentRestTogetherWeights:
