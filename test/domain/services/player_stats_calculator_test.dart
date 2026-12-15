@@ -72,6 +72,38 @@ void main() {
           0);
     });
 
+    test('counts alternating ordinary rests as missed joint appearances', () {
+      final p6 = p5.copyWith(id: 'p6', lateArrivalRound: 2);
+      final history = [
+        sessions.first.copyWith(restingPlayers: [p5, p6]),
+        ...sessions.skip(1),
+        Session(4, sessions.first.games,
+            restingPlayers: [p5.copyWith(isEarlyDeparture: true), p6]),
+        Session(5, sessions.first.games,
+            restingPlayers: [p5.copyWith(isMustRest: true), p6]),
+        Session(6, sessions.first.games,
+            restingPlayers: [p5, p6], childcarePlayerIds: {'p5'}),
+        Session(7, sessions.first.games,
+            restingPlayers: [p5, p6], approvedRestIds: {'p5'}),
+        Session(8, sessions.first.games,
+            restingPlayers: [p5.copyWith(isActive: false), p6]),
+        Session(9, sessions.first.games, restingPlayers: [p4]),
+      ];
+      final pool = PlayerStatsCalculator().buildPool(
+        allPlayers: [...players, p6],
+        sessions: history,
+      );
+      final a = pool.getPlayer('p1').stats;
+      final b = pool.getPlayer('p5').stats;
+      expect(a.missedJointAppearances['p5'], 3);
+      expect(b.missedJointAppearances['p1'], 3);
+      expect(a.missedJointAppearances['p6'], 5);
+      expect(a.missedJointAppearances['p4'], 2);
+      expect(pool.getPlayer('p6').stats.sameGenderCoverageDeficit,
+          greaterThan(a.sameGenderCoverageDeficit));
+      expect(pool.getPlayer('p2').stats.sameGenderCoverageDeficit, 0);
+    });
+
     test(
         '休憩関連の統計値（restedLastTime / sessionsSinceLastRest / consecutiveRests）を計算できる',
         () {

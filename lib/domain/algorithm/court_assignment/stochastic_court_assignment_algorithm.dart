@@ -5,6 +5,7 @@ import 'package:game_member_generator/config/app_config.dart';
 import 'package:game_member_generator/domain/algorithm/court_assignment/court_assignment_algorithm.dart';
 import 'package:game_member_generator/domain/algorithm/game_evaluator.dart';
 import 'package:game_member_generator/domain/algorithm/session_score.dart';
+import 'package:game_member_generator/domain/algorithm/penalty_weights.dart';
 import 'package:game_member_generator/domain/entities/gender.dart';
 import 'package:game_member_generator/domain/entities/match_type.dart';
 import 'package:game_member_generator/domain/entities/player_with_stats.dart';
@@ -140,7 +141,6 @@ class StochasticCourtAssignmentAlgorithm
     // A roster is fixed whenever every candidate fits, even when the
     // caller represents some of those players as candidates.
     final fixedRoster = rewardCourtOpportunities &&
-            variableCourtCapacity.isNotEmpty &&
             (candidateMales.isEmpty ||
                 mustMales.length + candidateMales.length == requiredMale) &&
             (candidateFemales.isEmpty ||
@@ -209,12 +209,24 @@ class StochasticCourtAssignmentAlgorithm
     if (fixedRoster.isEmpty || result.games.isEmpty) return result;
     var bonus = 0.0;
     for (final game in result.games) {
-      bonus += GameEvaluator.courtOpportunityBonus([
+      final players = [
         for (final team in [game.teamA, game.teamB]) ...[
           fixedRoster[team.player1.id]!,
           fixedRoster[team.player2.id]!,
         ],
-      ], genders: variableCourtCapacity);
+      ];
+      bonus += GameEvaluator.courtOpportunityBonus(players,
+          genders: variableCourtCapacity);
+      for (final (index, a) in players.indexed) {
+        for (final b in players.skip(index + 1)) {
+          if (a.player.gender == b.player.gender &&
+              a.stats.courtCount(b.id) == 0) {
+            bonus += PenaltyWeights.sameCourt *
+                (a.stats.sameGenderCoverageDeficit +
+                    b.stats.sameGenderCoverageDeficit);
+          }
+        }
+      }
     }
     return SessionScore(result.score - bonus, result.games);
   }

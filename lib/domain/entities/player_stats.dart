@@ -47,6 +47,13 @@ class PlayerStats {
 
   /// 二人とも出場したラウンド数。
   final Map<String, int> coAppearanceCounts;
+
+  /// Rounds both players were eligible and at least one took an ordinary rest.
+  final Map<String, int> missedJointAppearances;
+
+  /// Unmet same-gender peer fraction above the eligible gender-group mean.
+  final double sameGenderCoverageDeficit;
+
   final bool hadVariableCourtCapacity;
 
   /// このプレイヤーが誰と一緒に休んだか (key: Player.id, value: 回数)
@@ -79,6 +86,8 @@ class PlayerStats {
     required this.partnerCounts,
     required this.opponentCounts,
     this.coAppearanceCounts = const {},
+    this.missedJointAppearances = const {},
+    this.sameGenderCoverageDeficit = 0,
     this.hadVariableCourtCapacity = false,
     this.recentPartnerWeights = const {},
     this.recentOpponentWeights = const {},

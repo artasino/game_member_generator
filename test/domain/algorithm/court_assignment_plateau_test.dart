@@ -110,6 +110,48 @@ void main() {
         isFalse);
   });
 
+  test('fixed same-gender courts reward first meetings for lower coverage', () {
+    final players = _players();
+    final focal = players.first.player;
+    players[0] = PlayerWithStats(
+      player: focal,
+      stats: PlayerStats(
+        totalMatches: 3,
+        totalRests: 0,
+        typeCounts: const {},
+        partnerCounts: const {},
+        opponentCounts: {'1': 2, '2': 2, '3': 2, '4': 2, '5': 2, '6': 2},
+        sameGenderCoverageDeficit: 0.5,
+      ),
+    );
+
+    SessionScore assign(bool reward) => StochasticCourtAssignmentAlgorithm(
+          gameEvaluator: GameEvaluator(),
+          seed: 42,
+          iterationBudget: 128,
+          rewardCourtOpportunities: reward,
+        ).searchBestAssignment(
+          types: const [MatchType.maleDoubles, MatchType.maleDoubles],
+          mustMales: players,
+          mustFemales: const [],
+          candidateMales: const [],
+          candidateFemales: const [],
+          requiredMale: 8,
+          requiredFemale: 0,
+        );
+
+    final rewarded = assign(true);
+    expect(rewarded.score, lessThan(assign(false).score));
+    expect(
+        rewarded.games.map((game) => {
+              game.teamA.player1.id,
+              game.teamA.player2.id,
+              game.teamB.player1.id,
+              game.teamB.player2.id,
+            }),
+        contains(containsAll([focal.id, '7'])));
+  });
+
   test('後半の循環交換で1交換では越えられない局所解を脱出する', () {
     const budget = 400;
     final evaluator = _CycleEvaluator(budget ~/ 2 + 1);
