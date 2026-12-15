@@ -111,10 +111,15 @@ class RoundQuality {
     if (const {5, 10, 15}.contains(_rounds)) {
       for (final gender in Gender.values) {
         final counts = _sameCourtPairs[gender.name]!;
-        _checkpoints['${gender.name}SameCourtCoverageAt$_rounds'] =
-            counts.isEmpty
-                ? 0
-                : counts.values.where((n) => n > 0).length / counts.length;
+        final prefix = '${gender.name}SameCourt';
+        final report = _sameCourtReport(gender.name, counts);
+        for (final (checkpoint, metric) in [
+          ('Coverage', 'FinalCoverage'),
+          ('MinPlayerCoverage', 'MinPlayerCoverage'),
+        ]) {
+          _checkpoints['$prefix${checkpoint}At$_rounds'] =
+              (report['$prefix$metric']! as num).toDouble();
+        }
       }
     }
     _addConstrainedAppearances(

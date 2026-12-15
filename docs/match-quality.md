@@ -55,6 +55,7 @@
 | StdDev / CountSpread | 同席回数の母標準偏差と最多・最少の差。平均が同程度なら小さいほど均等 |
 | CoverageAt5 / CoverageAt10 / CoverageAt15 | 男性同士・女性同士それぞれで、5・10・15回終了時までに参加機会が重なった組のうち、同じコートに入った割合。後から参加した人は過去の分母に加えない。到達前の時点は出力しない |
 | MinPlayerCoverage | 個人ごとに対象の相手のうち何人と同じコートに入ったかを割合で求め、その最低値を表示 |
+| MinPlayerCoverageAt5 / MinPlayerCoverageAt10 / MinPlayerCoverageAt15 | 各時点で、同時出場制限の相手を除いた同性との同席到達率を個人ごとに求め、その最低値を比較する |
 | CompletePlayerShare | 対象の相手がいる人のうち、全員と一度以上同じコートに入った人の割合 |
 | FinalCoverage | 一度以上同席した組の割合 |
 | CoverageAuc | 各回終了時の累積カバー率の平均。最終的な対象組数を分母にするので、早い回に多くの組が同席すると大きくなる |

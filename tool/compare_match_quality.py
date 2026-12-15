@@ -87,7 +87,8 @@ COVERAGE_LIMITS = (0.03, 0.10)
 SAME_COURT_GATES = {
     **dict.fromkeys(
         ("CoverageAuc", "FinalCoverage", "MinPlayerCoverage", "CompletePlayerShare",
-         "CoverageAt5", "CoverageAt10", "CoverageAt15"),
+         "CoverageAt5", "CoverageAt10", "CoverageAt15",
+         "MinPlayerCoverageAt5", "MinPlayerCoverageAt10", "MinPlayerCoverageAt15"),
         (-1, *COVERAGE_LIMITS),
     ),
     "CountSpread": (1, 1, 3),
@@ -125,13 +126,14 @@ def matched_groups(before, after):
             raise ValueError(f"Differing round counts for {key}")
         # Accept complete metric extensions for the v3.28 and v3.31 baselines.
         extra = updated.keys() - original.keys()
-        checkpoints = {
-            f"{gender}SameCourtCoverageAt{n}"
-            for n in CHECKPOINTS if n <= updated["rounds"]
-            for gender in SAME_GENDERS
-        }
-        if checkpoints and checkpoints <= extra:
-            extra -= checkpoints
+        for metric in ("Coverage", "MinPlayerCoverage"):
+            checkpoints = {
+                f"{gender}SameCourt{metric}At{n}"
+                for n in CHECKPOINTS if n <= updated["rounds"]
+                for gender in SAME_GENDERS
+            }
+            if checkpoints and checkpoints <= extra:
+                extra -= checkpoints
         accepted_extensions = (
             set(),
             SAME_COURT_METRICS,
