@@ -5,6 +5,7 @@ import 'package:game_member_generator/config/app_config.dart';
 import 'package:game_member_generator/domain/algorithm/court_assignment/court_assignment_algorithm.dart';
 import 'package:game_member_generator/domain/algorithm/game_evaluator.dart';
 import 'package:game_member_generator/domain/algorithm/session_score.dart';
+import 'package:game_member_generator/domain/entities/gender.dart';
 import 'package:game_member_generator/domain/entities/match_type.dart';
 import 'package:game_member_generator/domain/entities/player_with_stats.dart';
 
@@ -127,9 +128,19 @@ class StochasticCourtAssignmentAlgorithm
           requiredFemale: requiredFemale,
         );
 
+    final variableCourtCapacity = {
+      for (final gender in Gender.values)
+        if (types.hasVariableCourtCapacity(gender) ||
+            (gender == Gender.male
+                    ? mustMales.followedBy(candidateMales)
+                    : mustFemales.followedBy(candidateFemales))
+                .any((p) => p.stats.hadVariableCourtCapacity))
+          gender,
+    };
     // A roster is fixed whenever every candidate fits, even when the
     // caller represents some of those players as candidates.
     final fixedRoster = rewardCourtOpportunities &&
+            variableCourtCapacity.isNotEmpty &&
             (candidateMales.isEmpty ||
                 mustMales.length + candidateMales.length == requiredMale) &&
             (candidateFemales.isEmpty ||
@@ -147,8 +158,14 @@ class StochasticCourtAssignmentAlgorithm
 
     return _StochasticSearch(
       loopCount: iterationBudget ?? AppConfig.loopCount,
-      evaluate: (state) => _evaluate(state, types, previousMaleSelections,
-          previousFemaleSelections, strongRestThreshold, fixedRoster),
+      evaluate: (state) => _evaluate(
+          state,
+          types,
+          previousMaleSelections,
+          previousFemaleSelections,
+          strongRestThreshold,
+          fixedRoster,
+          variableCourtCapacity),
       initial: start(),
       restart: () => start().shuffled(),
     );
@@ -177,6 +194,7 @@ class StochasticCourtAssignmentAlgorithm
     List<Set<String>> prevFemales,
     int strongRestThreshold,
     Map<String, PlayerWithStats> fixedRoster,
+    Set<Gender> variableCourtCapacity,
   ) {
     final result = gameEvaluator.evaluateSession(
       matchTypes: types,
@@ -196,7 +214,7 @@ class StochasticCourtAssignmentAlgorithm
           fixedRoster[team.player1.id]!,
           fixedRoster[team.player2.id]!,
         ],
-      ]);
+      ], genders: variableCourtCapacity);
     }
     return SessionScore(result.score - bonus, result.games);
   }

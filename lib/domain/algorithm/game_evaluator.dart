@@ -512,10 +512,12 @@ class GameEvaluator {
 
   /// Repeatedly playing on different courts raises priority gradually.
   /// A past meeting reduces the bonus, which is bounded for each pair.
-  static double courtOpportunityBonus(List<PlayerWithStats> players) {
+  static double courtOpportunityBonus(List<PlayerWithStats> players,
+      {Set<Gender>? genders}) {
     var bonus = 0.0;
     for (var i = 0; i < players.length; i++) {
       final a = players[i];
+      if (genders != null && !genders.contains(a.player.gender)) continue;
       for (var j = i + 1; j < players.length; j++) {
         final b = players[j];
         if (a.player.gender != b.player.gender) continue;

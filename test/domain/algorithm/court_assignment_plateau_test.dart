@@ -87,6 +87,29 @@ List<PlayerWithStats> _players() => [
     ];
 
 void main() {
+  test('同性面と混合面がある性別だけ、同席機会が配置で変わる', () {
+    expect(
+        [MatchType.femaleDoubles, MatchType.mixedDoubles]
+            .hasVariableCourtCapacity(Gender.female),
+        isTrue);
+    expect(
+        [MatchType.femaleDoubles, MatchType.mixedDoubles]
+            .hasVariableCourtCapacity(Gender.male),
+        isFalse);
+    expect(
+        [MatchType.maleDoubles, MatchType.mixedDoubles]
+            .hasVariableCourtCapacity(Gender.male),
+        isTrue);
+    expect(
+        [MatchType.maleDoubles, MatchType.femaleDoubles]
+            .hasVariableCourtCapacity(Gender.female),
+        isFalse);
+    expect(
+        [MatchType.mixedDoubles, MatchType.mixedDoubles]
+            .hasVariableCourtCapacity(Gender.female),
+        isFalse);
+  });
+
   test('後半の循環交換で1交換では越えられない局所解を脱出する', () {
     const budget = 400;
     final evaluator = _CycleEvaluator(budget ~/ 2 + 1);

@@ -66,6 +66,10 @@ void main() {
       expect(GameEvaluator.courtOpportunityBonus([a, otherCourt]),
           greaterThan(GameEvaluator.courtOpportunityBonus([a, teammate])));
       expect(GameEvaluator.courtOpportunityBonus([a, teammate]), 0);
+      expect(
+          GameEvaluator.courtOpportunityBonus([a, otherCourt],
+              genders: {Gender.female}),
+          0);
     });
 
     test(

@@ -46,8 +46,9 @@ class PlayerStatsCalculator {
         final counts = accumulator.coAppearances[id];
         if (counts == null) continue;
         for (final other in playingIds) {
-          if (other != id)
+          if (other != id) {
             counts.update(other, (n) => n + 1, ifAbsent: () => 1);
+          }
         }
       }
       final resting = session.restingPlayers
@@ -93,6 +94,11 @@ class PlayerStatsCalculator {
           .toSet();
     }).toList();
 
+    final hadVariableCourtCapacity = {
+      for (final gender in Gender.values)
+        gender: sessions.any((session) =>
+            session.games.map((g) => g.type).hasVariableCourtCapacity(gender)),
+    };
     final stats = allPlayers
         .map(
           (player) => PlayerWithStats(
@@ -110,6 +116,8 @@ class PlayerStatsCalculator {
               partnerCounts: accumulator.partnerCounts[player.id] ?? {},
               opponentCounts: accumulator.opponentCounts[player.id] ?? {},
               coAppearanceCounts: accumulator.coAppearances[player.id] ?? {},
+              hadVariableCourtCapacity:
+                  hadVariableCourtCapacity[player.gender]!,
               recentPartnerWeights: accumulator.recentPartners[player.id] ?? {},
               recentOpponentWeights:
                   accumulator.recentOpponents[player.id] ?? {},
