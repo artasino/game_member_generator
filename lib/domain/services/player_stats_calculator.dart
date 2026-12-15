@@ -35,13 +35,15 @@ class PlayerStatsCalculator {
         recentBonus: recentBonus,
         quartets: quartets,
       );
-      final playingIds = {
-        for (final game in session.games)
-          for (final team in [game.teamA, game.teamB]) ...[
-            team.player1.id,
-            team.player2.id,
-          ],
-      };
+      final playing = <String, Player>{};
+      for (final game in session.games) {
+        for (final team in [game.teamA, game.teamB]) {
+          for (final player in [team.player1, team.player2]) {
+            playing[player.id] = player;
+          }
+        }
+      }
+      final playingIds = playing.keys;
       for (final id in playingIds) {
         final counts = accumulator.coAppearances[id];
         if (counts == null) continue;
@@ -54,6 +56,30 @@ class PlayerStatsCalculator {
       final resting = session.restingPlayers
           .where((p) => (startById[p.id] ?? 1) <= session.index)
           .toList();
+      final eligible = {
+        for (final player in [...resting, ...playing.values])
+          if (player.isActive &&
+              !player.isMustRest &&
+              !player.isEarlyDeparture &&
+              player.hasArrivedBy(session.index) &&
+              !session.childcarePlayerIds.contains(player.id) &&
+              !session.approvedRestIds.contains(player.id))
+            player.id: player,
+      }.values.toList();
+      final types = session.games.map((game) => game.type).toSet();
+      for (final (i, a) in eligible.indexed) {
+        if (!types.any((type) => type.isAppropriateFor(a.gender))) continue;
+        for (final b in eligible.skip(i + 1)) {
+          if (a.gender != b.gender ||
+              a.excludedPartnerId == b.id ||
+              b.excludedPartnerId == a.id) {
+            continue;
+          }
+          if (playing.containsKey(a.id) && playing.containsKey(b.id)) continue;
+          _recordHistory(accumulator.missedJointAppearances, a.id, b.id, 1);
+          _recordHistory(accumulator.missedJointAppearances, b.id, a.id, 1);
+        }
+      }
       _collectRestStats(
         restingPlayers: resting,
         accumulator: accumulator,
@@ -99,6 +125,46 @@ class PlayerStatsCalculator {
         gender: sessions.any((session) =>
             session.games.map((g) => g.type).hasVariableCourtCapacity(gender)),
     };
+    final eligibleNow = allPlayers
+        .where((p) =>
+            p.isActive &&
+            !p.isMustRest &&
+            !p.isEarlyDeparture &&
+            p.hasArrivedBy(nextRound))
+        .toList();
+
+    double coverageDeficit(Player player) {
+      var peers = 0;
+      var uncovered = 0;
+      for (final other in eligibleNow) {
+        if (other.id == player.id ||
+            other.gender != player.gender ||
+            other.excludedPartnerId == player.id ||
+            player.excludedPartnerId == other.id) {
+          continue;
+        }
+        peers++;
+        if (!(accumulator.partnerCounts[player.id]?.containsKey(other.id) ??
+                false) &&
+            !(accumulator.opponentCounts[player.id]?.containsKey(other.id) ??
+                false)) {
+          uncovered++;
+        }
+      }
+      return peers == 0 ? 0 : uncovered / peers;
+    }
+
+    final deficitById = {for (final p in eligibleNow) p.id: coverageDeficit(p)};
+    final meanDeficit = <Gender, double>{};
+    for (final gender in Gender.values) {
+      final values = [
+        for (final p in eligibleNow)
+          if (p.gender == gender) deficitById[p.id]!,
+      ];
+      meanDeficit[gender] =
+          values.isEmpty ? 0 : values.reduce((a, b) => a + b) / values.length;
+    }
+
     final stats = allPlayers
         .map(
           (player) => PlayerWithStats(
@@ -116,6 +182,11 @@ class PlayerStatsCalculator {
               partnerCounts: accumulator.partnerCounts[player.id] ?? {},
               opponentCounts: accumulator.opponentCounts[player.id] ?? {},
               coAppearanceCounts: accumulator.coAppearances[player.id] ?? {},
+              missedJointAppearances:
+                  accumulator.missedJointAppearances[player.id] ?? const {},
+              sameGenderCoverageDeficit:
+                  ((deficitById[player.id] ?? 0) - meanDeficit[player.gender]!)
+                      .clamp(0.0, 1.0),
               hadVariableCourtCapacity:
                   hadVariableCourtCapacity[player.gender]!,
               recentPartnerWeights: accumulator.recentPartners[player.id] ?? {},
@@ -346,6 +417,7 @@ void _recordHistory(
 }
 
 class _StatsAccumulator {
+  final missedJointAppearances = <String, Map<String, int>>{};
   final coAppearances = <String, Map<String, int>>{};
   final recentPartners = <String, Map<String, int>>{};
   final recentOpponents = <String, Map<String, double>>{};

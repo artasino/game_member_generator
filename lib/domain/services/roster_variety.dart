@@ -82,9 +82,14 @@ class RosterVariety {
     double potential(PlayerWithStats a, PlayerWithStats b) {
       final same = a.player.gender == b.player.gender;
       if (!same && !mixed) return 0;
-      return (same ? 2 : 1) *
-          (a.stats.courtNovelty(b.id) - 0.25 * balance.excess(a, b)) *
-          (1 + need(a) + need(b));
+      final missed = same && a.stats.courtCount(b.id) == 0
+          ? a.stats.missedJointAppearances[b.id] ?? 0
+          : 0;
+      final opportunity = missed / (missed + 4);
+      return opportunity +
+          (same ? 2 : 1) *
+              (a.stats.courtNovelty(b.id) - 0.25 * balance.excess(a, b)) *
+              (1 + need(a) + need(b));
     }
 
     bool samePriority(PlayerWithStats a, PlayerWithStats b) =>

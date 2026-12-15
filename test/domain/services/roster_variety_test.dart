@@ -44,6 +44,29 @@ void main() {
           ),
       ]);
 
+  test('prefers a never-met pair separated by ordinary rests', () {
+    final pool = PlayerStatsPool([
+      for (final id in ['a', 'b', 'c', 'd', 'e'])
+        PlayerWithStats(
+          player: Player(id: id, name: id, yomigana: id, gender: Gender.male),
+          stats: PlayerStats(
+            totalMatches: 4,
+            totalRests: 1,
+            typeCounts: const {},
+            partnerCounts: const {},
+            opponentCounts: const {},
+            missedJointAppearances: switch (id) {
+              'a' => {'e': 3},
+              'e' => {'a': 3},
+              _ => const {},
+            },
+          ),
+        ),
+    ]);
+    final result = RosterVariety.refine(pool, maleDoubles, initial, {});
+    expect(result, containsAll(['a', 'e']));
+  });
+
   test('keeps improving through multiple bounded passes', () {
     final pool = makePool(['a', 'b', 'c', 'd', 'e', 'f']);
 
