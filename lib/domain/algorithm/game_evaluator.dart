@@ -376,25 +376,28 @@ class GameEvaluator {
     return 0;
   }
 
-  /// 試合内のチーム分けペナルティ計算
-  double _calculateGamePenalty(MatchType type, PlayerWithStats p1,
-      PlayerWithStats p2, PlayerWithStats p3, PlayerWithStats p4) {
-    double penalty = 0;
-
-    for (var ps in [p1, p2, p3, p4]) {
-      penalty += _calculateTypeImbalancePenalty(ps, type) *
+  double _typeCost(MatchType type, List<PlayerWithStats> players) {
+    var score = 0.0;
+    for (final player in players) {
+      score += _calculateTypeImbalancePenalty(player, type) *
           PenaltyWeights.typeImbalance;
-      penalty += _calculateSameTypeAsPrevious(ps, type);
+      score += _calculateSameTypeAsPrevious(player, type);
     }
+    return score;
+  }
 
-    // FD (Fixed Doubles) の場合はペアや対戦相手の重複を評価しない（試合数・種目のみを考慮）
-    if (type == MatchType.fixedDoubles) {
-      return penalty;
-    }
-
-    penalty += _calculatePairCountPenalty(type, p1, p2, p3, p4);
-    penalty += _calculateOpponentCountPenalty(p1, p2, p3, p4);
-    return penalty;
+  // 探索、確定前のペア調整、別案比較で同じ内訳を使う。
+  ({double partners, double opponents}) _teamCosts(
+      MatchType type,
+      PlayerWithStats a,
+      PlayerWithStats b,
+      PlayerWithStats c,
+      PlayerWithStats d) {
+    if (type == MatchType.fixedDoubles) return (partners: 0.0, opponents: 0.0);
+    return (
+      partners: _calculatePairCountPenalty(type, a, b, c, d),
+      opponents: _calculateOpponentCountPenalty(a, b, c, d),
+    );
   }
 
   /// After court selection, refine pairs within the existing court.
@@ -410,8 +413,8 @@ class GameEvaluator {
     final currentRecent = _recentPairWeight(a, b) + _recentPairWeight(c, d);
     if (currentRecent == 0) return game;
 
-    final currentCost = _calculatePairCountPenalty(game.type, a, b, c, d) +
-        _calculateOpponentCountPenalty(a, b, c, d);
+    final current = _teamCosts(game.type, a, b, c, d);
+    final currentCost = current.partners + current.opponents;
     var bestWeightedCost =
         currentCost + currentRecent * PenaltyWeights.pairRepeat;
     var best = game;
@@ -426,8 +429,8 @@ class GameEvaluator {
       final recent = _recentPairWeight(a, p) + _recentPairWeight(q, r);
       if (recent >= currentRecent) continue;
 
-      final cost = _calculatePairCountPenalty(game.type, a, p, q, r) +
-          _calculateOpponentCountPenalty(a, p, q, r);
+      final candidate = _teamCosts(game.type, a, p, q, r);
+      final cost = candidate.partners + candidate.opponents;
       // Allow at most one extra historical pair repetition's worth of cost.
       if (cost > currentCost + PenaltyWeights.pairRepeat) continue;
       final weightedCost = cost + recent * PenaltyWeights.pairRepeat;
@@ -484,8 +487,9 @@ class GameEvaluator {
       )) {
         continue;
       }
-      double score = _calculateGamePenalty(
-          type, pattern[0], pattern[1], pattern[2], pattern[3]);
+      final costs =
+          _teamCosts(type, pattern[0], pattern[1], pattern[2], pattern[3]);
+      final score = _typeCost(type, pattern) + costs.partners + costs.opponents;
       if (score < minScore) {
         minScore = score;
         bestGame = Game(type, Team(pattern[0].player, pattern[1].player),
@@ -511,9 +515,10 @@ class GameEvaluator {
     final recentPartners =
         (_isFixedPair(a, b, game.type) ? 0 : _recentPairWeight(a, b)) +
             (_isFixedPair(c, d, game.type) ? 0 : _recentPairWeight(c, d));
+    final costs = _teamCosts(game.type, a, b, c, d);
     return quartet +
-        _calculatePairCountPenalty(game.type, a, b, c, d) +
-        _calculateOpponentCountPenalty(a, b, c, d) +
+        costs.partners +
+        costs.opponents +
         recentPartners * PenaltyWeights.pairRepeat;
   }
 
@@ -527,13 +532,7 @@ class GameEvaluator {
       stats[game.teamB.player1.id]!,
       stats[game.teamB.player2.id]!,
     ];
-    return players.fold(
-        0.0,
-        (sum, player) =>
-            sum +
-            _calculateTypeImbalancePenalty(player, game.type) *
-                PenaltyWeights.typeImbalance +
-            _calculateSameTypeAsPrevious(player, game.type));
+    return _typeCost(game.type, players);
   }
 
   /// Components used during court search, before the final team refinement.
@@ -544,14 +543,14 @@ class GameEvaluator {
     final c = stats[game.teamB.player1.id]!;
     final d = stats[game.teamB.player2.id]!;
     final players = [a, b, c, d];
-    final repeatedCourt = _sameCourtPenalty(players);
+    final costs = _teamCosts(game.type, a, b, c, d);
     return {
-      'sameCourt': repeatedCourt,
+      'sameCourt': _sameCourtPenalty(players),
       'quartet': _quartetPenalty(players),
       'matchType': calculateGameTypePenalty(game, stats),
       if (game.type != MatchType.fixedDoubles) ...{
-        'partners': _calculatePairCountPenalty(game.type, a, b, c, d),
-        'opponents': _calculateOpponentCountPenalty(a, b, c, d),
+        'partners': costs.partners,
+        'opponents': costs.opponents,
       },
     };
   }
