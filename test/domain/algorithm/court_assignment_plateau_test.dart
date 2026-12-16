@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:game_member_generator/config/app_config.dart';
 import 'package:game_member_generator/domain/algorithm/court_assignment/stochastic_court_assignment_algorithm.dart';
 import 'package:game_member_generator/domain/algorithm/game_evaluator.dart';
-import 'package:game_member_generator/domain/algorithm/penalty_weights.dart';
 import 'package:game_member_generator/domain/algorithm/session_score.dart';
 import 'package:game_member_generator/domain/entities/gender.dart';
 import 'package:game_member_generator/domain/entities/match_type.dart';
@@ -88,29 +87,6 @@ List<PlayerWithStats> _players() => [
     ];
 
 void main() {
-  test('同性面と混合面がある性別だけ、同席機会が配置で変わる', () {
-    expect(
-        [MatchType.femaleDoubles, MatchType.mixedDoubles]
-            .hasVariableCourtCapacity(Gender.female),
-        isTrue);
-    expect(
-        [MatchType.femaleDoubles, MatchType.mixedDoubles]
-            .hasVariableCourtCapacity(Gender.male),
-        isFalse);
-    expect(
-        [MatchType.maleDoubles, MatchType.mixedDoubles]
-            .hasVariableCourtCapacity(Gender.male),
-        isTrue);
-    expect(
-        [MatchType.maleDoubles, MatchType.femaleDoubles]
-            .hasVariableCourtCapacity(Gender.female),
-        isFalse);
-    expect(
-        [MatchType.mixedDoubles, MatchType.mixedDoubles]
-            .hasVariableCourtCapacity(Gender.female),
-        isFalse);
-  });
-
   test('fixed same-gender courts reward first meetings for lower coverage', () {
     final players = _players();
     final focal = players.first.player;
@@ -126,11 +102,10 @@ void main() {
       ),
     );
 
-    SessionScore assign(bool reward) => StochasticCourtAssignmentAlgorithm(
+    SessionScore assign() => StochasticCourtAssignmentAlgorithm(
           gameEvaluator: GameEvaluator(),
           seed: 42,
           iterationBudget: 128,
-          rewardCourtOpportunities: reward,
         ).searchBestAssignment(
           types: const [MatchType.maleDoubles, MatchType.maleDoubles],
           mustMales: players,
@@ -141,8 +116,8 @@ void main() {
           requiredFemale: 0,
         );
 
-    final rewarded = assign(true);
-    expect(rewarded.score, lessThan(assign(false).score));
+    final rewarded = assign();
+
     expect(
         rewarded.games.map((game) => {
               game.teamA.player1.id,
@@ -151,52 +126,6 @@ void main() {
               game.teamB.player2.id,
             }),
         contains(containsAll([focal.id, '7'])));
-  });
-
-  test('first meeting supplement requires variable same-gender capacity', () {
-    final players = _players().take(4).toList();
-    for (final (index, coAppearances, partners) in const [
-      (0, {'1': 2, '2': 4}, {'2': 1}),
-      (1, {'0': 2}, <String, int>{}),
-      (2, {'0': 4}, {'0': 1}),
-    ]) {
-      players[index] = PlayerWithStats(
-        player: players[index].player,
-        stats: PlayerStats(
-          totalMatches: 4,
-          totalRests: 0,
-          typeCounts: const {},
-          partnerCounts: partners,
-          opponentCounts: const {},
-          hadVariableCourtCapacity: true,
-          coAppearanceCounts: coAppearances,
-        ),
-      );
-    }
-
-    SessionScore assign(bool reward) => StochasticCourtAssignmentAlgorithm(
-          gameEvaluator: GameEvaluator(),
-          seed: 42,
-          iterationBudget: 0,
-          rewardCourtOpportunities: reward,
-        ).searchBestAssignment(
-          types: const [MatchType.maleDoubles],
-          mustMales: players,
-          mustFemales: const [],
-          candidateMales: const [],
-          candidateFemales: const [],
-          requiredMale: 4,
-          requiredFemale: 0,
-        );
-
-    // Only 0 and 1 have played in the same round without sharing a court.
-    expect(
-      assign(false).score - assign(true).score,
-      closeTo(
-          PenaltyWeights.sameCourt * 2 * (2 / 6 + 3 / 7 / 2) +
-              PenaltyWeights.firstCourtOpportunityMaxBonus / 5,
-          1e-9),
-    );
   });
 
   test('後半の循環交換で1交換では越えられない局所解を脱出する', () {

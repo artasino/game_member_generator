@@ -35,51 +35,9 @@ class PlayerStatsCalculator {
         recentBonus: recentBonus,
         quartets: quartets,
       );
-      final playing = <String, Player>{};
-      for (final game in session.games) {
-        for (final team in [game.teamA, game.teamB]) {
-          for (final player in [team.player1, team.player2]) {
-            playing[player.id] = player;
-          }
-        }
-      }
-      final playingIds = playing.keys;
-      for (final id in playingIds) {
-        final counts = accumulator.coAppearances[id];
-        if (counts == null) continue;
-        for (final other in playingIds) {
-          if (other != id) {
-            counts.update(other, (n) => n + 1, ifAbsent: () => 1);
-          }
-        }
-      }
       final resting = session.restingPlayers
           .where((p) => (startById[p.id] ?? 1) <= session.index)
           .toList();
-      final eligible = {
-        for (final player in [...resting, ...playing.values])
-          if (player.isActive &&
-              !player.isMustRest &&
-              !player.isEarlyDeparture &&
-              player.hasArrivedBy(session.index) &&
-              !session.childcarePlayerIds.contains(player.id) &&
-              !session.approvedRestIds.contains(player.id))
-            player.id: player,
-      }.values.toList();
-      final types = session.games.map((game) => game.type).toSet();
-      for (final (i, a) in eligible.indexed) {
-        if (!types.any((type) => type.isAppropriateFor(a.gender))) continue;
-        for (final b in eligible.skip(i + 1)) {
-          if (a.gender != b.gender ||
-              a.excludedPartnerId == b.id ||
-              b.excludedPartnerId == a.id) {
-            continue;
-          }
-          if (playing.containsKey(a.id) && playing.containsKey(b.id)) continue;
-          _recordHistory(accumulator.missedJointAppearances, a.id, b.id, 1);
-          _recordHistory(accumulator.missedJointAppearances, b.id, a.id, 1);
-        }
-      }
       _collectRestStats(
         restingPlayers: resting,
         accumulator: accumulator,
@@ -120,11 +78,6 @@ class PlayerStatsCalculator {
           .toSet();
     }).toList();
 
-    final hadVariableCourtCapacity = {
-      for (final gender in Gender.values)
-        gender: sessions.any((session) =>
-            session.games.map((g) => g.type).hasVariableCourtCapacity(gender)),
-    };
     final eligibleNow = allPlayers
         .where((p) =>
             p.isActive &&
@@ -181,14 +134,9 @@ class PlayerStatsCalculator {
               typeCounts: accumulator.typeCounts[player.id] ?? {},
               partnerCounts: accumulator.partnerCounts[player.id] ?? {},
               opponentCounts: accumulator.opponentCounts[player.id] ?? {},
-              coAppearanceCounts: accumulator.coAppearances[player.id] ?? {},
-              missedJointAppearances:
-                  accumulator.missedJointAppearances[player.id] ?? const {},
               sameGenderCoverageDeficit:
                   ((deficitById[player.id] ?? 0) - meanDeficit[player.gender]!)
                       .clamp(0.0, 1.0),
-              hadVariableCourtCapacity:
-                  hadVariableCourtCapacity[player.gender]!,
               recentPartnerWeights: accumulator.recentPartners[player.id] ?? {},
               recentOpponentWeights:
                   accumulator.recentOpponents[player.id] ?? {},
@@ -417,8 +365,6 @@ void _recordHistory(
 }
 
 class _StatsAccumulator {
-  final missedJointAppearances = <String, Map<String, int>>{};
-  final coAppearances = <String, Map<String, int>>{};
   final recentPartners = <String, Map<String, int>>{};
   final recentOpponents = <String, Map<String, double>>{};
   final recentCoRests = <String, Map<String, int>>{};
@@ -468,6 +414,6 @@ class _StatsAccumulator {
       opponentCounts: opponentCounts,
       restTogetherCounts: restTogetherCounts,
       lastMatchType: lastMatchType,
-    )..coAppearances.addEntries(players.map((p) => MapEntry(p.id, {})));
+    );
   }
 }

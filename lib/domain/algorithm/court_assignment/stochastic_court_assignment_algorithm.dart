@@ -7,8 +7,6 @@ import 'package:game_member_generator/config/app_config.dart';
 import 'package:game_member_generator/domain/algorithm/court_assignment/court_assignment_algorithm.dart';
 import 'package:game_member_generator/domain/algorithm/game_evaluator.dart';
 import 'package:game_member_generator/domain/algorithm/session_score.dart';
-import 'package:game_member_generator/domain/algorithm/penalty_weights.dart';
-import 'package:game_member_generator/domain/entities/gender.dart';
 import 'package:game_member_generator/domain/entities/match_type.dart';
 import 'package:game_member_generator/domain/entities/player_with_stats.dart';
 
@@ -25,8 +23,6 @@ class StochasticCourtAssignmentAlgorithm
 
   final int? iterationBudget;
 
-  final bool rewardCourtOpportunities;
-
   /// Observes candidates when running the opt-in debug benchmark.
   final void Function(SessionScore, double, Map<String, double> Function())?
       onDebugScore;
@@ -35,7 +31,6 @@ class StochasticCourtAssignmentAlgorithm
     required this.gameEvaluator,
     this.seed,
     this.iterationBudget,
-    this.rewardCourtOpportunities = true,
     this.onDebugScore,
   });
 
@@ -136,43 +131,10 @@ class StochasticCourtAssignmentAlgorithm
           requiredFemale: requiredFemale,
         );
 
-    final variableCourtCapacity = {
-      for (final gender in Gender.values)
-        if (types.hasVariableCourtCapacity(gender) ||
-            (gender == Gender.male
-                    ? mustMales.followedBy(candidateMales)
-                    : mustFemales.followedBy(candidateFemales))
-                .any((p) => p.stats.hadVariableCourtCapacity))
-          gender,
-    };
-    // A roster is fixed whenever every candidate fits, even when the
-    // caller represents some of those players as candidates.
-    final fixedRoster = rewardCourtOpportunities &&
-            (candidateMales.isEmpty ||
-                mustMales.length + candidateMales.length == requiredMale) &&
-            (candidateFemales.isEmpty ||
-                mustFemales.length + candidateFemales.length == requiredFemale)
-        ? {
-            for (final player in [
-              ...mustMales,
-              ...candidateMales,
-              ...mustFemales,
-              ...candidateFemales,
-            ])
-              player.id: player,
-          }
-        : const <String, PlayerWithStats>{};
-
     return _StochasticSearch(
       loopCount: iterationBudget ?? AppConfig.loopCount,
-      evaluate: (state) => _evaluate(
-          state,
-          types,
-          previousMaleSelections,
-          previousFemaleSelections,
-          strongRestThreshold,
-          fixedRoster,
-          variableCourtCapacity),
+      evaluate: (state) => _evaluate(state, types, previousMaleSelections,
+          previousFemaleSelections, strongRestThreshold),
       initial: start(),
       restart: () => start().shuffled(),
     );
@@ -200,8 +162,6 @@ class StochasticCourtAssignmentAlgorithm
     List<Set<String>> prevMales,
     List<Set<String>> prevFemales,
     int strongRestThreshold,
-    Map<String, PlayerWithStats> fixedRoster,
-    Set<Gender> variableCourtCapacity,
   ) {
     final result = gameEvaluator.evaluateSession(
       matchTypes: types,
@@ -213,54 +173,14 @@ class StochasticCourtAssignmentAlgorithm
       previousMaleSelections: prevMales,
       previousFemaleSelections: prevFemales,
     );
-    if (fixedRoster.isEmpty || result.games.isEmpty) return result;
-    var opportunityBonus = 0.0;
-    var coverageBonus = 0.0;
-    var firstEncounterBonus = 0.0;
-    var bonus = 0.0;
-    for (final game in result.games) {
-      final players = [
-        for (final team in [game.teamA, game.teamB]) ...[
-          fixedRoster[team.player1.id]!,
-          fixedRoster[team.player2.id]!,
-        ],
-      ];
-      final opportunity = GameEvaluator.courtOpportunityBonus(players,
-          genders: variableCourtCapacity);
-      bonus += opportunity;
-      if (kDebugMode && const bool.fromEnvironment('COURT_SCORE_DEBUG')) {
-        opportunityBonus += opportunity;
-      }
-      for (final (index, a) in players.indexed) {
-        for (final b in players.skip(index + 1)) {
-          if (a.player.gender != b.player.gender ||
-              a.stats.courtCount(b.id) != 0) {
-            continue;
-          }
-          final coverage = PenaltyWeights.sameCourt *
-              (a.stats.sameGenderCoverageDeficit +
-                  b.stats.sameGenderCoverageDeficit);
-          bonus += coverage;
-          if (kDebugMode && const bool.fromEnvironment('COURT_SCORE_DEBUG')) {
-            coverageBonus += coverage;
-          }
-          // 同性の相手が1人か3人かで同席機会が変わる場合に補う。
-          if (!variableCourtCapacity.contains(a.player.gender)) continue;
-          final missed = a.stats.coAppearanceCounts[b.id] ?? 0;
-          final squaredMissed = missed * missed;
-          final firstEncounter = PenaltyWeights.firstCourtOpportunityMaxBonus *
-              squaredMissed /
-              (squaredMissed + 16);
-          bonus += firstEncounter;
-          if (kDebugMode && const bool.fromEnvironment('COURT_SCORE_DEBUG')) {
-            firstEncounterBonus += firstEncounter;
-          }
-        }
-      }
-    }
-    final scored = SessionScore(result.score - bonus, result.games);
-    if (kDebugMode && const bool.fromEnvironment('COURT_SCORE_DEBUG')) {
-      onDebugScore?.call(scored, result.score, () {
+    if (kDebugMode &&
+        const bool.fromEnvironment('COURT_SCORE_DEBUG') &&
+        result.games.isNotEmpty) {
+      onDebugScore?.call(result, result.score, () {
+        final fixedRoster = {
+          for (final p in [...state.selectedMales, ...state.selectedFemales])
+            p.id: p
+        };
         final costs = <String, double>{};
         for (final game in result.games) {
           for (final entry
@@ -273,13 +193,10 @@ class StochasticCourtAssignmentAlgorithm
         return {
           ...costs,
           'selectionAndRest': result.score - courtTotal,
-          'courtOpportunityBonus': -opportunityBonus,
-          'coverageBonus': -coverageBonus,
-          'firstEncounterBonus': -firstEncounterBonus,
         };
       });
     }
-    return scored;
+    return result;
   }
 }
 

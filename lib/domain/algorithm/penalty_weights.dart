@@ -21,14 +21,18 @@ class PenaltyWeights {
   /// ペア回数ペナルティ
   static const double pairRepeat = 100.0;
 
-  /// 同じコートに入った回数の補正。同性は2倍。
+  /// 同じコートに入った回数の補正。同性は4倍。
   static const double sameCourt = 8.0;
 
-  static const double firstCourtOpportunityMaxBonus = sameCourt;
+  static const double sameGenderFactor = 4;
+  static const double coverageFactor = 4;
 
   /// 同じ4人の再登場。直近分は履歴側で重くする。
   static const double quartetRepeat = 60.0;
 
-  /// 敵対回数ペナルティ
-  static const double opponentRepeat = 10.0;
+  /// 顔ぶれの変更で連続休みが増える場合の1人あたりの最低改善点。
+  static const double alternativeGainPerRest = 10;
+
+  /// 対戦重複の重み
+  static const double opponentRepeat = 5.0;
 }

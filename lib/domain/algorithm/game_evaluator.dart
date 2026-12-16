@@ -9,6 +9,7 @@ import '../entities/match_type.dart';
 import '../entities/player_stats_pool.dart';
 import '../entities/player_with_stats.dart';
 import '../entities/team.dart';
+import '../services/court_balance.dart';
 import 'automatic_match_constraints.dart';
 import 'group_history.dart';
 
@@ -510,27 +511,6 @@ class GameEvaluator {
             _calculateSameTypeAsPrevious(player, game.type));
   }
 
-  /// Repeatedly playing on different courts raises priority gradually.
-  /// A past meeting reduces the bonus, which is bounded for each pair.
-  static double courtOpportunityBonus(List<PlayerWithStats> players,
-      {Set<Gender>? genders}) {
-    var bonus = 0.0;
-    for (var i = 0; i < players.length; i++) {
-      final a = players[i];
-      if (genders != null && !genders.contains(a.player.gender)) continue;
-      for (var j = i + 1; j < players.length; j++) {
-        final b = players[j];
-        if (a.player.gender != b.player.gender) continue;
-        final count = a.stats.courtCount(b.id);
-        final missed = (a.stats.coAppearanceCounts[b.id] ?? 0) - count;
-        if (missed <= 0) continue;
-        bonus +=
-            PenaltyWeights.sameCourt * 2 * missed / (missed + 4) / (count + 1);
-      }
-    }
-    return bonus;
-  }
-
   /// Components used during court search, before the final team refinement.
   Map<String, double> courtSearchCosts(
       Game game, Map<String, PlayerWithStats> stats) {
@@ -560,12 +540,7 @@ class GameEvaluator {
       final a = players[i];
       for (var j = i + 1; j < players.length; j++) {
         final b = players[j];
-        final count = a.stats.courtCount(b.id);
-        if (count == 0) continue;
-        final weight = a.player.gender == b.player.gender
-            ? PenaltyWeights.sameCourt * 2
-            : PenaltyWeights.sameCourt;
-        cost += weight * count / (count + 1);
+        cost += PenaltyWeights.sameCourt * CourtBalance.costOfPair(a, b);
       }
     }
     return cost;
@@ -674,7 +649,9 @@ class GameEvaluator {
   ) {
     double count(PlayerWithStats a, PlayerWithStats b) {
       if (_isFixedPair(a, b, type)) return 0;
-      return (a.stats.partnerCounts[b.id] ?? 0).toDouble();
+      final n = a.stats.partnerCounts[b.id] ?? 0;
+      // 最初の重複を1回分とし、以後は同席と同じ曲線で評価する。
+      return (1 - CourtBalance.novelty(n)) / (1 - CourtBalance.novelty(1));
     }
 
     return (count(p1, p2) + count(p3, p4)) * PenaltyWeights.pairRepeat;

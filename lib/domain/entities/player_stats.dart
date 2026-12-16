@@ -5,9 +5,6 @@ class PlayerStats {
   int courtCount(String otherId) =>
       (partnerCounts[otherId] ?? 0) + (opponentCounts[otherId] ?? 0);
 
-  /// 同じコートに入ることの新しさ。味方・対戦ともに1回と数える。
-  double courtNovelty(String otherId) => 1 / (1 + courtCount(otherId));
-
   OpportunityBalance? get mixedBalance => expectedMixed == null
       ? null
       : OpportunityBalance(
@@ -45,16 +42,8 @@ class PlayerStats {
   /// このプレイヤーが誰と何回対戦（敵）したか (key: Player.id, value: 回数)
   final Map<String, int> opponentCounts;
 
-  /// 二人とも出場したラウンド数。
-  final Map<String, int> coAppearanceCounts;
-
-  /// Rounds both players were eligible and at least one took an ordinary rest.
-  final Map<String, int> missedJointAppearances;
-
   /// Unmet same-gender peer fraction above the eligible gender-group mean.
   final double sameGenderCoverageDeficit;
-
-  final bool hadVariableCourtCapacity;
 
   /// このプレイヤーが誰と一緒に休んだか (key: Player.id, value: 回数)
   final Map<String, int> restTogetherCounts;
@@ -85,10 +74,7 @@ class PlayerStats {
     this.quartetWeights = const {},
     required this.partnerCounts,
     required this.opponentCounts,
-    this.coAppearanceCounts = const {},
-    this.missedJointAppearances = const {},
     this.sameGenderCoverageDeficit = 0,
-    this.hadVariableCourtCapacity = false,
     this.recentPartnerWeights = const {},
     this.recentOpponentWeights = const {},
     this.recentRestTogetherWeights = const {},

@@ -93,7 +93,6 @@ Set<String> _playingIds(Iterable<Game> games) => {
           rounds: player.stats.consecutiveRests + 1,
         ),
   ];
-  final balance = CourtBalance(available);
   final evaluator = GameEvaluator();
   double diversityPenalty(Iterable<Game> games) => games.fold(
         0.0,
@@ -121,8 +120,8 @@ Set<String> _playingIds(Iterable<Game> games) => {
         diversityPenalty(alternative.games),
     rosterRepeatReduction:
         history.repetitions(normalIds) - history.repetitions(alternativeIds),
-    balanceReduction: balance.cost(normal.result.games, byId) -
-        balance.cost(alternative.games, byId),
+    balanceReduction: CourtBalance.cost(normal.result.games, byId) -
+        CourtBalance.cost(alternative.games, byId),
   );
 }
 
@@ -182,7 +181,8 @@ MatchAlternative? buildRotationAlternative({
       !quality.rosterChanged ||
       !(quality.balanceReduction >= quality.additionalRests.length ||
           quality.courtPenaltyReduction >=
-              PenaltyWeights.opponentRepeat * quality.additionalRests.length ||
+              PenaltyWeights.alternativeGainPerRest *
+                  quality.additionalRests.length ||
           (quality.rosterRepeatReduction > 0 &&
               quality.balanceReduction >= 0))) {
     return null;

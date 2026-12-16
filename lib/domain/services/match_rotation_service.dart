@@ -154,7 +154,6 @@ class MatchRotationService {
       return false;
     }
     final players = pool.active.arrived.filterAvailable().all;
-    final balance = CourtBalance(players);
     final byId = {for (final player in players) player.id: player};
     final evaluator = GameEvaluator();
     double penalty(List<Game> games) => games.fold<double>(
@@ -162,7 +161,8 @@ class MatchRotationService {
           (sum, game) =>
               sum + evaluator.calculateGameDiversityPenalty(game, byId),
         );
-    return balance.cost(candidate, byId) < balance.cost(current, byId) - 1e-9 &&
+    return CourtBalance.cost(candidate, byId) <
+            CourtBalance.cost(current, byId) - 1e-9 &&
         penalty(candidate) <= penalty(current);
   }
 
