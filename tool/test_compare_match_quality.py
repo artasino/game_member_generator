@@ -34,6 +34,17 @@ class QualityComparisonTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Differing metrics"):
             compare(self.before, self.after)
 
+    def test_previous_court_overlap_is_diagnostic_and_skips_first_appearances(self):
+        for row in self.after.values():
+            row.update(previousCourtComparisons=4, previousCourtOverlapMeanSquare=9,
+                       previousCourtOverlapShare0=0, previousCourtOverlapShare1=0,
+                       previousCourtOverlapShare2=0, previousCourtOverlapShare3=1)
+        self.assertEqual(quality_regressions(self.before, self.after, combined=True), [])
+        empty = {"previousCourtComparisons": 0, "previousCourtOverlapMeanSquare": 0}
+        self.assertEqual(metric_mean("previousCourtOverlapMeanSquare",
+                                     [empty, self.after["odd", 11]]), 9)
+        self.assertIsNone(metric_mean("previousCourtOverlapMeanSquare", [empty]))
+
     def remove_same_court_metrics(self):
         for runs in (self.before, self.after):
             for row in runs.values():

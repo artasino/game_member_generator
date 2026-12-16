@@ -23,6 +23,23 @@ void main() {
   final wd = game(MatchType.femaleDoubles, 4, 5, 6, 7);
   final xd = game(MatchType.mixedDoubles, 0, 4, 1, 5);
 
+  test('休憩を挟んだ前回出場を基準に、役割を問わず2人と3人の重複を区別する', () {
+    final quality = RoundQuality()..add(Session(1, [xd]), roster);
+    expect(quality.report()['previousCourtComparisons'], 0);
+    quality.add(Session(2, [game(MatchType.mixedDoubles, 2, 6, 3, 7)]), roster);
+    quality.add(Session(3, [game(MatchType.mixedDoubles, 0, 6, 1, 4)]), roster);
+    // 0・1・4は2人ずつ再会し、6は全員が入れ替わる。
+    final first = quality.report();
+    expect(first['previousCourtOverlapShare0'], 0.25);
+    expect(first['previousCourtOverlapShare2'], 0.75);
+    expect(first['previousCourtOverlapMeanSquare'], 3);
+    quality.add(Session(4, [game(MatchType.mixedDoubles, 1, 6, 0, 4)]), roster);
+    final result = quality.report();
+    expect(result['previousCourtComparisons'], 8);
+    expect(result['previousCourtOverlapShare3'], 0.5);
+    expect(result['previousCourtOverlapMeanSquare'], 6);
+  });
+
   test('5・10・15回時点の男女別カバー率をその時点の参加者で記録する', () {
     final quality = RoundQuality();
     for (var n = 1; n <= 5; n++) {
