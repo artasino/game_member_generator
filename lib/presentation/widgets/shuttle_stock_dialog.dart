@@ -7,6 +7,12 @@ import '../../domain/entities/shuttle_stock.dart';
 import '../../domain/repository/shuttle_stock_repository.dart';
 import '../theme/app_colors.dart';
 
+/// 3桁ごとに区切る（1500 → 1,500）。
+String _grouped(num value) => value
+    .round()
+    .toString()
+    .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+
 class ShuttleStockDialog extends StatefulWidget {
   final ShuttleStockRepository repository;
   final List<Player> activePlayers;
@@ -281,7 +287,7 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
             Text.rich(
               TextSpan(children: [
                 TextSpan(
-                  text: '¥${stock.unitPrice.toStringAsFixed(0)}',
+                  text: '¥${_grouped(stock.unitPrice)}',
                   style: TextStyle(
                     fontFamily: AppFonts.of(context).number,
                     fontSize: 18,
