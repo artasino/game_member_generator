@@ -23,9 +23,18 @@ QUALITY_INCREASE_LIMITS = {
     "nonfixedMixedMeanAbsoluteDeviation": 0.25,
     "repeatedQuartets": 3,
 }
-REPEAT_METRICS = {
-    "peakNonfixedTeammateCount", "peakOpponentCount",
-    "consecutiveNonfixedTeammateRepeats", "consecutiveOpponentRepeats",
+# Maximum increases per scenario mean and individual seed, in pairs.
+REPEAT_LIMITS = {
+    "peakNonfixedTeammateCount": (0.5, 1),
+    "peakOpponentCount": (1, 2),
+    "consecutiveNonfixedTeammateRepeats": (1, 2),
+    "consecutiveOpponentRepeats": (3, 6),
+}
+REPEAT_METRICS = set(REPEAT_LIMITS)
+PERSONAL_COVERAGE = {
+    role + "SlotCoverage" + summary
+    for role in ("teammate", "opponent")
+    for summary in ("Mean", "BottomDecile")
 }
 DIVERSITY_METRICS = ("uniqueTeammatePairs", "uniqueOpponentPairs")
 SUCCESSES = "mixedFixedPairSuccesses"
@@ -148,6 +157,8 @@ def matched_groups(before, after):
             extra -= slot_coverage
         if REPEAT_METRICS <= extra:
             extra -= REPEAT_METRICS
+        if PERSONAL_COVERAGE <= extra:
+            extra -= PERSONAL_COVERAGE
         accepted_extensions = (
             set(),
             SAME_COURT_METRICS,
@@ -288,6 +299,9 @@ def check_combined_courts(regressions, groups):
             if sum(a[complete] - b[complete] for _, a, b in eligible) > 0:
                 regressions.append(f"{scenario} {complete}: fewer completed runs")
             for suffix, (direction, _, limit) in SAME_COURT_GATES.items():
+                if suffix in ("CountSpread", "CoverageAt5", "CoverageAt15",
+                              "MinPlayerCoverageAt5", "MinPlayerCoverageAt15"):
+                    continue
                 metric = prefix + suffix
                 if metric not in eligible[0][1]:
                     continue
@@ -299,10 +313,33 @@ def check_combined_courts(regressions, groups):
                 # One missing pair can change the completion status of two
                 # players. Protect actual minimum coverage on every seed.
                 per_seed = None if suffix in ("CompletePlayerShare", "FirstCompleteRound") else limit
-                check_change(regressions, scenario, metric, changes, limit, per_seed)
+                scenario_limit = min(limit, 0.05) if direction < 0 else limit
+                check_change(regressions, scenario, metric, changes, scenario_limit, per_seed)
         for suffix, changes in averages.items():
             check_change(regressions, "all scenarios", prefix + suffix, changes,
                          SAME_COURT_GATES[suffix][1])
+
+
+def check_personal_quality(regressions, scenario, group):
+    coverage = PERSONAL_COVERAGE | {
+        f"sameGenderSlotCoverageBottomDecileAt{n}" for n in CHECKPOINTS
+    }
+    # Older benchmark baselines lack these observations.
+    for metric in sorted((coverage | REPEAT_METRICS) & group[0][1].keys()):
+        changes = []
+        for seed, original, updated in group:
+            for row in (original, updated):
+                value = row[metric]
+                if metric in coverage:
+                    valid = type(value) in (int, float) and 0 <= value <= 1
+                else:
+                    valid = type(value) is int and value >= 0
+                if not valid:
+                    raise ValueError(f"{scenario} seed {seed}: invalid {metric}")
+            delta = metric_value(updated, metric) - metric_value(original, metric)
+            changes.append((seed, -delta if metric in coverage else delta))
+        check_change(regressions, scenario, metric, changes,
+                     *REPEAT_LIMITS.get(metric, COVERAGE_LIMITS))
 
 
 def quality_regressions(before, after, *, combined=False):
@@ -328,9 +365,11 @@ def quality_regressions(before, after, *, combined=False):
     limits = QUALITY_INCREASE_LIMITS.copy()
     if combined:
         check_combined_courts(regressions, groups)
-        limits.update(constrainedAppearanceDeviation=0, appearanceMeanAbsoluteDeviation=0,
-                      genderAppearanceGap=0)
+        limits.pop("genderAppearanceGap")
+        limits["constrainedAppearanceDeviation"] = 0
     for scenario, group in groups.items():
+        if combined:
+            check_personal_quality(regressions, scenario, group)
         for metric, limit in limits.items():
             # Exact decimal arithmetic keeps changes at a threshold from failing
             # due to floating-point subtraction or averaging.

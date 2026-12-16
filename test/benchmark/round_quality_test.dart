@@ -239,6 +239,59 @@ void main() {
     expect(openResult['consecutiveNonfixedTeammateRepeats'], 2);
   });
 
+  test('味方と対戦相手の網羅率は混合ダブルスの性別ごとの枠で調整する', () {
+    final mixedRoster = [roster[0], roster[1], roster[4], roster[5]];
+    final result = (RoundQuality()
+          ..add(Session(1, [xd]), mixedRoster)
+          ..add(Session(2, [xd]), mixedRoster))
+        .report();
+
+    expect(result['teammateSlotCoverageMean'], 1 / 2);
+    expect(result['teammateSlotCoverageBottomDecile'], 1 / 2);
+    expect(result['opponentSlotCoverageMean'], 2 / 3);
+    expect(result['opponentSlotCoverageBottomDecile'], 2 / 3);
+  });
+
+  test('実際の固定ペア枠を味方の網羅率から除き、対戦相手には含める', () {
+    final pairedRoster = [
+      roster[0].copyWith(sameGenderPartnerId: 'p1'),
+      roster[1].copyWith(sameGenderPartnerId: 'p0'),
+      ...roster.skip(2),
+    ];
+    final result = (RoundQuality()
+          ..add(Session(1, [md]), pairedRoster)
+          ..add(Session(2, [game(MatchType.maleDoubles, 0, 2, 1, 3)]),
+              pairedRoster))
+        .report();
+
+    expect(result['teammateSlotCoverageMean'], 1);
+    expect(result['teammateSlotCoverageBottomDecile'], 1);
+    expect(result['opponentSlotCoverageMean'], 1);
+    expect(result['opponentSlotCoverageBottomDecile'], 1);
+  });
+
+  test('対戦相手の網羅率は参加できるラウンドと相互除外を考慮する', () {
+    final attendance = [
+      roster[0].copyWith(excludedPartnerId: 'excluded'),
+      ...roster.skip(1).take(3),
+      roster[0].copyWith(id: 'excluded'),
+      roster[0].copyWith(id: 'late', lateArrivalRound: 3),
+      roster[0].copyWith(id: 'on-duty'),
+      roster[0].copyWith(id: 'approved'),
+    ];
+    final quality = RoundQuality();
+    for (var round = 1; round <= 2; round++) {
+      quality.add(
+          Session(round, [md],
+              childcarePlayerIds: {'on-duty'}, approvedRestIds: {'approved'}),
+          attendance);
+    }
+
+    final result = quality.report();
+    expect(result['opponentSlotCoverageMean'], closeTo(13 / 24, 1e-9));
+    expect(result['opponentSlotCoverageBottomDecile'], 1 / 2);
+  });
+
   test('面をまたぐ重複は失敗にする', () {
     expect(
         () => validateRound(Session(1, [md, xd]), roster, [md.type, xd.type]),

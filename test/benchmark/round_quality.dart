@@ -18,6 +18,8 @@ class RoundQuality {
   final _regular = <String, int>{};
   final _actualMixed = <String, int>{};
   final _fixedMixedIds = <String>{};
+  final _teammateCoverage = _PeerSlotCoverage();
+  final _opponentCoverage = _PeerSlotCoverage();
   final _teammates = <(String, String)>{};
   final _opponentCounts = <(String, String), int>{};
   final _nonfixedTeammateCounts = <(String, String), int>{};
@@ -65,6 +67,11 @@ class RoundQuality {
         if (!session.childcarePlayerIds.contains(entry.key))
           entry.key: entry.value,
     };
+    final peerRoster = {
+      for (final entry in eligible.entries)
+        if (!session.approvedRestIds.contains(entry.key))
+          entry.key: entry.value,
+    };
     final rosterById = {for (final player in roster) player.id: player};
     final roundNonfixedTeammates = <(String, String)>{};
     final roundOpponents = <(String, String)>{};
@@ -91,6 +98,17 @@ class RoundQuality {
         game.teamB.player1,
         game.teamB.player2,
       ];
+      for (var i = 0; i < court.length; i++) {
+        final player = peerRoster[court[i].id];
+        if (player == null) continue;
+        final teammate = court[i ^ 1];
+        if (!_isDesignatedPair(player, rosterById[teammate.id], game.type)) {
+          _teammateCoverage.add(player, [teammate], peerRoster.values,
+              (peer) => !_isDesignatedPair(player, peer, game.type));
+        }
+        _opponentCoverage.add(
+            player, i < 2 ? court.skip(2) : court.take(2), peerRoster.values);
+      }
       for (final player in court) {
         final slots = court.where((p) => p.gender == player.gender).length - 1;
         _sameGenderSlots.update(player.id, (n) => n + slots,
@@ -321,7 +339,15 @@ class RoundQuality {
       deviations.addAll(ids.map((id) =>
           ((_actualMixed[id] ?? 0) - _regular[id]! * mixed / total).abs()));
     }
+    final teammateCoverage = _teammateCoverage.ratios();
+    final opponentCoverage = _opponentCoverage.ratios();
     return {
+      'teammateSlotCoverageMean': _mean(teammateCoverage),
+      'teammateSlotCoverageBottomDecile':
+          _mean(teammateCoverage.take((teammateCoverage.length / 10).ceil())),
+      'opponentSlotCoverageMean': _mean(opponentCoverage),
+      'opponentSlotCoverageBottomDecile':
+          _mean(opponentCoverage.take((opponentCoverage.length / 10).ceil())),
       'sessionMixedMeanAbsoluteDeviation': _mean(deviations),
       'rounds': _rounds,
       ..._checkpoints,
@@ -452,5 +478,56 @@ class RoundQuality {
       count++;
     }
     return count == 0 ? 0 : sum / count;
+  }
+}
+
+/// Counts distinct peers relative to the slots and eligible peers of each gender.
+class _PeerSlotCoverage {
+  final _slots = <(String, Gender), int>{};
+  final _eligible = <(String, Gender), Set<String>>{};
+  final _encountered = <(String, Gender), Set<String>>{};
+
+  void add(Player player, Iterable<Player> peers, Iterable<Player> roster,
+      [bool Function(Player)? accepts]) {
+    final peersByGender = <Gender, Set<String>>{};
+    for (final peer in peers) {
+      (peersByGender[peer.gender] ??= {}).add(peer.id);
+    }
+
+    for (final peer in roster) {
+      if (!peersByGender.containsKey(peer.gender) ||
+          peer.id == player.id ||
+          peer.excludedPartnerId == player.id ||
+          player.excludedPartnerId == peer.id ||
+          (accepts != null && !accepts(peer))) {
+        continue;
+      }
+      final key = (player.id, peer.gender);
+      (_eligible[key] ??= {}).add(peer.id);
+      if (peersByGender[peer.gender]!.contains(peer.id)) {
+        (_encountered[key] ??= {}).add(peer.id);
+      }
+    }
+    for (final entry in peersByGender.entries) {
+      final count = entry.value.length;
+      _slots.update((player.id, entry.key), (n) => n + count,
+          ifAbsent: () => count);
+    }
+  }
+
+  List<double> ratios() {
+    final opportunities = <String, int>{};
+    final encounters = <String, int>{};
+    for (final entry in _eligible.entries) {
+      final key = entry.key;
+      final slots = min(entry.value.length, _slots[key]!);
+      final covered = _encountered[key]?.length ?? 0;
+      opportunities.update(key.$1, (n) => n + slots, ifAbsent: () => slots);
+      encounters.update(key.$1, (n) => n + covered, ifAbsent: () => covered);
+    }
+    return [
+      for (final entry in opportunities.entries)
+        encounters[entry.key]! / entry.value,
+    ]..sort();
   }
 }
