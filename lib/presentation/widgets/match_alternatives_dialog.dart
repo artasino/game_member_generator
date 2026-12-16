@@ -236,34 +236,23 @@ class _AlternativeRosterSummary extends StatelessWidget {
 
   Widget _restTile(BuildContext context, String name, int? rounds) {
     final theme = Theme.of(context);
-    return Container(
-      margin: const EdgeInsets.only(top: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.rest,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-      ),
-      child: Row(
+    // 箱には入れず、連続休みの回数だけを注意の色で目立たせる。
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Wrap(
+        spacing: 10,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Expanded(
-            flex: 3,
-            child: Text(
-              '$nameさん',
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(color: AppColors.onRest),
-            ),
-          ),
-          if (rounds != null) ...[
-            const SizedBox(width: 12),
-            Flexible(
-              child: Text(
-                '$rounds回連続',
-                textAlign: TextAlign.end,
-                style: theme.textTheme.labelMedium
-                    ?.copyWith(color: AppColors.onRest),
+          Text('$nameさん', style: theme.textTheme.titleMedium),
+          if (rounds != null)
+            Text(
+              '$rounds回連続',
+              style: theme.textTheme.titleSmall?.copyWith(
+                // 連続で休むのは避けたいことなので、注意の色にする。
+                color: AppColors.repeatStrong,
+                fontWeight: FontWeight.w700,
               ),
             ),
-          ],
         ],
       ),
     );
