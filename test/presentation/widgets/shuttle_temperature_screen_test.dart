@@ -5,7 +5,8 @@ import 'package:game_member_generator/presentation/screens/other_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 void main() {
-  testWidgets('support guides open and release notes appear on tap',
+  testWidgets(
+      'display settings expand on tap, support guides open and release notes appear',
       (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
@@ -38,6 +39,16 @@ void main() {
       home: OtherScreen(),
     ));
     await tester.pumpAndSettle();
+
+    // 表示の設定は閉じていて、見出しを押すと開く。もう一度押すと閉じる。
+    expect(find.text('テーマの色'), findsNothing);
+    await tester.tap(find.text('表示'));
+    await tester.pumpAndSettle();
+    expect(find.text('テーマの色'), findsOneWidget);
+    expect(find.text('文字の大きさ'), findsOneWidget);
+    await tester.tap(find.text('表示'));
+    await tester.pumpAndSettle();
+    expect(find.text('テーマの色'), findsNothing);
 
     expect(find.text('サポート'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('データのバックアップ'), 200);

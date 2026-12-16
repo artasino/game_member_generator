@@ -393,8 +393,11 @@ class _OtherScreenState extends State<OtherScreen> {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 20),
         children: [
+          // 表示の設定は項目が多く、一度決めればあまり触らないので、
+          // 見出しを押したときだけ開く。
           const _SectionCard(
             title: '表示',
+            collapsible: true,
             children: [DisplaySettingsTiles()],
           ),
           const _SectionCard(
@@ -513,38 +516,89 @@ class _OtherScreenState extends State<OtherScreen> {
 }
 
 /// 見出しと、線で区切った行の並び。箱には入れない。
-class _SectionCard extends StatelessWidget {
+///
+/// [collapsible] なら最初は閉じておき、見出しを押すと開く。
+class _SectionCard extends StatefulWidget {
   const _SectionCard({
     required this.title,
     required this.children,
+    this.collapsible = false,
   });
 
   final String title;
   final List<Widget> children;
+  final bool collapsible;
+
+  @override
+  State<_SectionCard> createState() => _SectionCardState();
+}
+
+class _SectionCardState extends State<_SectionCard> {
+  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
+    const titleStyle = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w700,
+      color: AppColors.muted,
+    );
+    final open = !widget.collapsible || _expanded;
+    final Widget header = widget.collapsible
+        ? Semantics(
+            header: true,
+            expanded: _expanded,
+            child: InkWell(
+              onTap: () => setState(() => _expanded = !_expanded),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg, 8, AppSpacing.md, 0),
+                child: SizedBox(
+                  height: 40,
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(widget.title, style: titleStyle)),
+                      AnimatedRotation(
+                        turns: _expanded ? 0.5 : 0,
+                        duration: const Duration(milliseconds: 200),
+                        child: const Icon(
+                          Icons.expand_more,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          )
+        : Padding(
+            padding:
+                const EdgeInsets.fromLTRB(AppSpacing.lg, 20, AppSpacing.lg, 6),
+            child: Semantics(
+              header: true,
+              child: Text(widget.title, style: titleStyle),
+            ),
+          );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding:
-              const EdgeInsets.fromLTRB(AppSpacing.lg, 20, AppSpacing.lg, 6),
-          child: Semantics(
-            header: true,
-            child: Text(
-              title,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.muted,
-              ),
-            ),
-          ),
+        header,
+        const Divider(height: 0),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          alignment: Alignment.topCenter,
+          child: open
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ...widget.children,
+                    const Divider(height: 0),
+                  ],
+                )
+              : const SizedBox(width: double.infinity),
         ),
-        const Divider(height: 0),
-        ...children,
-        const Divider(height: 0),
       ],
     );
   }
