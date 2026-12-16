@@ -131,6 +131,8 @@ class _MatchBoardScreenState extends State<MatchBoardScreen> {
                           notifier.getPlayerStatsPoolUpToSession(session.index),
                       scale: 1,
                       maxWidth: MediaQuery.sizeOf(context).width,
+                      // 離れて見る画面なので、2行まで折り返して全員を出す。
+                      maxLines: 2,
                       onPlayerTap: (_) {},
                       onPlayerLongPress: (_) {},
                     ),

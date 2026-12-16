@@ -24,6 +24,7 @@ void main() {
     WidgetTester tester, {
     required double width,
     required int restingCount,
+    int maxLines = 1,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(width, 600);
@@ -50,6 +51,8 @@ void main() {
             maxWidth: width,
             onPlayerTap: (p) => tapped.add(p.name),
             onPlayerLongPress: (_) {},
+            maxLines: maxLines,
+            framed: maxLines == 1,
           ),
         ),
       ),
@@ -101,6 +104,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
     expect(tapped, [last]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ボタンの横の狭い欄では3行まで折り返して全員を出す', (tester) async {
+    await pumpResting(tester, width: 280, restingCount: 8, maxLines: 3);
+
+    expect(find.text('休憩 8名'), findsOneWidget);
+    for (final p in players.sublist(4, 12)) {
+      expect(find.text(p.name).hitTestable(), findsOneWidget);
+    }
+    expect(find.byType(RestingOverflowChip).hitTestable(), findsNothing);
+    final chipHeight = tester.getSize(find.byType(RestingChip).first).height;
+    final rowHeight = tester.getSize(find.byType(RestingOverflowRow)).height;
+    expect(rowHeight, greaterThan(chipHeight));
+    expect(rowHeight, lessThanOrEqualTo(chipHeight * 3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('3行に入りきらない人は最後の行の「＋N名」にまとめる', (tester) async {
+    await pumpResting(tester, width: 120, restingCount: 8, maxLines: 3);
+
+    final shown = players
+        .sublist(4, 12)
+        .where((p) => find.text(p.name).hitTestable().evaluate().isNotEmpty)
+        .length;
+    expect(shown, lessThan(8));
+    expect(find.text('＋${8 - shown}名').hitTestable(), findsOneWidget);
+    final chipHeight = tester.getSize(find.byType(RestingChip).first).height;
+    expect(tester.getSize(find.byType(RestingOverflowRow)).height,
+        lessThanOrEqualTo(chipHeight * 3));
     expect(tester.takeException(), isNull);
   });
 }

@@ -243,7 +243,7 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
             ],
           ),
           bottomNavigationBar:
-              session == null ? null : _buildRoundActions(colorScheme),
+              session == null ? null : _buildRoundActions(session, colorScheme),
         );
       },
     );
@@ -488,16 +488,6 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                   );
                 }),
               ),
-              if (session.restingPlayers.isNotEmpty)
-                RestingContainer(
-                  session: session,
-                  scale: scale,
-                  maxWidth: constraints.maxWidth,
-                  selectedPlayerId: _selectedPlayer?.id,
-                  onPlayerTap: (p) => _handleTap(session, p),
-                  onPlayerLongPress: (p) => setState(() => _selectedPlayer = p),
-                  pool: scopedPool,
-                ),
             ],
           );
         },
@@ -544,48 +534,64 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
     setState(() => _selectedPlayer = selected);
   }
 
-  Widget _buildRoundActions(ColorScheme colorScheme) {
+  /// 下の帯。左に休憩の人（3行まで）、右に「作り直す」と「次の試合」。
+  /// 休憩欄とボタンを1つの帯にまとめ、コートの表示を広く取る。
+  Widget _buildRoundActions(Session session, ColorScheme colorScheme) {
     final isActionBlocked =
         _sessionNotifier.isGenerating || _isActionCoolingDown;
     return Material(
       color: colorScheme.surface,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          // 下のタブ（右端は「その他」）と押し間違えないよう、タブとの間を空け、
-          // 「次の試合」は少し大きめにする。
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.sm,
-            AppSpacing.lg,
-            AppSpacing.md,
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(color: colorScheme.outlineVariant, width: 1.5),
           ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final tooltip = _resolveRoundActionTooltip(isRecalc: true);
-              final VoidCallback? recreate =
-                  isActionBlocked ? null : () => _showSettings(true);
-              return Wrap(
-                alignment: WrapAlignment.end,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.xs,
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            // 下のタブ（右端は「その他」）と押し間違えないよう、タブとの間を空け、
+            // 「次の試合」は少し大きめにする。
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.md,
+            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) => Row(
                 children: [
-                  Tooltip(
-                    message: tooltip,
-                    child: TextButton(
-                      onPressed: recreate,
-                      child: Text(
-                          constraints.maxWidth >= 420 ? 'この試合を作り直す' : '作り直す'),
-                    ),
+                  Expanded(
+                    child: session.restingPlayers.isEmpty
+                        ? const SizedBox.shrink()
+                        : RestingContainer(
+                            session: session,
+                            scale: 1,
+                            maxWidth: constraints.maxWidth,
+                            maxLines: 3,
+                            framed: false,
+                            selectedPlayerId: _selectedPlayer?.id,
+                            onPlayerTap: (p) => _handleTap(session, p),
+                            onPlayerLongPress: (p) =>
+                                setState(() => _selectedPlayer = p),
+                            pool: _sessionNotifier
+                                .getPlayerStatsPoolUpToSession(session.index),
+                          ),
                   ),
+                  IconButton(
+                    tooltip: _resolveRoundActionTooltip(isRecalc: true),
+                    onPressed:
+                        isActionBlocked ? null : () => _showSettings(true),
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
                   Tooltip(
                     message: _resolveRoundActionTooltip(isRecalc: false),
                     child: FilledButton.icon(
                       // 文字の見た目はテーマのまま（textStyle を差し替えると
                       // 日本語フォントが外れて文字化けする）。大きさだけ変える。
                       style: FilledButton.styleFrom(
-                        minimumSize: const Size(140, 48),
+                        minimumSize: const Size(0, 48),
                       ),
                       onPressed:
                           isActionBlocked ? null : () => _showSettings(false),
@@ -594,8 +600,8 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                     ),
                   ),
                 ],
-              );
-            },
+              ),
+            ),
           ),
         ),
       ),
