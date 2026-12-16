@@ -87,7 +87,12 @@ enum _Scenario {
   compound(14, 13, AutoCourtPolicy.balance),
   courtOpportunity(9, 11, AutoCourtPolicy.balance),
   varyingCourts(16, 15, AutoCourtPolicy.balance),
-  reversed(13, 12, AutoCourtPolicy.genderSeparated);
+  reversed(13, 12, AutoCourtPolicy.genderSeparated),
+  full(6, 6, AutoCourtPolicy.balance),
+  small(8, 8, AutoCourtPolicy.balance),
+  mid(10, 11, AutoCourtPolicy.balance),
+  skew(16, 8, AutoCourtPolicy.balance),
+  large(16, 16, AutoCourtPolicy.balance, courts: 4);
 
   const _Scenario(this.men, this.women, this.policy, {this.courts = 3});
   final int men, women, courts;
@@ -455,8 +460,12 @@ void main() {
   if ((_iterationBudget ?? 1) <= 0) {
     throw ArgumentError.value(_iterationBudget, 'ITERATION_BUDGET');
   }
+  const sampleCount = int.fromEnvironment('SAMPLE_COUNT');
+  if (sampleCount < 0) throw ArgumentError.value(sampleCount, 'SAMPLE_COUNT');
+  final sample =
+      sampleCount == 0 ? seeds : List.generate(sampleCount, (i) => 11 + i);
   for (final scenario in scenarios) {
-    for (final seed in seeds) {
+    for (final seed in sample) {
       for (final strategy in strategies) {
         final name = '${scenario.name} seed=$seed';
         test(_strategyFilter.isEmpty ? name : '$name strategy=${strategy.name}',

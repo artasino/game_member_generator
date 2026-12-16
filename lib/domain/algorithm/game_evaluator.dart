@@ -17,6 +17,16 @@ typedef _CourtSlot = ({List<PlayerWithStats> roster, int index});
 
 /// evaluate which game member is better by given players
 class GameEvaluator {
+  GameEvaluator() : _courts = null;
+  GameEvaluator._search() : _courts = {};
+
+  // 同じ探索内ではIDごとの履歴が一定。順序は同点時のペアと表示に影響する。
+  final Map<(MatchType, String, String, String, String), GameScore>? _courts;
+
+  /// 探索ごとに履歴を分離し、独自の評価器にはそのまま処理を委ねる。
+  GameEvaluator forSearch() =>
+      runtimeType == GameEvaluator ? GameEvaluator._search() : this;
+
   /// 全体のセッションスコアを計算する
   SessionScore evaluateSession({
     required List<MatchType> matchTypes,
@@ -172,12 +182,27 @@ class GameEvaluator {
     for (final type in matchTypes) {
       final courts = rosters[type]!..moveNext();
       final roster = courts.current;
-      yield type == MatchType.mixedDoubles
-          ? getBestMixedGame(
-              type, roster.take(2).toList(), roster.skip(2).toList())
-          : getBestGameForFour(type, roster);
+      final cache = _courts;
+      if (cache == null) {
+        yield _scoreCourt(type, roster);
+        continue;
+      }
+      final key =
+          (type, roster[0].id, roster[1].id, roster[2].id, roster[3].id);
+      final previous = cache[key];
+      if (previous != null) {
+        yield previous;
+        continue;
+      }
+      if (cache.length >= 512) cache.clear();
+      yield cache[key] = _scoreCourt(type, roster);
     }
   }
+
+  GameScore _scoreCourt(MatchType type, List<PlayerWithStats> roster) => type ==
+          MatchType.mixedDoubles
+      ? getBestMixedGame(type, roster.take(2).toList(), roster.skip(2).toList())
+      : getBestGameForFour(type, roster);
 
   void _bringSelectedPartnersIntoMixed(
     Map<MatchType, List<List<PlayerWithStats>>> courtsByType, [

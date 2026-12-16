@@ -9,6 +9,10 @@ import 'package:game_member_generator/domain/entities/player.dart';
 import 'package:game_member_generator/domain/entities/player_stats.dart';
 import 'package:game_member_generator/domain/entities/player_with_stats.dart';
 
+// Custom evaluators run on every proposal, so this provides an uncached
+// reference using the exact same scoring rules as production.
+class _UncachedEvaluator extends GameEvaluator {}
+
 class _PlateauEvaluator extends GameEvaluator {
   final bool barrier;
   _PlateauEvaluator({this.barrier = false});
@@ -87,6 +91,80 @@ List<PlayerWithStats> _players() => [
     ];
 
 void main() {
+  test('同じ探索内で同じ順の4人だけを再利用し、次の探索には持ち越さない', () {
+    final evaluator = GameEvaluator();
+    final roster = _players().take(4).toList();
+    SessionScore score(GameEvaluator search, List<PlayerWithStats> players) =>
+        search.evaluateSession(
+          matchTypes: const [MatchType.maleDoubles],
+          selectedMales: players,
+          selectedFemales: const [],
+          benchMales: const [],
+          benchFemales: const [],
+        );
+
+    final search = evaluator.forSearch();
+    final first = score(search, roster).games.single;
+    expect(score(search, [...roster]).games.single, same(first));
+    expect(score(search, roster.reversed.toList()).games.single,
+        isNot(same(first)));
+    final updated = _players().take(4).toList();
+    for (final player in updated) {
+      for (final other in updated) {
+        if (player.id != other.id) player.stats.partnerCounts[other.id] = 1;
+      }
+    }
+    expect(score(evaluator.forSearch(), updated).score,
+        greaterThan(score(search, roster).score));
+  });
+
+  test('repeated layouts preserve seeded score, court order, and orientation',
+      () {
+    final players = _players();
+    final females = [
+      for (final male in players)
+        PlayerWithStats(
+          player: Player(
+            id: 'f${male.id}',
+            name: 'f${male.id}',
+            yomigana: '',
+            gender: Gender.female,
+          ),
+          stats: male.stats,
+        ),
+    ];
+
+    for (final seed in [3, 17, 42]) {
+      SessionScore assign(GameEvaluator evaluator) =>
+          StochasticCourtAssignmentAlgorithm(
+            gameEvaluator: evaluator,
+            seed: seed,
+            iterationBudget: 600,
+          ).searchBestAssignment(
+            types: const [MatchType.mixedDoubles, MatchType.fixedDoubles],
+            mustMales: players.take(2).toList(),
+            mustFemales: females.take(2).toList(),
+            candidateMales: players.skip(2).toList(),
+            candidateFemales: females.skip(2).toList(),
+            requiredMale: 4,
+            requiredFemale: 4,
+            previousMaleSelections: const [
+              {'0', '1', '2', '3'}
+            ],
+          );
+
+      final uncached = assign(_UncachedEvaluator());
+      final cached = assign(GameEvaluator());
+      expect(uncached.games, hasLength(2));
+      expect(cached.score, uncached.score, reason: 'seed $seed');
+      expect(
+        cached.games.map((game) => game.toJson()),
+        uncached.games.map((game) => game.toJson()),
+        reason: 'seed $seed',
+      );
+    }
+  });
+
   test('fixed same-gender courts reward first meetings for lower coverage', () {
     final players = _players();
     final focal = players.first.player;
