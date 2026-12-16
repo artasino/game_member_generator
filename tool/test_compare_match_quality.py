@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from compare_match_quality import (
-    CHECKPOINTS, PLAYER_COVERAGE_METRICS, SAME_COURT_METRICS, compare, metric_mean,
+    CHECKPOINTS, PLAYER_COVERAGE_METRICS, REPEAT_METRICS, SAME_COURT_METRICS, compare, metric_mean,
     quality_regressions, read_runs,
 )
 
@@ -23,6 +23,16 @@ class QualityComparisonTest(unittest.TestCase):
     def setUp(self):
         self.before = read_runs(BASELINE)
         self.after = deepcopy(self.before)
+
+    def test_repeat_metrics_extension_requires_all_four_metrics(self):
+        for row in self.after.values():
+            row.update(dict.fromkeys(REPEAT_METRICS, 0))
+        with redirect_stdout(StringIO()) as report:
+            self.assertTrue(compare(self.before, self.after))
+        self.assertIn("odd\tpeakOpponentCount\tn/a\t0\tn/a", report.getvalue())
+        del next(iter(self.after.values()))["peakOpponentCount"]
+        with self.assertRaisesRegex(ValueError, "Differing metrics"):
+            compare(self.before, self.after)
 
     def remove_same_court_metrics(self):
         for runs in (self.before, self.after):

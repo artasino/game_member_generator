@@ -23,6 +23,10 @@ QUALITY_INCREASE_LIMITS = {
     "nonfixedMixedMeanAbsoluteDeviation": 0.25,
     "repeatedQuartets": 3,
 }
+REPEAT_METRICS = {
+    "peakNonfixedTeammateCount", "peakOpponentCount",
+    "consecutiveNonfixedTeammateRepeats", "consecutiveOpponentRepeats",
+}
 DIVERSITY_METRICS = ("uniqueTeammatePairs", "uniqueOpponentPairs")
 SUCCESSES = "mixedFixedPairSuccesses"
 OPPORTUNITIES = "mixedFixedPairOpportunities"
@@ -142,6 +146,8 @@ def matched_groups(before, after):
         }
         if slot_coverage <= extra:
             extra -= slot_coverage
+        if REPEAT_METRICS <= extra:
+            extra -= REPEAT_METRICS
         accepted_extensions = (
             set(),
             SAME_COURT_METRICS,

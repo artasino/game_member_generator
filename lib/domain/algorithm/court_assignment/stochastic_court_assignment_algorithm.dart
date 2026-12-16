@@ -131,10 +131,16 @@ class StochasticCourtAssignmentAlgorithm
           requiredFemale: requiredFemale,
         );
 
+    final evaluator = gameEvaluator.forSearch();
     return _StochasticSearch(
       loopCount: iterationBudget ?? AppConfig.loopCount,
-      evaluate: (state) => _evaluate(state, types, previousMaleSelections,
-          previousFemaleSelections, strongRestThreshold),
+      evaluate: (state) => _evaluate(
+          evaluator,
+          state,
+          types,
+          previousMaleSelections,
+          previousFemaleSelections,
+          strongRestThreshold),
       initial: start(),
       restart: () => start().shuffled(),
     );
@@ -157,13 +163,14 @@ class StochasticCourtAssignmentAlgorithm
   }
 
   SessionScore _evaluate(
+    GameEvaluator evaluator,
     AlgorithmsState state,
     List<MatchType> types,
     List<Set<String>> prevMales,
     List<Set<String>> prevFemales,
     int strongRestThreshold,
   ) {
-    final result = gameEvaluator.evaluateSession(
+    final result = evaluator.evaluateSession(
       matchTypes: types,
       selectedMales: state.selectedMales,
       benchMales: state.benchMales,

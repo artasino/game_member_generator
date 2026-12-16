@@ -19,7 +19,10 @@ class RoundQuality {
   final _actualMixed = <String, int>{};
   final _fixedMixedIds = <String>{};
   final _teammates = <(String, String)>{};
-  final _opponents = <(String, String)>{};
+  final _opponentCounts = <(String, String), int>{};
+  final _nonfixedTeammateCounts = <(String, String), int>{};
+  var _lastNonfixedTeammates = <(String, String)>{};
+  var _lastOpponents = <(String, String)>{};
   final _sameCourtPairs = {
     for (final group in ['male', 'female', 'cross'])
       group: <(String, String), int>{},
@@ -41,8 +44,12 @@ class RoundQuality {
   int _mixedFixedPairOpportunities = 0;
   int _consecutiveSameType = 0;
   int _sameGenderRosterRepeats = 0;
+  int _consecutiveNonfixedTeammateRepeats = 0;
+  int _consecutiveOpponentRepeats = 0;
 
   void add(Session session, List<Player> roster) {
+    final followsPreviousRound =
+        _roundIndices.isNotEmpty && _roundIndices.last + 1 == session.index;
     _rounds++;
     _roundIndices.add(session.index);
     final available = {
@@ -58,6 +65,9 @@ class RoundQuality {
         if (!session.childcarePlayerIds.contains(entry.key))
           entry.key: entry.value,
     };
+    final rosterById = {for (final player in roster) player.id: player};
+    final roundNonfixedTeammates = <(String, String)>{};
+    final roundOpponents = <(String, String)>{};
     final playingTypes = <String, MatchType>{};
     final mixedTeammates = <(String, String)>{};
     final eligiblePairs = <(String, String), String>{};
@@ -105,6 +115,10 @@ class RoundQuality {
       for (final team in teams) {
         final pair = _pair(team.first, team.last);
         _teammates.add(pair);
+        if (!_isDesignatedPair(
+            rosterById[pair.$1], rosterById[pair.$2], game.type)) {
+          roundNonfixedTeammates.add(pair);
+        }
         if (game.type == MatchType.mixedDoubles) mixedTeammates.add(pair);
         for (final id in team) {
           playingTypes[id] = game.type;
@@ -114,10 +128,26 @@ class RoundQuality {
       }
       for (final a in teams[0]) {
         for (final b in teams[1]) {
-          _opponents.add(_pair(a, b));
+          roundOpponents.add(_pair(a, b));
         }
       }
     }
+
+    for (final pair in roundNonfixedTeammates) {
+      _nonfixedTeammateCounts.update(pair, (count) => count + 1,
+          ifAbsent: () => 1);
+    }
+    for (final pair in roundOpponents) {
+      _opponentCounts.update(pair, (count) => count + 1, ifAbsent: () => 1);
+    }
+    if (followsPreviousRound) {
+      _consecutiveNonfixedTeammateRepeats +=
+          roundNonfixedTeammates.intersection(_lastNonfixedTeammates).length;
+      _consecutiveOpponentRepeats +=
+          roundOpponents.intersection(_lastOpponents).length;
+    }
+    _lastNonfixedTeammates = roundNonfixedTeammates;
+    _lastOpponents = roundOpponents;
 
     // Snapshot the denominator before later arrivals can change it.
     if (const {5, 10, 15}.contains(_rounds)) {
@@ -304,7 +334,12 @@ class RoundQuality {
       if (men.isNotEmpty && women.isNotEmpty)
         'genderAppearanceGap': (_mean(men) - _mean(women)).abs(),
       'uniqueTeammatePairs': _teammates.length,
-      'uniqueOpponentPairs': _opponents.length,
+      'uniqueOpponentPairs': _opponentCounts.length,
+      'peakNonfixedTeammateCount':
+          _nonfixedTeammateCounts.values.fold<int>(0, max),
+      'peakOpponentCount': _opponentCounts.values.fold<int>(0, max),
+      'consecutiveNonfixedTeammateRepeats': _consecutiveNonfixedTeammateRepeats,
+      'consecutiveOpponentRepeats': _consecutiveOpponentRepeats,
       'repeatedQuartets': _repeatedQuartets,
       'mixedFixedPairSuccesses': _mixedFixedPairSuccesses,
       'mixedFixedPairOpportunities': _mixedFixedPairOpportunities,
@@ -388,6 +423,21 @@ class RoundQuality {
       '${prefix}CountSpread': counts.isEmpty
           ? 0
           : counts.values.reduce(max) - counts.values.reduce(min),
+    };
+  }
+
+  static bool _isDesignatedPair(Player? a, Player? b, MatchType type) {
+    if (a == null || b == null) return false;
+    return switch (type) {
+      MatchType.maleDoubles ||
+      MatchType.femaleDoubles =>
+        a.gender == b.gender &&
+            a.sameGenderPartnerId == b.id &&
+            b.sameGenderPartnerId == a.id,
+      MatchType.mixedDoubles => a.gender != b.gender &&
+          a.mixedPartnerId == b.id &&
+          b.mixedPartnerId == a.id,
+      MatchType.fixedDoubles => false,
     };
   }
 

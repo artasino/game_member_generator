@@ -204,6 +204,41 @@ void main() {
         q.report()['appearanceMeanAbsoluteDeviation'], closeTo(4 / 15, 1e-10));
   });
 
+  test('実際の固定ペアを除き、ペアの最多回数と連続ラウンドでの再会を数える', () {
+    final pairedRoster = [
+      roster[0].copyWith(sameGenderPartnerId: 'p1', mixedPartnerId: 'p4'),
+      roster[1].copyWith(sameGenderPartnerId: 'p0'),
+      ...roster.skip(2).take(2),
+      roster[4].copyWith(mixedPartnerId: 'p0'),
+      ...roster.skip(5),
+    ];
+    final reversedMixed = game(MatchType.mixedDoubles, 5, 1, 4, 0);
+    final mixedResult = (RoundQuality()
+          ..add(Session(1, [xd]), pairedRoster)
+          ..add(Session(2, [reversedMixed]), pairedRoster)
+          ..add(Session(4, [xd]), pairedRoster))
+        .report();
+    expect(mixedResult['uniqueTeammatePairs'], 2);
+    expect(mixedResult['uniqueOpponentPairs'], 4);
+    expect(mixedResult['peakNonfixedTeammateCount'], 3);
+    expect(mixedResult['peakOpponentCount'], 3);
+    expect(mixedResult['consecutiveNonfixedTeammateRepeats'], 1);
+    expect(mixedResult['consecutiveOpponentRepeats'], 4);
+
+    final sameGenderResult = (RoundQuality()
+          ..add(Session(1, [md]), pairedRoster)
+          ..add(Session(2, [md]), pairedRoster))
+        .report();
+    expect(sameGenderResult['consecutiveNonfixedTeammateRepeats'], 1);
+
+    final openDoubles = game(MatchType.fixedDoubles, 0, 1, 2, 3);
+    final openResult = (RoundQuality()
+          ..add(Session(1, [openDoubles]), pairedRoster)
+          ..add(Session(2, [openDoubles]), pairedRoster))
+        .report();
+    expect(openResult['consecutiveNonfixedTeammateRepeats'], 2);
+  });
+
   test('面をまたぐ重複は失敗にする', () {
     expect(
         () => validateRound(Session(1, [md, xd]), roster, [md.type, xd.type]),
