@@ -86,7 +86,7 @@ void main() {
 
     expect(
         find.text('${a.name} ／ ${b.name}', findRichText: true), findsOneWidget);
-    expect(find.text('1位'), findsNWidgets(2));
+    expect(find.text('1回'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.text('同じコート'));
@@ -190,20 +190,52 @@ void main() {
     expect(find.text('1回'), findsNWidgets(2));
     expect(find.text('2回'), findsNWidgets(3));
     expect(find.text('0回'), findsNWidgets(3));
-    await tester.tap(find.text('女性'));
-    await tester.pumpAndSettle();
-    expect(find.text('男性（3人）'), findsNothing);
-    expect(find.text('0回'), findsNWidgets(2));
     await tester.enterText(find.byType(TextField), 'えー');
     await tester.pumpAndSettle();
     expect(find.text('E'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'B');
+    await tester.enterText(find.byType(TextField), 'Z');
     await tester.pumpAndSettle();
     expect(find.text('条件に一致する相手がいません'), findsOneWidget);
-    await tester.tap(find.text('すべて'));
+    await tester.enterText(find.byType(TextField), '');
     await tester.pumpAndSettle();
-    expect(find.text('男性（1人）'), findsOneWidget);
-    expect(find.text('1回'), findsOneWidget);
-    expect(find.text('2回'), findsOneWidget);
+    expect(find.text('男性（3人）'), findsOneWidget);
+  });
+
+  testWidgets('選手別は、選んだ人と同じ性別の相手を先に並べる', (tester) async {
+    final man = player('A');
+    final woman = player('B').copyWith(gender: Gender.female);
+    final others = [
+      player('C'),
+      player('D').copyWith(gender: Gender.female),
+    ];
+    final history = CombinationHistory([
+      Session(1, [
+        Game(MatchType.mixedDoubles, Team(man, woman),
+            Team(others[0], others[1])),
+      ]),
+    ], [
+      man,
+      woman,
+      ...others
+    ]);
+    await tester.pumpWidget(
+      MaterialApp(home: CombinationHistoryScreen(history: history)),
+    );
+    await tester.tap(find.text('選手別'));
+    await tester.pumpAndSettle();
+
+    Future<void> select(String name) async {
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name).last);
+      await tester.pumpAndSettle();
+    }
+
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+
+    await select('A');
+    expect(top('男性（1人）'), lessThan(top('女性（2人）')));
+    await select('B');
+    expect(top('女性（1人）'), lessThan(top('男性（2人）')));
   });
 }
