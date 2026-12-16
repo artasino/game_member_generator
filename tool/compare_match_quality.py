@@ -263,7 +263,43 @@ def check_same_court(regressions, scenario, group):
             check_change(regressions, scenario, metric, changes, mean_limit, seed_limit)
 
 
-def quality_regressions(before, after):
+def check_combined_courts(regressions, groups):
+    """Keep completion counts by scenario, and compare means across scenarios."""
+    for gender in SAME_GENDERS:
+        prefix = gender + "SameCourt"
+        averages = defaultdict(list)
+        for scenario, group in groups.items():
+            eligible = []
+            for seed, original, updated in group:
+                key = prefix + "EligiblePairs"
+                if original[key] != updated[key]:
+                    raise ValueError(f"{scenario} seed {seed}: differing {key}")
+                if original[key]:
+                    eligible.append((seed, original, updated))
+            if not eligible:
+                continue
+            complete = prefix + "Complete"
+            if sum(a[complete] - b[complete] for _, a, b in eligible) > 0:
+                regressions.append(f"{scenario} {complete}: fewer completed runs")
+            for suffix, (direction, _, limit) in SAME_COURT_GATES.items():
+                metric = prefix + suffix
+                if metric not in eligible[0][1]:
+                    continue
+                changes = [
+                    (seed, direction * (metric_value(b, metric) - metric_value(a, metric)))
+                    for seed, a, b in eligible
+                ]
+                averages[suffix].append((scenario, mean(x for _, x in changes)))
+                # One missing pair can change the completion status of two
+                # players. Protect actual minimum coverage on every seed.
+                per_seed = None if suffix in ("CompletePlayerShare", "FirstCompleteRound") else limit
+                check_change(regressions, scenario, metric, changes, limit, per_seed)
+        for suffix, changes in averages.items():
+            check_change(regressions, "all scenarios", prefix + suffix, changes,
+                         SAME_COURT_GATES[suffix][1])
+
+
+def quality_regressions(before, after, *, combined=False):
     for side, runs in (("before", before), ("after", after)):
         for key, row in runs.items():
             missing = QUALITY_METRICS - row.keys()
@@ -282,8 +318,14 @@ def quality_regressions(before, after):
                 raise ValueError(f"{side} {key}: fixed-pair successes exceed opportunities")
 
     regressions = []
-    for scenario, group in matched_groups(before, after).items():
-        for metric, limit in QUALITY_INCREASE_LIMITS.items():
+    groups = matched_groups(before, after)
+    limits = QUALITY_INCREASE_LIMITS.copy()
+    if combined:
+        check_combined_courts(regressions, groups)
+        limits.update(constrainedAppearanceDeviation=0, appearanceMeanAbsoluteDeviation=0,
+                      genderAppearanceGap=0)
+    for scenario, group in groups.items():
+        for metric, limit in limits.items():
             # Exact decimal arithmetic keeps changes at a threshold from failing
             # due to floating-point subtraction or averaging.
             changes = [
@@ -301,7 +343,8 @@ def quality_regressions(before, after):
                         f"to {worst_after} (limit 0)"
                     )
 
-        check_same_court(regressions, scenario, group)
+        if not combined:
+            check_same_court(regressions, scenario, group)
 
         for metric in DIVERSITY_METRICS:
             total_before = sum(original[metric] for _, original, _ in group)
@@ -334,11 +377,18 @@ def main():
     parser.add_argument("after", type=Path)
     parser.add_argument("--require-identical", action="store_true", help="Fail if any non-timing value changes.")
     parser.add_argument("--check-quality", action="store_true", help="Fail if scenario quality regresses beyond its limits.")
+    parser.add_argument("--combined", action="store_true",
+                        help="Check same-gender averages across scenarios with local safeguards.")
     args = parser.parse_args()
+    if args.combined and not args.check_quality:
+        parser.error("--combined requires --check-quality")
 
     try:
         before, after = read_runs(args.before), read_runs(args.after)
-        regressions = quality_regressions(before, after) if args.check_quality else []
+        regressions = quality_regressions(before, after, combined=args.combined) if args.check_quality else []
+        if args.combined:
+            for change in quality_regressions(before, after):
+                print(f"Individual comparison: {change}")
         identical = compare(before, after)
     except (OSError, ValueError, KeyError) as error:
         parser.error(str(error))

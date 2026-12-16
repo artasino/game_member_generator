@@ -23,22 +23,25 @@ void main() {
   for (final (extraOlderMeetings, shouldChange) in [(0, true), (3, false)]) {
     test('refines recent pairs within the cumulative cap ($extraOlderMeetings)',
         () {
+      // ABだけが直近のペア。ACとBDの合計が上限の200点ちょうど、または
+      // それを超えるようにし、ADとBCはどちらも十分に繰り返しておく。
       final earlyGames = [
+        Game(type, Team(b, d), Team(x, y)),
         for (var i = 0; i < 1 + extraOlderMeetings; i++)
           Game(type, Team(a, c), Team(x, y)),
         for (var i = 0; i < 5; i++) Game(type, Team(a, d), Team(x, y)),
       ];
       final history = [
         for (final (i, game) in earlyGames.indexed) Session(i + 1, [game]),
-        Session(earlyGames.length + 1, [nextPairing]),
-        Session(earlyGames.length + 2, [repeated]),
+        Session(earlyGames.length + 1, [Game(type, Team(b, c), Team(x, y))]),
+        Session(earlyGames.length + 2, [Game(type, Team(a, b), Team(x, y))]),
       ];
       final pool = PlayerStatsCalculator().buildPool(
         allPlayers: roster,
         sessions: history,
       );
       final players = roster.take(4).map((p) => pool.getPlayer(p.id)).toList();
-      expect(players.first.stats.recentPartnerWeights, {'b': 2, 'c': 1});
+      expect(players.first.stats.recentPartnerWeights, {'b': 2});
 
       final evaluator = GameEvaluator();
       final baseline = evaluator.getBestGameForFour(type, players).game;

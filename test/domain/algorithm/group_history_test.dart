@@ -111,16 +111,21 @@ void main() {
   });
 
   test('同じコートの履歴は味方と対戦を同じ1回として数え、重複が少ない配置を優先する', () {
-    final players = List.generate(7,
+    // 全員の同席到達率を揃え、初同席の個人差補正を除いて比較する。
+    final players = List.generate(16,
         (i) => Player(id: '$i', name: '$i', yomigana: '', gender: Gender.male));
     Game game(int b, int c, int d) => Game(MatchType.fixedDoubles,
         Team(players[0], players[b]), Team(players[c], players[d]));
-    final history = game(1, 2, 3);
+    final history = [
+      game(1, 2, 3),
+      for (final i in [4, 5, 6])
+        Game(MatchType.fixedDoubles, Team(players[i], players[i + 3]),
+            Team(players[i + 6], players[i + 9]))
+    ];
     double cost(int id, int rounds) {
-      final pool =
-          PlayerStatsCalculator().buildPool(allPlayers: players, sessions: [
-        for (var i = 1; i <= rounds; i++) Session(i, [history])
-      ]);
+      final pool = PlayerStatsCalculator().buildPool(
+          allPlayers: players,
+          sessions: [for (var i = 1; i <= rounds; i++) Session(i, history)]);
       return GameEvaluator().calculateGameDiversityPenalty(
           game(id, 5, 6), {for (final p in pool.all) p.id: p});
     }

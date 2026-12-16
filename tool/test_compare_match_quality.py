@@ -170,6 +170,28 @@ class QualityComparisonTest(unittest.TestCase):
         self.assertTrue(any(f"{completion}: lost completion on seeds [11]" in f for f in failures))
         self.assertTrue(any(f"{first_round}: seed 11" in f for f in failures))
 
+    def test_combined_preserves_completion_count_but_allows_seed_changes(self):
+        self.set_same_court_quality()
+        for data, seed in ((self.before, 11), (self.after, 23)):
+            data['odd', seed].update(maleSameCourtComplete=1, maleSameCourtFirstCompleteRound=20)
+        self.assertEqual(quality_regressions(self.before, self.after, combined=True), [])
+        self.after['odd', 23]['maleSameCourtComplete'] = 0
+        errors = quality_regressions(self.before, self.after, combined=True)
+        self.assertTrue(any('fewer completed runs' in e for e in errors))
+
+    def test_combined_checks_individual_gender_and_attendance(self):
+        self.set_same_court_quality()
+        self.after['odd', 11]['femaleSameCourtMinPlayerCoverage'] -= 0.12
+        self.after['odd', 23]['femaleSameCourtMinPlayerCoverage'] += 0.12
+        self.after['odd', 11]['appearanceMeanAbsoluteDeviation'] += 0.01
+        for row in self.after.values():
+            row['maleSameCourtCoverageAt10'] -= 0.04
+            row['femaleSameCourtCoverageAt10'] += 0.04
+        errors = quality_regressions(self.before, self.after, combined=True)
+        self.assertTrue(any('femaleSameCourtMinPlayerCoverage: seed 11' in e for e in errors))
+        self.assertTrue(any('appearanceMeanAbsoluteDeviation' in e for e in errors))
+        self.assertTrue(any('all scenarios maleSameCourtCoverageAt10' in e for e in errors))
+
     def test_mean_thresholds_allow_equality(self):
         changes = {
             "constrainedAppearanceDeviation": 0.75,

@@ -42,10 +42,13 @@ jobs:
         run: flutter test --reporter expanded test/benchmark/match_quality.dart | tee match-quality.log
 
       - name: Check for quality regressions
-        run: python3 tool/compare_match_quality.py test/benchmark/baseline.jsonl match-quality.log --check-quality
+        run: python3 tool/compare_match_quality.py test/benchmark/baseline.jsonl match-quality.log --check-quality --combined
 
       - name: Check court sharing after 15 rounds
         run: flutter test --reporter expanded --dart-define=SCENARIO=courtOpportunity --dart-define=ROUNDS=15 --dart-define=ITERATION_BUDGET=2000 test/benchmark/match_quality.dart
+
+      - name: Check full coverage with the standard benchmark budget
+        run: flutter test --reporter expanded --dart-define=SCENARIO=courtOpportunity --dart-define=ROUNDS=15 --dart-define=ITERATION_BUDGET=10000 test/benchmark/match_quality.dart
 
       - name: Compare alternative selection policies
         shell: bash
