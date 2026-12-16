@@ -19,7 +19,6 @@ class CombinationHistoryScreen extends StatefulWidget {
 class _CombinationHistoryScreenState extends State<CombinationHistoryScreen> {
   final _search = TextEditingController();
   String? _playerId;
-  Gender? _genderFilter;
 
   @override
   void dispose() {
@@ -111,14 +110,15 @@ class _CombinationHistoryScreenState extends State<CombinationHistoryScreen> {
         icon: Icons.history,
       );
     }
-    var rank = 0;
-    final ranks = [
-      for (var i = 0; i < rows.length; i++)
-        if (i == 0 || rows[i].count != rows[i - 1].count)
-          rank = i + 1
-        else
-          rank,
-    ];
+    // 同じ回数の組をまとめ、回数を見出しにする。同じ順位が何行も続くより、
+    // 何回の組が誰と誰かが一目で分かる。
+    final items = <Object>[];
+    for (var i = 0; i < rows.length; i++) {
+      if (i == 0 || rows[i].count != rows[i - 1].count) {
+        items.add(rows[i].count);
+      }
+      items.add(rows[i]);
+    }
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return CustomScrollView(
@@ -130,79 +130,24 @@ class _CombinationHistoryScreenState extends State<CombinationHistoryScreen> {
             slivers: [
               if (!byPairs)
                 SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                    child: Text(
-                      'ペアと対戦相手の両方を含みます',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
+                  child: Text(
+                    'ペアと対戦相手の両方を含みます',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
                     ),
                   ),
                 ),
-              DecoratedSliver(
-                decoration: _panelDecoration(context),
-                sliver: SliverList.builder(
-                  itemCount: rows.length + 1,
-                  itemBuilder: (context, index) {
-                    if (index == 0) {
-                      return _tableHeader(context, const [
-                        Expanded(flex: 3, child: Text('順位')),
-                        Expanded(flex: 10, child: Text('組み合わせ')),
-                        Expanded(
-                          flex: 3,
-                          child: Text('回数', textAlign: TextAlign.end),
-                        ),
-                      ]);
-                    }
-                    final row = rows[index - 1];
-                    final position = ranks[index - 1];
-                    return _tableRow(
-                      context,
-                      [
-                        Expanded(
-                          flex: 3,
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              '$position位',
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: position == 1
-                                    ? colors.primary
-                                    : colors.onSurfaceVariant,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          flex: 10,
-                          child: Text.rich(
-                            TextSpan(children: [
-                              TextSpan(
-                                text: _playerLabel(row.first),
-                                style: _nameStyle(context, row.first),
-                              ),
-                              TextSpan(
-                                text: ' ／ ',
-                                style:
-                                    TextStyle(color: colors.onSurfaceVariant),
-                              ),
-                              TextSpan(
-                                text: _playerLabel(row.second),
-                                style: _nameStyle(context, row.second),
-                              ),
-                            ]),
-                          ),
-                        ),
-                        _count(context, row.count, byPairs ? 'ペア' : '同じコート'),
-                      ],
-                      last: index == rows.length,
-                    );
-                  },
-                ),
+              SliverList.builder(
+                itemCount: items.length,
+                itemBuilder: (context, index) {
+                  final item = items[index];
+                  if (item is int) return _countHeading(context, item);
+                  final row =
+                      item as ({Player first, Player second, int count});
+                  final next = index + 1 < items.length ? items[index + 1] : 0;
+                  return _rankingRow(context, row.first, row.second,
+                      divider: next is! int);
+                },
               ),
             ],
           ),
@@ -211,10 +156,61 @@ class _CombinationHistoryScreenState extends State<CombinationHistoryScreen> {
     );
   }
 
+  Widget _countHeading(BuildContext context, int count) {
+    final theme = Theme.of(context);
+    return Semantics(
+      header: true,
+      child: Padding(
+        padding: const EdgeInsets.only(top: AppSpacing.lg, bottom: 2),
+        child: Text(
+          '$count回',
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _rankingRow(
+    BuildContext context,
+    Player first,
+    Player second, {
+    required bool divider,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: divider
+              ? BorderSide(color: colors.outlineVariant)
+              : BorderSide.none,
+        ),
+      ),
+      child: Text.rich(
+        TextSpan(children: [
+          TextSpan(
+              text: _playerLabel(first), style: _nameStyle(context, first)),
+          TextSpan(
+            text: ' ／ ',
+            style: TextStyle(color: colors.onSurfaceVariant),
+          ),
+          TextSpan(
+            text: _playerLabel(second),
+            style: _nameStyle(context, second),
+          ),
+        ]),
+        style: const TextStyle(fontSize: 18),
+      ),
+    );
+  }
+
   static const _listPadding = EdgeInsets.fromLTRB(
+    AppSpacing.lg,
     AppSpacing.md,
-    AppSpacing.md,
-    AppSpacing.md,
+    AppSpacing.lg,
     AppSpacing.xl,
   );
 
@@ -224,12 +220,18 @@ class _CombinationHistoryScreenState extends State<CombinationHistoryScreen> {
     if (players.isEmpty) {
       return const _RankingMessage('選手がいません', icon: Icons.people_outline);
     }
-    final selected =
-        players.any((player) => player.id == _playerId) ? _playerId : null;
+    final selectedPlayer =
+        players.where((player) => player.id == _playerId).firstOrNull;
+    final selected = selectedPlayer?.id;
     final query = _search.text.trim().toLowerCase();
-    final groups = <Gender, List<Player>>{
+    // 選んだ人と同じ性別の相手を先に並べる。
+    final genders = [
+      if (selectedPlayer != null) selectedPlayer.gender,
       for (final gender in Gender.values)
-        if (_genderFilter == null || _genderFilter == gender) gender: [],
+        if (gender != selectedPlayer?.gender) gender,
+    ];
+    final groups = <Gender, List<Player>>{
+      for (final gender in genders) gender: [],
     };
     for (final player in players) {
       if (player.id != selected &&
@@ -244,67 +246,43 @@ class _CombinationHistoryScreenState extends State<CombinationHistoryScreen> {
       padding: _listPadding,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
-        _panel(
-          context,
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                DropdownButtonFormField<String>(
-                  key: ValueKey(selected),
-                  initialValue: selected,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: '選手を選ぶ'),
-                  items: [
-                    for (final player in players)
-                      DropdownMenuItem(
-                        value: player.id,
-                        child: Text(
-                          _playerLabel(player),
-                          overflow: TextOverflow.ellipsis,
-                          style: _nameStyle(context, player),
-                        ),
-                      ),
-                  ],
-                  onChanged: (value) => setState(() => _playerId = value),
+        DropdownButtonFormField<String>(
+          key: ValueKey(selected),
+          initialValue: selected,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: '選手を選ぶ'),
+          style: Theme.of(context).textTheme.titleMedium,
+          items: [
+            for (final player in players)
+              DropdownMenuItem(
+                value: player.id,
+                child: Text(
+                  _playerLabel(player),
+                  overflow: TextOverflow.ellipsis,
+                  style: _nameStyle(context, player),
                 ),
-                if (selected != null) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  TextField(
-                    controller: _search,
-                    decoration: InputDecoration(
-                      labelText: '相手の名前で検索',
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: _search.text.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: '検索をクリア',
-                              icon: const Icon(Icons.clear),
-                              onPressed: () => setState(_search.clear),
-                            ),
-                    ),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    children: [
-                      for (final gender in [null, ...Gender.values])
-                        ChoiceChip(
-                          label: Text(
-                              gender == null ? 'すべて' : _genderLabel(gender)),
-                          selected: _genderFilter == gender,
-                          onSelected: (_) =>
-                              setState(() => _genderFilter = gender),
-                        ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
+              ),
+          ],
+          onChanged: (value) => setState(() => _playerId = value),
         ),
+        if (selected != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          TextField(
+            controller: _search,
+            decoration: InputDecoration(
+              labelText: '相手の名前で検索',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: '検索をクリア',
+                      icon: const Icon(Icons.clear),
+                      onPressed: () => setState(_search.clear),
+                    ),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
         const SizedBox(height: AppSpacing.md),
         if (selected == null)
           const _RankingMessage(
@@ -316,46 +294,50 @@ class _CombinationHistoryScreenState extends State<CombinationHistoryScreen> {
             '条件に一致する相手がいません',
             icon: Icons.search_off,
           )
-        else
-          _panel(
-            context,
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _tableHeader(context, const [
-                  Expanded(flex: 5, child: Text('相手')),
-                  Expanded(
-                    flex: 3,
-                    child: Text('ペア', textAlign: TextAlign.end),
-                  ),
-                  Expanded(
-                    flex: 3,
-                    child: Text('同じコート', textAlign: TextAlign.end),
-                  ),
-                ]),
-                for (final group in groups.entries)
-                  if (group.value.isNotEmpty) ...[
-                    _groupHeading(context, group.key, group.value.length),
-                    for (final player in group.value)
-                      _individualRow(context, selected, player),
-                  ],
-              ],
-            ),
-          ),
+        else ...[
+          _tableHeader(context, const [
+            Expanded(flex: 5, child: Text('相手')),
+            Expanded(flex: 3, child: Text('ペア', textAlign: TextAlign.end)),
+            Expanded(flex: 3, child: Text('同じコート', textAlign: TextAlign.end)),
+          ]),
+          for (final group in groups.entries)
+            if (group.value.isNotEmpty) ...[
+              _groupHeading(context, group.key, group.value.length),
+              for (var i = 0; i < group.value.length; i++)
+                _individualRow(
+                  context,
+                  selected,
+                  group.value[i],
+                  divider: i + 1 < group.value.length,
+                ),
+            ],
+        ],
       ],
     );
   }
 
-  Widget _individualRow(BuildContext context, String selected, Player player) {
+  Widget _individualRow(
+    BuildContext context,
+    String selected,
+    Player player, {
+    required bool divider,
+  }) {
     final counts = widget.history.between(selected, player.id);
-    return _tableRow(context, [
-      Expanded(
-        flex: 5,
-        child: Text(player.name, style: _nameStyle(context, player)),
-      ),
-      _count(context, counts.pairs, 'ペア'),
-      _count(context, counts.courts, '同じコート'),
-    ]);
+    return _tableRow(
+      context,
+      [
+        Expanded(
+          flex: 5,
+          child: Text(
+            _playerLabel(player),
+            style: _nameStyle(context, player).copyWith(fontSize: 18),
+          ),
+        ),
+        _count(context, counts.pairs, 'ペア'),
+        _count(context, counts.courts, '同じコート'),
+      ],
+      last: !divider,
+    );
   }
 
   TextStyle _nameStyle(BuildContext context, Player player) {
@@ -370,29 +352,17 @@ class _CombinationHistoryScreenState extends State<CombinationHistoryScreen> {
     );
   }
 
-  Widget _panel(BuildContext context, Widget child) {
-    return DecoratedBox(decoration: _panelDecoration(context), child: child);
-  }
-
-  BoxDecoration _panelDecoration(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return BoxDecoration(
-      color: colors.surface,
-      border: Border.all(color: colors.outlineVariant),
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-    );
-  }
-
   Widget _groupHeading(BuildContext context, Gender gender, int count) {
     final theme = Theme.of(context);
     return Semantics(
       header: true,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(AppSpacing.md, 8, AppSpacing.md, 4),
+        padding: const EdgeInsets.only(top: AppSpacing.lg, bottom: 2),
         child: Text(
           '${_genderLabel(gender)}（$count人）',
-          style: theme.textTheme.titleSmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: GenderTheme.getColor(gender),
           ),
         ),
       ),
@@ -401,24 +371,13 @@ class _CombinationHistoryScreenState extends State<CombinationHistoryScreen> {
 
   Widget _tableHeader(BuildContext context, List<Widget> children) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     return Semantics(
       header: true,
-      child: Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 9),
-        decoration: BoxDecoration(
-          color: colors.surfaceContainer,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(AppRadius.lg),
-          ),
+      child: DefaultTextStyle(
+        style: (theme.textTheme.labelLarge ?? const TextStyle()).copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
         ),
-        child: DefaultTextStyle(
-          style: (theme.textTheme.labelLarge ?? const TextStyle()).copyWith(
-            color: colors.onSurfaceVariant,
-          ),
-          child: Row(children: children),
-        ),
+        child: Row(children: children),
       ),
     );
   }
@@ -429,9 +388,8 @@ class _CombinationHistoryScreenState extends State<CombinationHistoryScreen> {
     bool last = false,
   }) {
     return Container(
-      constraints: const BoxConstraints(minHeight: 40),
-      padding:
-          const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 7),
+      constraints: const BoxConstraints(minHeight: 44),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       decoration: BoxDecoration(
         border: Border(
           bottom: last
@@ -444,6 +402,7 @@ class _CombinationHistoryScreenState extends State<CombinationHistoryScreen> {
   }
 
   Widget _count(BuildContext context, int count, String label) {
+    final theme = Theme.of(context);
     return Expanded(
       flex: 3,
       child: Semantics(
@@ -452,11 +411,9 @@ class _CombinationHistoryScreenState extends State<CombinationHistoryScreen> {
         child: Text(
           '$count回',
           textAlign: TextAlign.end,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            fontWeight: count == 0 ? FontWeight.w400 : FontWeight.w600,
-            color: count == 0
-                ? Theme.of(context).colorScheme.onSurfaceVariant
-                : null,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: count == 0 ? FontWeight.w400 : FontWeight.w700,
+            color: count == 0 ? theme.colorScheme.onSurfaceVariant : null,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
