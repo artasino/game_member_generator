@@ -18,7 +18,7 @@ import '../di/app_scope.dart';
 import '../settings/app_settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
-import '../widgets/common_widgets.dart';
+import '../widgets/payer_picker.dart';
 import '../widgets/shuttle_history_dialog.dart';
 import '../widgets/shuttle_stock_dialog.dart';
 
@@ -796,6 +796,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                         child: Padding(
                           padding: const EdgeInsets.only(bottom: 4),
                           child: SegmentedButton<bool>(
+                            showSelectedIcon: false,
                             segments: const [
                               ButtonSegment(value: true, label: Text('ダース')),
                               ButtonSegment(value: false, label: Text('個')),
@@ -857,52 +858,12 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                   onChanged: (v) => update(() => entry.name = v),
                 ),
                 const SizedBox(height: 16),
-                const Text(
-                  '支払った人',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.muted,
-                  ),
+                // 人数が多くても探しやすいよう、押すと検索できる一覧で選ぶ。
+                PayerField(
+                  players: activePlayers,
+                  payerId: entry.payerId,
+                  onChanged: (id) => update(() => entry.payerId = id),
                 ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 50,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: activePlayers.length + 1,
-                    itemBuilder: (context, i) {
-                      if (i == 0) {
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: const Text('未設定'),
-                            selected: entry.payerId == null,
-                            onSelected: (_) =>
-                                update(() => entry.payerId = null),
-                          ),
-                        );
-                      }
-                      final p = activePlayers[i - 1];
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          // 男女は、ほかの画面と同じく名前の文字の色で見せる。
-                          label: Text(
-                            p.name,
-                            style: TextStyle(
-                              color: GenderTheme.getColor(p.gender),
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          selected: entry.payerId == p.id,
-                          onSelected: (_) => update(() => entry.payerId = p.id),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 16),
                 if (_useGenderSplit) ...[
                   const SizedBox(height: 20),
                   const Text(
@@ -917,6 +878,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: SegmentedButton<SplitTarget>(
+                      showSelectedIcon: false,
                       segments: SplitTarget.values
                           .map(
                             (t) =>

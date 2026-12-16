@@ -6,6 +6,7 @@ import '../../domain/entities/player.dart';
 import '../../domain/entities/shuttle_stock.dart';
 import '../../domain/repository/shuttle_stock_repository.dart';
 import '../theme/app_colors.dart';
+import 'payer_picker.dart';
 
 /// 3桁ごとに区切る（1500 → 1,500）。
 String _grouped(num value) => value
@@ -110,30 +111,32 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
               const SizedBox(height: 24),
               TextField(
                 controller: nameController,
+                onChanged: (_) => setDialogState(() {}),
                 decoration: InputDecoration(
                   labelText: '名称',
                   hintText: '例: ヨネックス エアロセンサ 700',
                 ),
               ),
               const SizedBox(height: 20),
-              _buildSectionTitle(context, '価格設定'),
-              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
                     flex: 2,
                     child: TextField(
                       controller: priceController,
-                      decoration: InputDecoration(
+                      decoration: const InputDecoration(
+                        labelText: '単価',
                         suffixText: '円',
                       ),
                       keyboardType: TextInputType.number,
+                      onChanged: (_) => setDialogState(() {}),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     flex: 2,
                     child: SegmentedButton<bool>(
+                      showSelectedIcon: false,
                       segments: const [
                         ButtonSegment(value: true, label: Text('ダース')),
                         ButtonSegment(value: false, label: Text('1個')),
@@ -146,39 +149,37 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
                 ],
               ),
               const SizedBox(height: 20),
-              _buildSectionTitle(context, '購入者 (支払人)'),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                initialValue: selectedPayerId,
-                decoration: InputDecoration(),
-                items: [
-                  const DropdownMenuItem(value: null, child: Text('未指定')),
-                  ...widget.activePlayers.map((p) =>
-                      DropdownMenuItem(value: p.id, child: Text(p.name))),
-                ],
-                onChanged: (v) => setDialogState(() => selectedPayerId = v),
+              PayerField(
+                label: '購入者（支払った人）',
+                players: widget.activePlayers,
+                payerId: selectedPayerId,
+                onChanged: (id) => setDialogState(() => selectedPayerId = id),
               ),
               const SizedBox(height: 32),
               FilledButton(
-                onPressed: () async {
-                  final name = nameController.text;
-                  final price = double.tryParse(priceController.text) ?? 0;
-                  if (name.isEmpty || price <= 0) return;
+                // 名称と単価がそろうまでは押せない（押しても何も起きないのを避ける）。
+                onPressed: nameController.text.trim().isEmpty ||
+                        (double.tryParse(priceController.text) ?? 0) <= 0
+                    ? null
+                    : () async {
+                        final name = nameController.text.trim();
+                        final price =
+                            double.tryParse(priceController.text) ?? 0;
 
-                  final newStock = ShuttleStock(
-                    id: stock?.id,
-                    name: name,
-                    unitPrice: price,
-                    isPerDozen: isPerDozen,
-                    payerId: selectedPayerId,
-                    purchaseDate: stock?.purchaseDate ?? DateTime.now(),
-                  );
+                        final newStock = ShuttleStock(
+                          id: stock?.id,
+                          name: name,
+                          unitPrice: price,
+                          isPerDozen: isPerDozen,
+                          payerId: selectedPayerId,
+                          purchaseDate: stock?.purchaseDate ?? DateTime.now(),
+                        );
 
-                  await widget.repository.save(newStock);
-                  if (!context.mounted) return;
-                  Navigator.pop(context);
-                  _refresh();
-                },
+                        await widget.repository.save(newStock);
+                        if (!context.mounted) return;
+                        Navigator.pop(context);
+                        _refresh();
+                      },
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.all(16),
                 ),
@@ -188,16 +189,6 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildSectionTitle(BuildContext context, String title) {
-    return Text(
-      title,
-      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: AppColors.muted,
-            fontWeight: FontWeight.bold,
-          ),
     );
   }
 
@@ -220,34 +211,42 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
       contentPadding: EdgeInsets.zero,
       content: SizedBox(
         width: double.maxFinite,
-        height: 520,
-        child: Column(
-          children: [
-            const Divider(height: 1),
-            Expanded(
-              child: FutureBuilder<List<ShuttleStock>>(
-                future: _stocksFuture,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  final stocks = snapshot.data ?? [];
-                  if (stocks.isEmpty) {
-                    return _buildEmptyState();
-                  }
-                  // 箱には入れず、線で区切った行として並べる。
-                  return ListView.separated(
-                    itemCount: stocks.length,
-                    separatorBuilder: (context, index) =>
-                        const Divider(height: 1),
-                    itemBuilder: (context, index) =>
-                        _buildStockRow(stocks[index]),
-                  );
-                },
+        // 中身の分だけの高さにする。多いときは 520 までで、中をスクロールする。
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 520),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Divider(height: 1),
+              Flexible(
+                child: FutureBuilder<List<ShuttleStock>>(
+                  future: _stocksFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    }
+                    final stocks = snapshot.data ?? [];
+                    if (stocks.isEmpty) {
+                      return _buildEmptyState();
+                    }
+                    // 箱には入れず、線で区切った行として並べる。
+                    return ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: stocks.length,
+                      separatorBuilder: (context, index) =>
+                          const Divider(height: 1),
+                      itemBuilder: (context, index) =>
+                          _buildStockRow(stocks[index]),
+                    );
+                  },
+                ),
               ),
-            ),
-            const Divider(height: 1),
-          ],
+              const Divider(height: 1),
+            ],
+          ),
         ),
       ),
       actions: [
@@ -308,19 +307,15 @@ class _ShuttleStockDialogState extends State<ShuttleStockDialog> {
   }
 
   Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Text('在庫はまだ登録されていません',
-              style: TextStyle(color: AppColors.muted)),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: () => _showAddEditDialog(),
-            icon: const Icon(Icons.add),
-            label: const Text('在庫を追加'),
-          ),
-        ],
+    // 見出しの「追加」と同じことをするボタンは重ねて置かない。
+    return const Padding(
+      padding: EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      child: Text(
+        'まだ登録されていません。\n'
+        '右上の「追加」から、シャトルの名称と単価を登録すると、'
+        '出費の追加で選べるようになります。',
+        textAlign: TextAlign.center,
+        style: TextStyle(color: AppColors.muted, height: 1.6),
       ),
     );
   }
