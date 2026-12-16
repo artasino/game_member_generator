@@ -17,6 +17,8 @@ import 'package:game_member_generator/presentation/notifiers/session_notifier.da
 
 import 'session_notifier_test.dart' as base;
 
+const _extended = bool.fromEnvironment('EXTENDED');
+
 void main() {
   for (final (count, courts, mixedGender) in [
     (10, 2, false),
@@ -28,7 +30,7 @@ void main() {
     test('$count人 $courtsコート $label: 同時出場も連続休みも起きない', () async {
       final a = 'p0';
       final b = mixedGender ? 'p1' : 'p2';
-      for (var trial = 0; trial < 3; trial++) {
+      for (var trial = 0; trial < (_extended ? 3 : 1); trial++) {
         final playerRepo = base.MockPlayerRepository();
         playerRepo.players = List.generate(
           count,
@@ -52,6 +54,8 @@ void main() {
             BalancedMatchAlgorithm(
               courtAssignmentAlgorithm: StochasticCourtAssignmentAlgorithm(
                 gameEvaluator: GameEvaluator(),
+                seed: trial,
+                iterationBudget: 2000,
               ),
             ),
             playerRepo,
@@ -100,7 +104,7 @@ void main() {
     };
     // 実際のアプリと同じく、IDは名前と関係のないランダムな文字列にする。
     // どちらの親が先に育児担当になるかがIDの並びで変わる。
-    for (var trial = 0; trial < 12; trial++) {
+    for (var trial = 0; trial < (_extended ? 12 : 1); trial++) {
       final random = Random(trial);
       final ids = {
         for (final name in [...men, ...women])
@@ -127,6 +131,8 @@ void main() {
           BalancedMatchAlgorithm(
             courtAssignmentAlgorithm: StochasticCourtAssignmentAlgorithm(
               gameEvaluator: GameEvaluator(),
+              seed: trial,
+              iterationBudget: 2000,
             ),
           ),
           playerRepo,
@@ -185,7 +191,7 @@ void main() {
     final cases = [
       for (final (men, women, courts) in [(9, 10, 3), (6, 5, 2)])
         for (final policy in AutoCourtPolicy.values)
-          for (var trial = 0; trial < 3; trial++)
+          for (var trial = 0; trial < (_extended ? 3 : 1); trial++)
             (men, women, courts, policy, trial),
     ];
     for (final (menCount, womenCount, courts, policy, trial) in cases) {
@@ -216,6 +222,8 @@ void main() {
           BalancedMatchAlgorithm(
             courtAssignmentAlgorithm: StochasticCourtAssignmentAlgorithm(
               gameEvaluator: GameEvaluator(),
+              seed: trial,
+              iterationBudget: 2000,
             ),
           ),
           playerRepo,

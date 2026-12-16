@@ -67,7 +67,7 @@
 
 全員が同性の全員と同じコートに入るまでの回数は、男性は maleSameCourtFirstCompleteRound、女性は femaleSameCourtFirstCompleteRound で確認する。未達が増えると達成時の平均だけが短くなることもあるため、達成試行数と併記する。対象組数が0の試行は性別ごとの集計から除く。
 
-通常案を評価する。途中参加や固定ペアの影響も含むので同じ参加条件同士で比較する。同性の指標は男女別に判定し、異性と全体は傾向の確認に使う。比較用の探索回数は各10,000回。
+通常案を評価する。途中参加や固定ペアの影響も含むので同じ参加条件同士で比較する。同性の指標は男女別に判定し、異性と全体は傾向の確認に使う。PRでは探索2,000回、週次・手動の従来基準との比較では10,000回を使う。
 
 ## 同性との同席枠の活用率
 
@@ -101,7 +101,16 @@ flutter test --reporter expanded --dart-define=COURT_SCORE_DEBUG=true \
 
 ## 自動チェックの基準
 
-[Match Quality](../.github/workflows/match_quality.yaml) は master 宛ての生成関連PRと手動実行で、[v3.33.0の24試行](../test/benchmark/baseline.jsonl)と同じ条件を照合する。次の許容幅は運用開始時の設定で、シナリオごとの3シード平均を比べる。実行時間は判定対象外。
+[Match Quality](../.github/workflows/match_quality.yaml) は生成関連のPRで、製品と同じ探索2,000回の[基準値](../test/benchmark/baseline-2000.jsonl)と照合する。基準値は `bf3904f` の8条件、各30試合、シード11・23・37で取得した。週次・手動では探索10,000回で[v3.33.0の24試行](../test/benchmark/baseline.jsonl)と比較する。
+
+| 実行時期 | 確認内容 |
+| --- | --- |
+| 通常のFlutterテスト | 単体・画面・操作の回帰。育児担当の操作は各条件を固定シードで1回ずつ確認 |
+| 生成関連PR | 基本24試行、育児と固定ペアの同席3試行、代替案4方針を各1試行 |
+| 週次・手動 | 従来基準、同席の両探索回数、育児操作の全反復、全条件の代替案4方針。拡張ログから男女別13人・12人の品質も判定 |
+| 評価式の検討時 | 実験用の重みや多数のシードを明示的に指定 |
+
+次の許容幅は運用開始時の設定で、シナリオごとの3シード平均を比べる。実行時間は判定対象外。
 
 | 指標 | 失敗とする変化 |
 | --- | --- |
@@ -131,6 +140,16 @@ flutter test --reporter expanded --dart-define=COURT_SCORE_DEBUG=true \
 出場差と混合の偏りは、比較のためv3.28.0時点の指標を維持する。種目の必須枠と混合固定ペアを反映する生成側の期待値は[境界値テスト](../test/domain/services/participation_targets_test.dart)で確認する。基準を更新するときは同じ条件の全試行を再実行し、旧基準との差と採用理由を記録する。
 
 ## 再現手順
+
+PR相当の品質比較と、育児担当の全反復は次のコマンドで実行する。
+
+```sh
+flutter test --reporter expanded --dart-define=ITERATION_BUDGET=2000 test/benchmark/match_quality.dart > app.log
+python3 tool/compare_match_quality.py test/benchmark/baseline-2000.jsonl app.log --check-quality --combined
+flutter test --dart-define=EXTENDED=true test/excluded_partner_rotation_test.dart
+```
+
+### 従来の探索10,000回での比較
 
 同じFlutter SDKと評価用ファイルを使い、比較する各版で以下を実行する。集計項目が異なる場合は両方で変更後の `test/benchmark/` と比較スクリプトを使う。ファイル名を変更前は before.log、変更後は after.log とする。
 
@@ -233,7 +252,7 @@ SCENARIO を省くと基本8条件を実行する。STRATEGY は normal、always
 
 ### 代案と拡張シナリオの実行
 
-PRでは基本条件に加え、男子13人・女子12人の男女別3面で4通りの選択方針を探索2,000回で比較する。`python3 tool/summarize_rotation_strategies.py strategies.log --check-quality` で提案の消失、採用回数の不一致、女子の同席状況の悪化、追加休みの偏りを検査する。
+PRでは基本条件に加え、男子13人・女子12人の男女別3面で4通りの選択方針を探索2,000回、シード11（`SAMPLE_COUNT=1`）で比較する。`python3 tool/summarize_rotation_strategies.py strategies.log --check-quality` で提案の消失、採用回数の不一致、女子の同席状況の悪化、追加休みの偏りを検査する。
 
 毎週と手動実行では、次のコマンドで人数・面数の境界、全員同性、複合制約、途中での面数変更、登録順の反転も検証する。拡張条件では各試合の制約と選択方針を検査し、集計表とログをActionsの成果物に保存する。
 
