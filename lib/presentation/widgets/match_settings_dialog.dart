@@ -700,7 +700,7 @@ String _shortTypeName(MatchType type) => switch (type) {
       MatchType.fixedDoubles => '男女問わず',
     };
 
-/// 選んだコートの1つ。「1 WD ×」。形式の日本語の名前は長押しで出す。
+/// 選んだコートの1つ。小さなコート番号と「WD ×」。形式の日本語の名前は長押しで出す。
 class _SelectedCourt extends StatelessWidget {
   final int index;
   final MatchType type;
@@ -721,16 +721,17 @@ class _SelectedCourt extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          // コート番号は小さく控えめにする。大きいと「2面」のような数に見える。
           Text(
             '${index + 1}',
             style: TextStyle(
               fontFamily: number,
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
-              color: AppColors.text,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.muted,
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 3),
           Text(
             type.displayName,
             style: TextStyle(

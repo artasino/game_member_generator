@@ -1,10 +1,7 @@
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 
-import '../../domain/entities/player.dart';
-import '../../domain/entities/session.dart';
 import '../../domain/services/match_alternative.dart';
 import '../notifiers/session_notifier.dart';
 import '../theme/app_colors.dart';
@@ -64,9 +61,7 @@ class MatchAlternativesDialog extends StatelessWidget {
                   children: [
                     _CourtPreview(
                       preview: alternative,
-                      comparison: _AlternativeRosterSummary(
-                        normal: normal.history.last,
-                        alternative: alternative.history.last,
+                      comparison: _ConsecutiveRestSummary(
                         additionalRests: additionalRests,
                       ),
                     ),
@@ -153,117 +148,49 @@ class _CourtPreview extends StatelessWidget {
   }
 }
 
-class _AlternativeRosterSummary extends StatelessWidget {
-  const _AlternativeRosterSummary({
-    required this.normal,
-    required this.alternative,
-    required this.additionalRests,
-  });
+/// 顔ぶれを変える案で、2回以上続けて休むことになる人だけを出す。
+/// 誰が出る・休むに変わるかはコートの表を見れば分かるので、
+/// 判断に要る「連続休み」だけに絞る。
+class _ConsecutiveRestSummary extends StatelessWidget {
+  const _ConsecutiveRestSummary({required this.additionalRests});
 
-  final Session normal;
-  final Session alternative;
   final List<AdditionalRest> additionalRests;
-
-  static Map<String, Player> _lineup(Session session) => {
-        for (final game in session.games)
-          for (final player in [
-            game.teamA.player1,
-            game.teamA.player2,
-            game.teamB.player1,
-            game.teamB.player2,
-          ])
-            player.id: player,
-      };
-
-  static Set<(String, String)> _pairs(Session session) => {
-        for (final game in session.games)
-          for (final team in [game.teamA, game.teamB])
-            if (team.player1.id.compareTo(team.player2.id) <= 0)
-              (team.player1.id, team.player2.id)
-            else
-              (team.player2.id, team.player1.id),
-      };
 
   @override
   Widget build(BuildContext context) {
-    final previous = _lineup(normal);
-    final proposed = _lineup(alternative);
-    final playing = proposed.values.where((p) => !previous.containsKey(p.id));
-    final resting = {
-      for (final player in previous.values)
-        if (!proposed.containsKey(player.id)) player.id: player.name,
-    };
-    final extraById = {for (final rest in additionalRests) rest.playerId: rest};
-    final otherRests =
-        additionalRests.where((rest) => !resting.containsKey(rest.playerId));
     final theme = Theme.of(context);
-
+    final streaks = additionalRests.where((rest) => rest.rounds >= 2).toList()
+      ..sort((a, b) => b.rounds.compareTo(a.rounds));
+    if (streaks.isEmpty) {
+      return Text('連続で休む人はいません', style: theme.textTheme.bodyMedium);
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (playing.isEmpty && resting.isEmpty)
-          Text(
-            setEquals(_pairs(normal), _pairs(alternative))
-                ? '出場メンバーは同じです'
-                : '出場メンバーは同じで、ペアが変わります',
-            style: theme.textTheme.bodyMedium,
-          ),
-        if (resting.isNotEmpty) ...[
-          if (playing.isNotEmpty) const SizedBox(height: 8),
-          Text('休憩に変わる', style: theme.textTheme.titleSmall),
-          for (final entry in resting.entries)
-            _restTile(context, entry.value, extraById[entry.key]?.rounds),
-        ],
-        if (playing.isNotEmpty) ...[
-          if (resting.isNotEmpty) const SizedBox(height: 8),
-          Text('出場に変わる', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 4),
-          Text(
-            playing.map((p) => '${p.name}さん').join('、'),
-            style:
-                theme.textTheme.titleMedium?.copyWith(color: AppColors.primary),
-          ),
-        ],
-        if (otherRests.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Text('連続休みが増える人', style: theme.textTheme.titleSmall),
-          for (final rest in otherRests)
-            _restTile(context, rest.name, rest.rounds),
-        ],
+        Text('連続で休む人', style: theme.textTheme.titleSmall),
+        for (final rest in streaks) _restTile(context, rest.name, rest.rounds),
       ],
     );
   }
 
-  Widget _restTile(BuildContext context, String name, int? rounds) {
+  Widget _restTile(BuildContext context, String name, int rounds) {
     final theme = Theme.of(context);
-    return Container(
-      margin: const EdgeInsets.only(top: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.rest,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-      ),
-      child: Row(
+    // 箱には入れず、連続休みの回数だけを注意の色で目立たせる。
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Wrap(
+        spacing: 10,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Expanded(
-            flex: 3,
-            child: Text(
-              '$nameさん',
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(color: AppColors.onRest),
+          Text('$nameさん', style: theme.textTheme.titleMedium),
+          Text(
+            '$rounds回連続',
+            style: theme.textTheme.titleSmall?.copyWith(
+              // 連続で休むのは避けたいことなので、注意の色にする。
+              color: AppColors.repeatStrong,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          if (rounds != null) ...[
-            const SizedBox(width: 12),
-            Flexible(
-              child: Text(
-                '$rounds回連続',
-                textAlign: TextAlign.end,
-                style: theme.textTheme.labelMedium
-                    ?.copyWith(color: AppColors.onRest),
-              ),
-            ),
-          ],
         ],
       ),
     );

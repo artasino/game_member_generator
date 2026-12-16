@@ -73,9 +73,10 @@ void main() {
         expect(previewRect.height, greaterThan(size.height / 2));
       }
       expect(previewRect.height, greaterThan(0));
-      expect(find.text('出場に変わる'), findsOneWidget);
-      expect(find.text('別案1Bさん'), findsOneWidget);
-      expect(find.text('休憩に変わる'), findsOneWidget);
+      // 連続で休む人だけを出し、誰が出る・休むに変わるかは書かない。
+      expect(find.text('出場に変わる'), findsNothing);
+      expect(find.text('休憩に変わる'), findsNothing);
+      expect(find.text('連続で休む人'), findsOneWidget);
       final restName = find.text('通常1Aさん');
       expect(restName, findsOneWidget);
       expect(previewRect.contains(tester.getCenter(restName)), isTrue);
@@ -120,8 +121,7 @@ void main() {
     });
   }
 
-  testWidgets('reports a changed pair even when the roster is the same',
-      (tester) async {
+  testWidgets('連続で休む人がいなければ、そう書く', (tester) async {
     final normal = _game('通常', MatchType.maleDoubles);
     final rearranged =
         normal.swapPlayers(normal.teamA.player2, normal.teamB.player1);
@@ -130,15 +130,17 @@ void main() {
         body: MatchAlternativesDialog(
           normal: _preview([normal]),
           alternative: _preview([rearranged]),
-          additionalRests: const [],
+          additionalRests: const [
+            // 1回目の休みは連続休みではないので出さない。
+            (playerId: 'x', name: '初休み', rounds: 1),
+          ],
         ),
       ),
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('出場メンバーは同じで、ペアが変わります'), findsOneWidget);
-    expect(find.text('出場に変わる'), findsNothing);
-    expect(find.text('休憩に変わる'), findsNothing);
+    expect(find.text('連続で休む人はいません'), findsOneWidget);
+    expect(find.text('初休みさん'), findsNothing);
   });
 }
 
