@@ -33,6 +33,8 @@ class RoundQuality {
   final _sameGenderSlots = <String, int>{};
   final _checkpoints = <String, double>{};
   final _roundIndices = <int>[];
+  final _previousPeers = <String, Set<String>>{};
+  final _overlapCounts = List<int>.filled(4, 0);
   final _quartets = <String>{};
   final _twoRoundsAgo = <Gender, Set<String>>{};
   final _alternatingRepeats = <Gender, int>{};
@@ -119,6 +121,15 @@ class RoundQuality {
         [game.teamB.player1.id, game.teamB.player2.id],
       ];
       final quartet = [...teams[0], ...teams[1]]..sort();
+      // 各選手の前回出場と比較する。休憩中は履歴を更新しない。
+      for (final id in quartet) {
+        final peers = quartet.toSet()..remove(id);
+        final previous = _previousPeers[id];
+        if (previous != null) {
+          _overlapCounts[peers.intersection(previous).length]++;
+        }
+        _previousPeers[id] = peers;
+      }
       if (!_quartets.add(quartet.join('\u0000'))) _repeatedQuartets++;
       for (var i = 0; i < quartet.length; i++) {
         for (final b in quartet.skip(i + 1)) {
@@ -339,9 +350,18 @@ class RoundQuality {
       deviations.addAll(ids.map((id) =>
           ((_actualMixed[id] ?? 0) - _regular[id]! * mixed / total).abs()));
     }
+    final comparisons = _overlapCounts.reduce((a, b) => a + b);
+    final squaredSum = _overlapCounts.indexed
+        .fold<int>(0, (sum, entry) => sum + entry.$1 * entry.$1 * entry.$2);
     final teammateCoverage = _teammateCoverage.ratios();
     final opponentCoverage = _opponentCoverage.ratios();
     return {
+      'previousCourtComparisons': comparisons,
+      'previousCourtOverlapMeanSquare':
+          comparisons == 0 ? 0.0 : squaredSum / comparisons,
+      for (final (overlap, count) in _overlapCounts.indexed)
+        'previousCourtOverlapShare$overlap':
+            comparisons == 0 ? 0.0 : count / comparisons,
       'teammateSlotCoverageMean': _mean(teammateCoverage),
       'teammateSlotCoverageBottomDecile':
           _mean(teammateCoverage.take((teammateCoverage.length / 10).ceil())),
