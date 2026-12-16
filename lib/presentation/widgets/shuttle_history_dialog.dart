@@ -67,44 +67,54 @@ class _ShuttleHistoryDialogState extends State<ShuttleHistoryDialog> {
       contentPadding: EdgeInsets.zero,
       content: SizedBox(
         width: double.maxFinite,
-        height: 520,
-        child: Column(
-          children: [
-            const Divider(height: 1),
-            Expanded(
-              child: FutureBuilder<List<ShuttleUsageRecord>>(
-                future: _historyFuture,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  final history = snapshot.data ?? [];
-                  if (history.isEmpty) {
-                    return const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Text(
-                          '記録はまだありません。\n'
-                          '費用計算の「精算」で、シャトルの使用を記録すると残ります。',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: AppColors.muted, height: 1.6),
+        // 中身の分だけの高さにする。多いときは 520 までで、中をスクロールする。
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 520),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Divider(height: 1),
+              Flexible(
+                child: FutureBuilder<List<ShuttleUsageRecord>>(
+                  future: _historyFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    }
+                    final history = snapshot.data ?? [];
+                    if (history.isEmpty) {
+                      return const Center(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                              horizontal: 24, vertical: 32),
+                          child: Text(
+                            '記録はまだありません。\n'
+                            '費用計算の「精算」で、シャトルの使用を記録すると残ります。',
+                            textAlign: TextAlign.center,
+                            style:
+                                TextStyle(color: AppColors.muted, height: 1.6),
+                          ),
                         ),
-                      ),
+                      );
+                    }
+                    // 箱には入れず、線で区切った行として並べる。
+                    return ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: history.length,
+                      separatorBuilder: (context, index) =>
+                          const Divider(height: 1),
+                      itemBuilder: (context, index) =>
+                          _buildRecord(history[index]),
                     );
-                  }
-                  // 箱には入れず、線で区切った行として並べる。
-                  return ListView.separated(
-                    itemCount: history.length,
-                    separatorBuilder: (context, index) =>
-                        const Divider(height: 1),
-                    itemBuilder: (context, index) =>
-                        _buildRecord(history[index]),
-                  );
-                },
+                  },
+                ),
               ),
-            ),
-            const Divider(height: 1),
-          ],
+              const Divider(height: 1),
+            ],
+          ),
         ),
       ),
       actions: [

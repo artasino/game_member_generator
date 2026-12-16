@@ -197,4 +197,95 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('¥1,500'), findsOneWidget);
   });
+
+  testWidgets('支払った人は、検索できる一覧から選ぶ', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    SharedPreferences.setMockInitialValues({});
+    final repositories = await createRepositories();
+    await repositories.playerRepository.addAll([
+      Player(id: 'a', name: '佐藤', yomigana: 'さとう', gender: Gender.male),
+      Player(id: 'b', name: '鈴木', yomigana: 'すずき', gender: Gender.female),
+      Player(id: 'c', name: '高橋', yomigana: 'たかはし', gender: Gender.male),
+    ]);
+    await tester.pumpWidget(AppScope(
+      repositories: repositories,
+      child: MaterialApp(
+        home: ShuttleCalculationScreen(
+          shuttleRepository: repositories.shuttleUsageRepository,
+          stockRepository: repositories.shuttleStockRepository,
+          expenseRepository: repositories.expenseRepository,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('出費を追加'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('場所代'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, '金額'), '2000');
+    await tester.pump();
+
+    await tester.tap(find.text('未設定'));
+    await tester.pumpAndSettle();
+    expect(find.text('男性'), findsOneWidget);
+    expect(find.text('女性'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, '名前・よみがなで検索'), 'すず');
+    await tester.pumpAndSettle();
+    expect(find.text('佐藤'), findsNothing);
+    await tester.tap(find.text('鈴木'));
+    await tester.pumpAndSettle();
+    expect(find.text('鈴木'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, '追加'));
+    await tester.pumpAndSettle();
+    expect(find.text('鈴木が支払い'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 500));
+    final state = await repositories.expenseRepository.get();
+    expect(state!.entries.single.payerId, 'b');
+  });
+
+  testWidgets('在庫は名称と単価を入れるまで保存できず、空のときは画面が小さい', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    SharedPreferences.setMockInitialValues({});
+    final repositories = await createRepositories();
+    await tester.pumpWidget(AppScope(
+      repositories: repositories,
+      child: MaterialApp(
+        home: ShuttleCalculationScreen(
+          shuttleRepository: repositories.shuttleUsageRepository,
+          stockRepository: repositories.shuttleStockRepository,
+          expenseRepository: repositories.expenseRepository,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('費用計算メニュー'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('シャトル在庫'));
+    await tester.pumpAndSettle();
+    final dialogBox = find
+        .descendant(
+            of: find.byType(AlertDialog), matching: find.byType(Material))
+        .first;
+    expect(tester.getSize(dialogBox).height, lessThan(400));
+
+    await tester.tap(find.text('追加'));
+    await tester.pumpAndSettle();
+    final save = find.widgetWithText(FilledButton, '保存する');
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    await tester.enterText(find.widgetWithText(TextField, '名称'), 'エアロセンサ700');
+    await tester.enterText(find.widgetWithText(TextField, '単価'), '4800');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('エアロセンサ700'), findsOneWidget);
+    expect(find.text('¥4,800 / ダース', findRichText: true), findsOneWidget);
+  });
 }
