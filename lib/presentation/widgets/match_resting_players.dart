@@ -25,11 +25,23 @@ class RestingFontScale extends InheritedWidget {
       scale != oldWidget.scale;
 }
 
-/// 休憩欄の札の内側の余白。
-EdgeInsets _restingChipPadding(double fontSize) => EdgeInsets.symmetric(
-      horizontal: fontSize * 0.4,
-      vertical: fontSize * 0.4,
+/// 休憩欄の札の内側の余白。ボタンと並べる狭い欄では横を詰める。
+EdgeInsets _restingChipPadding(BuildContext context, double fontSize) =>
+    EdgeInsets.symmetric(
+      horizontal: fontSize * (_DenseResting.of(context) ? 0.2 : 0.4),
+      vertical: fontSize * (_DenseResting.of(context) ? 0.25 : 0.4),
     );
+
+/// 休憩欄を詰めて表示する（試合画面の下の帯でボタンと並べるとき）。
+class _DenseResting extends InheritedWidget {
+  const _DenseResting({required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_DenseResting>() != null;
+
+  @override
+  bool updateShouldNotify(_DenseResting oldWidget) => false;
+}
 
 class RestingContainer extends StatelessWidget {
   final Session session;
@@ -40,6 +52,13 @@ class RestingContainer extends StatelessWidget {
   final Function(Player) onPlayerTap;
   final Function(Player) onPlayerLongPress;
 
+  /// 折り返してよい行数。
+  final int maxLines;
+
+  /// 上の区切り線と余白を付けて、単独の帯として表示するか。
+  /// 試合画面の下の帯にボタンと並べるときは付けない。
+  final bool framed;
+
   const RestingContainer({
     super.key,
     required this.session,
@@ -49,6 +68,8 @@ class RestingContainer extends StatelessWidget {
     this.selectedPlayerId,
     required this.onPlayerTap,
     required this.onPlayerLongPress,
+    this.maxLines = 1,
+    this.framed = true,
   });
 
   @override
@@ -57,13 +78,35 @@ class RestingContainer extends StatelessWidget {
     final sortedResting = _sortedResting();
     final fontSize = _restingFontSize(context);
     final label = Text(
-      '休憩 (${session.restingPlayers.length}名)',
+      framed
+          ? '休憩 (${session.restingPlayers.length}名)'
+          : '休憩 ${session.restingPlayers.length}名',
       style: TextStyle(
           fontWeight: FontWeight.bold,
           fontSize: fontSize,
           color: AppColors.muted),
     );
 
+    // 入りきらない人は「＋N名」にまとめ、押すと全員を一覧で表示する。
+    final row = RestingOverflowRow(
+      chipCount: sortedResting.length,
+      spacing: framed ? 8 : 4,
+      labelSpacing: framed ? 12 : 6,
+      maxLines: maxLines,
+      children: [
+        label,
+        for (final p in sortedResting)
+          _buildChip(p,
+              onTap: () => onPlayerTap(p),
+              onLongPress: () => onPlayerLongPress(p)),
+        for (var hidden = 1; hidden <= sortedResting.length; hidden++)
+          RestingOverflowChip(
+            hiddenCount: hidden,
+            onTap: () => _showAllResting(context, sortedResting),
+          ),
+      ],
+    );
+    if (!framed) return _DenseResting(child: row);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -74,25 +117,7 @@ class RestingContainer extends StatelessWidget {
                   color: theme.colorScheme.outlineVariant, width: 1.5))),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        // 休憩欄は常に1行に保ち、コートの表示を縮めない。
-        // 入りきらない人は「＋N名」にまとめ、押すと全員を一覧で表示する。
-        child: RestingOverflowRow(
-          chipCount: sortedResting.length,
-          spacing: 8,
-          labelSpacing: 12,
-          children: [
-            label,
-            for (final p in sortedResting)
-              _buildChip(p,
-                  onTap: () => onPlayerTap(p),
-                  onLongPress: () => onPlayerLongPress(p)),
-            for (var hidden = 1; hidden <= sortedResting.length; hidden++)
-              RestingOverflowChip(
-                hiddenCount: hidden,
-                onTap: () => _showAllResting(context, sortedResting),
-              ),
-          ],
-        ),
+        child: row,
       ),
     );
   }
@@ -196,7 +221,7 @@ class RestingOverflowChip extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: _restingChipPadding(fontSize),
+          padding: _restingChipPadding(context, fontSize),
           // 札にはせず、押せる文字として見せる。
           child: Text(
             '＋$hiddenCount名',
@@ -222,11 +247,15 @@ class RestingOverflowRow extends MultiChildRenderObjectWidget {
   final double spacing;
   final double labelSpacing;
 
+  /// 折り返してよい行数。入りきらない人は最後の行の「＋N名」にまとめる。
+  final int maxLines;
+
   const RestingOverflowRow({
     super.key,
     required this.chipCount,
     required this.spacing,
     required this.labelSpacing,
+    this.maxLines = 1,
     required super.children,
   }) : assert(children.length == 1 + chipCount * 2);
 
@@ -236,6 +265,7 @@ class RestingOverflowRow extends MultiChildRenderObjectWidget {
         chipCount: chipCount,
         spacing: spacing,
         labelSpacing: labelSpacing,
+        maxLines: maxLines,
       );
 
   @override
@@ -243,7 +273,8 @@ class RestingOverflowRow extends MultiChildRenderObjectWidget {
     (renderObject as _RenderRestingOverflowRow)
       ..chipCount = chipCount
       ..spacing = spacing
-      ..labelSpacing = labelSpacing;
+      ..labelSpacing = labelSpacing
+      ..maxLines = maxLines;
   }
 }
 
@@ -259,9 +290,18 @@ class _RenderRestingOverflowRow extends RenderBox
     required int chipCount,
     required double spacing,
     required double labelSpacing,
+    required int maxLines,
   })  : _chipCount = chipCount,
         _spacing = spacing,
-        _labelSpacing = labelSpacing;
+        _labelSpacing = labelSpacing,
+        _maxLines = maxLines;
+
+  int _maxLines;
+  set maxLines(int value) {
+    if (value == _maxLines) return;
+    _maxLines = value;
+    markNeedsLayout();
+  }
 
   int _chipCount;
   set chipCount(int value) {
@@ -294,24 +334,28 @@ class _RenderRestingOverflowRow extends RenderBox
   _RestingOverflowParentData _data(RenderBox child) =>
       child.parentData! as _RestingOverflowParentData;
 
-  /// 表示する札の数を決める。全員入るなら chipCount を返す。
-  int _visibleChipCount(double maxWidth, double labelWidth,
-      List<double> chipWidths, List<double> overflowWidths) {
-    var used = labelWidth;
-    for (final w in chipWidths) {
-      used += (used == labelWidth ? _labelSpacing : _spacing) + w;
-    }
-    if (used <= maxWidth) return _chipCount;
-
-    for (var shown = _chipCount - 1; shown > 0; shown--) {
-      var width = labelWidth + _labelSpacing;
-      for (var i = 0; i < shown; i++) {
-        width += chipWidths[i] + _spacing;
+  /// [boxes] を左から詰めて、[_maxLines] 行に収まるなら各行の中身を返す。
+  /// 先頭は見出しで、見出しの後ろだけ間隔を [_labelSpacing] にする。
+  List<List<(RenderBox, double)>>? _pack(
+      List<RenderBox> boxes, double maxWidth) {
+    final lines = <List<(RenderBox, double)>>[[]];
+    var x = 0.0;
+    for (final (index, box) in boxes.indexed) {
+      final gap = lines.last.isEmpty
+          ? 0.0
+          : index == 1
+              ? _labelSpacing
+              : _spacing;
+      if (lines.last.isNotEmpty && x + gap + box.size.width > maxWidth) {
+        if (lines.length == _maxLines) return null;
+        lines.add([(box, 0)]);
+        x = box.size.width;
+      } else {
+        lines.last.add((box, gap));
+        x += gap + box.size.width;
       }
-      width += overflowWidths[_chipCount - shown - 1];
-      if (width <= maxWidth) return shown;
     }
-    return 0;
+    return lines;
   }
 
   @override
@@ -330,36 +374,35 @@ class _RenderRestingOverflowRow extends RenderBox
     final label = children.first;
     final chips = children.sublist(1, 1 + _chipCount);
     final overflows = children.sublist(1 + _chipCount);
-    final shown = _visibleChipCount(
-      constraints.maxWidth,
-      label.size.width,
-      [for (final c in chips) c.size.width],
-      [for (final c in overflows) c.size.width],
-    );
-
-    final visible = <RenderBox>[
-      label,
-      ...chips.take(shown),
-      if (shown < _chipCount) overflows[_chipCount - shown - 1],
+    var lines = _pack([label, ...chips], constraints.maxWidth);
+    for (var shown = _chipCount - 1; lines == null && shown >= 0; shown--) {
+      lines = _pack([
+        label,
+        ...chips.take(shown),
+        overflows[_chipCount - shown - 1],
+      ], constraints.maxWidth);
+    }
+    lines ??= [
+      [(label, 0)]
     ];
-    final rowHeight = visible
-        .map((c) => c.size.height)
-        .fold<double>(0, (a, b) => a > b ? a : b);
 
-    var x = 0.0;
-    for (final (index, child) in visible.indexed) {
-      if (index == 1) {
-        x += _labelSpacing;
-      } else if (index > 1) {
-        x += _spacing;
+    var y = 0.0;
+    for (final line in lines) {
+      final lineHeight = line
+          .map((c) => c.$1.size.height)
+          .fold<double>(0, (a, b) => a > b ? a : b);
+      var x = 0.0;
+      for (final (child, gap) in line) {
+        x += gap;
+        _data(child)
+          ..visible = true
+          ..offset = Offset(x, y + (lineHeight - child.size.height) / 2);
+        x += child.size.width;
       }
-      _data(child)
-        ..visible = true
-        ..offset = Offset(x, (rowHeight - child.size.height) / 2);
-      x += child.size.width;
+      y += lineHeight;
     }
 
-    size = constraints.constrain(Size(constraints.maxWidth, rowHeight));
+    size = constraints.constrain(Size(constraints.maxWidth, y));
   }
 
   @override
@@ -432,7 +475,7 @@ class RestingChip extends StatelessWidget {
       onTap: onTap,
       onLongPress: onLongPress,
       child: Container(
-        padding: _restingChipPadding(fontSize),
+        padding: _restingChipPadding(context, fontSize),
         // 試合画面の札と同じく、名前の文字の色で男女を見せる。
         // 選んだ人は紺の枠で囲む（枠は常に描き、選んでいなければ透明）。
         decoration: BoxDecoration(

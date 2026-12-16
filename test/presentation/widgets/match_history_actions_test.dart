@@ -13,8 +13,7 @@ import 'package:game_member_generator/presentation/widgets/match_history_widgets
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets(
-      'round actions appear below the resting players on a small screen',
+  testWidgets('round actions sit beside the resting players on a small screen',
       (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(320, 568);
@@ -63,15 +62,12 @@ void main() {
 
     final next = find.widgetWithText(FilledButton, '次の試合');
     expect(next.hitTestable(), findsOneWidget);
-    expect(find.text('この試合を作り直す'), findsNothing);
-    final shortRecreate = find.widgetWithText(TextButton, '作り直す');
-    expect(shortRecreate.hitTestable(), findsOneWidget);
-    expect(tester.getCenter(shortRecreate).dy, tester.getCenter(next).dy);
-    expect(find.byTooltip('この試合を作り直す').hitTestable(), findsOneWidget);
-    expect(
-        tester.getTopLeft(next).dy,
-        greaterThanOrEqualTo(
-            tester.getBottomLeft(find.byType(RestingContainer)).dy));
+    // 「作り直す」は「次の試合」の左のアイコン。休憩の欄はその左に並ぶ。
+    final recreate = find.byTooltip('この試合を作り直す');
+    expect(recreate.hitTestable(), findsOneWidget);
+    expect(tester.getCenter(recreate).dy, tester.getCenter(next).dy);
+    expect(tester.getTopRight(find.byType(RestingContainer)).dx,
+        lessThanOrEqualTo(tester.getTopLeft(recreate).dx));
     final card = find.byType(GameCard).first;
     final initialTop = tester.getTopLeft(card).dy;
     expect(find.text('選手を入れ替える'), findsNothing);
@@ -92,9 +88,7 @@ void main() {
     await tester.tap(find.text('キャンセル'));
     tester.view.physicalSize = const Size(600, 568);
     await tester.pumpAndSettle();
-    final recreate = find.text('この試合を作り直す');
     expect(recreate.hitTestable(), findsOneWidget);
-    expect(tester.getCenter(recreate).dy, tester.getCenter(next).dy);
     expect(tester.takeException(), isNull);
   });
 
