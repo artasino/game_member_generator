@@ -1,10 +1,20 @@
 # 試合生成の要件と判断順
 
-[通常案の品質評価・実測結果・再現手順](match-quality.md)
+[通常案と別案の品質評価・再現手順](match-quality.md)
 
 ## 目的
 
 練習会で出場と休憩が一部の人に偏るのを抑え、いろいろな人と組んだり対戦したりできるようにする。けがや当日の都合には、運営者が手動で対応できるようにする。
+
+## 改善案を判断する原則
+
+「同席」は味方か対戦相手かを問わず同じコートに入ること。「初同席」はその練習会で初めて同席することを指す。次の方針は改善案を比較するために使う。実際の生成では各段階の制約と採点式を組み合わせる。
+
+- **早く幅広く同席できるようにする。** 同性の相手と一通り試合をする機会を重視する。毎回ペアを変えても、同じ顔ぶれの中で組み替えているだけなら、会える相手は増えない。直近の重複が減ったときも、初同席が増えたかを確かめる。
+- **一部の人が取り残されないようにする。** 全体の同席率が近い案では、まだ少数の相手としか試合をしていない人にも機会が広がる案を優先する。参加時期や休みの条件で使える枠が違うため、本人が使えた枠に対する割合も見る。
+- **休みと顔ぶれの両方を選べるようにする。** 通常案は連続休みを抑える。休む人を入れ替えると顔ぶれが広がる場合は、別案で誰の休みが増えるかを示し、運営者に選択を委ねる。
+
+具体的な判定順は以下の流れ、効果の確認方法は[品質評価](match-quality.md)、採点項目を残した理由は[比較試験](score-study.md)を参照する。
 
 ## 新規試合生成の流れ
 
@@ -181,6 +191,8 @@ flowchart TD
 | MM-11 | [制限ペアの期待出場回数・混合の機会](#個人の期待出場回数) | [期待値の集計](../lib/domain/services/participation_targets.dart) | [参加条件・混合枠の境界値](../test/domain/services/participation_targets_test.dart) |
 | MM-12 | [部分一致・同じ4人・履歴の重み](#顔ぶれの比較) | [重なりの計算](../lib/domain/algorithm/group_history.dart)、[比較対象の履歴](../lib/domain/services/rotation_history.dart) | [回避不能な一致と4人の再登場](../test/domain/algorithm/group_history_test.dart)、[履歴の範囲と別案の連続休み](../test/domain/services/rotation_history_test.dart) |
 | MM-13 | [別案の改善効果](#別案の改善効果) | [確定候補の比較](../lib/domain/services/match_alternative.dart) | [効果のない案と4人組の改善](../test/domain/services/match_alternative_quality_test.dart) |
+| MM-14 | [同性の初同席と個人差を出場者選択から考慮](#初めて同じコートに入る機会) | [出場者の交換](../lib/domain/services/roster_variety.dart) | [同順位の交換・固定ペア・同時出場制限](../test/domain/services/roster_variety_test.dart)、[同席率と対象者の集計](../test/benchmark/round_quality_test.dart) |
+| MM-15 | [本人の前回出場からの顔ぶれの変化を測る](match-quality.md#本人の前回出場との顔ぶれの重複) | [確定履歴の集計](../test/benchmark/round_quality.dart) | [休みを挟む場合・重複人数の区別](../test/benchmark/round_quality_test.dart)、[別案の採用頻度別の比較](match-quality.md#別案を採用する頻度の比較) |
 
 ## 変更時の確認手順
 
