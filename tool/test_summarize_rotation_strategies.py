@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from summarize_rotation_strategies import check_quality, matched_groups, read_runs, summarize
+from summarize_rotation_strategies import OFFER_METRICS, check_quality, matched_groups, read_runs, summarize
 
 
 def sample(seed, strategy, accepted=0):
@@ -53,6 +53,29 @@ class StrategySummaryTest(unittest.TestCase):
             summarize(runs)
         self.assertIn("odd\talways\t2\tacceptedOffers\t0\t3\t+3", output.getvalue())
         self.assertIn('odd\teveryThird\t2\tadditional rests by player (sum)\t\t{"m0": 2}',
+                      output.getvalue())
+
+    def test_sums_offer_metrics_even_when_all_offers_are_declined(self):
+        runs = {
+            (scenario, seed, strategy): dict(row, seed=seed)
+            for (scenario, _, strategy), row in odd_runs().items()
+            for seed in (11, 23)
+        }
+        for key, row in runs.items():
+            totals = (2, 4, 2, 3, 2, -1, 1) if key[-1] == "decline" else (0,) * 7
+            row.update(zip(OFFER_METRICS, totals))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "benchmark.log"
+            path.write_text("\n".join(map(json.dumps, runs.values())))
+            parsed = read_runs(path)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            summarize(parsed)
+        self.assertIn("odd\tdecline\t2\tofferedNewSameCourtPairsDelta (sum)\t0\t4\t+4",
+                      output.getvalue())
+        self.assertIn("odd\tdecline\t2\tofferedNewTeammatePairsDelta (sum)\t0\t-2\t-2",
+                      output.getvalue())
+        self.assertIn("odd\tdecline\t2\tofferedAdditionalRestEvents (sum)\t0\t2\t+2",
                       output.getvalue())
 
     def test_rejects_unmatched_seeds(self):

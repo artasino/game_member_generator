@@ -20,6 +20,12 @@ ODD_COVERAGE_TOLERANCES = {
     "femaleSameCourtMinPlayerCoverage": 1 / 11,
 }
 TEST_START = re.compile(r"^\d+:\d+\s+\+\d+: (\w+) seed=(\d+) strategy=(\w+)$")
+OFFER_METRICS = (
+    "offeredNormalNewSameCourtPairs", "offeredAlternativeNewSameCourtPairs",
+    "offeredNewSameCourtPairsDelta", "offeredNormalNewTeammatePairs",
+    "offeredAlternativeNewTeammatePairs", "offeredNewTeammatePairsDelta",
+    "offeredAdditionalRestEvents",
+)
 METRICS = (
     "offers", "acceptedOffers", "additionalRestEvents", "maxAdditionalRestStreak",
     "consecutiveRestEvents", "maxRestStreak", "appearanceMeanAbsoluteDeviation",
@@ -77,6 +83,18 @@ def read_runs(path):
         for metric in METRICS:
             if metric in row and (type(row[metric]) not in (int, float) or not math.isfinite(row[metric])):
                 raise ValueError(f"{location}: invalid {metric}")
+        if any(metric in row for metric in OFFER_METRICS):
+            for metric in OFFER_METRICS:
+                value = row.get(metric)
+                if type(value) is not int or (value < 0 and not metric.endswith("Delta")):
+                    raise ValueError(f"{location}: invalid {metric}")
+            for pair_type in ("SameCourt", "Teammate"):
+                normal = row[f"offeredNormalNew{pair_type}Pairs"]
+                alternative = row[f"offeredAlternativeNew{pair_type}Pairs"]
+                if row[f"offeredNew{pair_type}PairsDelta"] != alternative - normal:
+                    raise ValueError(f"{location}: inconsistent offered {pair_type} pairs")
+            if not row["offers"] and any(row[metric] for metric in OFFER_METRICS):
+                raise ValueError(f"{location}: offer metrics without offers")
         runs[key] = row
 
     if not runs:
@@ -132,6 +150,20 @@ def summarize(after, before=None):
             delta = "n/a" if original is None or current is None else f"{current - original:+.6g}"
             print(scenario, strategy, len(pairs), metric, format_mean(original),
                   format_mean(current), delta, sep="\t")
+        for metric in OFFER_METRICS:
+            references, current_rows = zip(*pairs)
+            totals = []
+            for rows in (references, current_rows):
+                present = [metric in row for row in rows]
+                if any(present) and not all(present):
+                    raise ValueError(f"{scenario} {strategy}: missing {metric} in matched runs")
+                totals.append(sum(row[metric] for row in rows) if all(present) else None)
+            original, current = totals
+            if original is None and current is None:
+                continue
+            delta = "n/a" if original is None or current is None else f"{current - original:+d}"
+            print(scenario, strategy, len(pairs), f"{metric} (sum)",
+                  format_mean(original), format_mean(current), delta, sep="\t")
         rests = Counter()
         for _, row in pairs:
             rests.update(row["additionalRestsByPlayer"])

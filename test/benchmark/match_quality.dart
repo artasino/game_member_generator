@@ -18,6 +18,7 @@ import 'package:game_member_generator/domain/services/match_generation_planner.d
 import 'package:game_member_generator/domain/services/match_making_service.dart';
 import 'package:game_member_generator/domain/services/player_stats_calculator.dart';
 
+import 'alternative_quality.dart';
 import 'round_quality.dart';
 import 'score_trials.dart';
 import 'validate_round.dart';
@@ -210,6 +211,7 @@ enum _Strategy {
 Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
   final history = <Session>[];
   final quality = RoundQuality();
+  final alternativeQuality = AlternativeQuality();
   final watch = Stopwatch();
   var fingerprint = 0;
   var offers = 0;
@@ -330,6 +332,13 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
       }
     }
     watch.stop();
+    if (alternative != null) {
+      alternativeQuality.offer(
+        normal: options.normal.result.games,
+        alternative: alternative.option.result.games,
+        additionalConsecutiveRests: alternative.additionalRests.length,
+      );
+    }
     final session = Session(round, plan.result.games,
         restingPlayers: plan.result.restingPlayers,
         childcarePlayerIds: plan.childcareIds);
@@ -385,6 +394,9 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
       }
     }
     quality.add(session, roster);
+    if (_strategyFilter.isNotEmpty) {
+      alternativeQuality.addPlayedRound(session.games);
+    }
     for (final game in session.games) {
       counts.update(game.type.name, (n) => n + 1, ifAbsent: () => 1);
     }
@@ -406,6 +418,7 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
       'strategy': strategy.name,
       'offers': offers,
       'acceptedOffers': acceptedOffers,
+      ...alternativeQuality.report(),
       'additionalRestEvents':
           additionalRestsByPlayer.values.fold<int>(0, (a, b) => a + b),
       'additionalRestsByPlayer': additionalRestsByPlayer,

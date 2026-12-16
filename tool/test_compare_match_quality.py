@@ -193,14 +193,39 @@ class QualityComparisonTest(unittest.TestCase):
         self.set_same_court_quality()
         self.after['odd', 11]['femaleSameCourtMinPlayerCoverage'] -= 0.12
         self.after['odd', 23]['femaleSameCourtMinPlayerCoverage'] += 0.12
-        self.after['odd', 11]['appearanceMeanAbsoluteDeviation'] += 0.01
+        self.after['odd', 11]['constrainedAppearanceDeviation'] += 0.01
         for row in self.after.values():
             row['maleSameCourtCoverageAt10'] -= 0.04
             row['femaleSameCourtCoverageAt10'] += 0.04
         errors = quality_regressions(self.before, self.after, combined=True)
         self.assertTrue(any('femaleSameCourtMinPlayerCoverage: seed 11' in e for e in errors))
-        self.assertTrue(any('appearanceMeanAbsoluteDeviation' in e for e in errors))
+        self.assertTrue(any('constrainedAppearanceDeviation' in e for e in errors))
         self.assertTrue(any('all scenarios maleSameCourtCoverageAt10' in e for e in errors))
+
+    def test_combined_detects_concentration_and_local_coverage_loss(self):
+        before = read_runs(BASELINE.with_name("baseline-2000.jsonl"))
+        for row in before.values():
+            row["teammateSlotCoverageBottomDecile"] = 0.8
+        after = deepcopy(before)
+        for (scenario, _), row in after.items():
+            if scenario == "odd":
+                row["femaleSameCourtCoverageAt10"] -= 0.08
+        row = after["odd", 11]
+        row["peakNonfixedTeammateCount"] = 20
+        row["consecutiveOpponentRepeats"] = 100
+        row["sameGenderSlotCoverageBottomDecileAt10"] = 0
+        row["teammateSlotCoverageBottomDecile"] = 0.65
+        errors = quality_regressions(before, after, combined=True)
+        for metric in ("femaleSameCourtCoverageAt10", "peakNonfixedTeammateCount",
+                       "consecutiveOpponentRepeats", "sameGenderSlotCoverageBottomDecileAt10",
+                       "teammateSlotCoverageBottomDecile"):
+            self.assertTrue(any(f"odd {metric}:" in e for e in errors), errors)
+
+    def test_combined_reports_raw_attendance_and_spread_without_blocking(self):
+        self.after["odd", 11].update(genderAppearanceGap=5,
+                                     appearanceMeanAbsoluteDeviation=3,
+                                     maleSameCourtCountSpread=20)
+        self.assertEqual(quality_regressions(self.before, self.after, combined=True), [])
 
     def test_mean_thresholds_allow_equality(self):
         changes = {
