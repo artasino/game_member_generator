@@ -62,7 +62,7 @@ class _ShuttleHistoryDialogState extends State<ShuttleHistoryDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('消費履歴',
+      title: const Text('シャトル消費履歴',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
       contentPadding: EdgeInsets.zero,
       content: SizedBox(
@@ -81,8 +81,15 @@ class _ShuttleHistoryDialogState extends State<ShuttleHistoryDialog> {
                   final history = snapshot.data ?? [];
                   if (history.isEmpty) {
                     return const Center(
-                      child: Text('記録はまだありません',
-                          style: TextStyle(color: AppColors.muted)),
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text(
+                          '記録はまだありません。\n'
+                          '費用計算の「精算」で、シャトルの使用を記録すると残ります。',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: AppColors.muted, height: 1.6),
+                        ),
+                      ),
                     );
                   }
                   // 箱には入れず、線で区切った行として並べる。

@@ -22,6 +22,14 @@ import '../widgets/common_widgets.dart';
 import '../widgets/shuttle_history_dialog.dart';
 import '../widgets/shuttle_stock_dialog.dart';
 
+/// 金額を「¥3,000」の形にする。桁区切りがあると離れても読み違えにくい。
+String yen(num value) {
+  final digits = value.round().abs().toString();
+  final grouped =
+      digits.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (match) => ',');
+  return '${value.round() < 0 ? '-' : ''}¥$grouped';
+}
+
 class ShuttleCalculationScreen extends StatefulWidget {
   final ShuttleUsageRepository shuttleRepository;
   final ShuttleStockRepository stockRepository;
@@ -319,7 +327,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                     value: 'stock',
                     child: ListTile(
                       leading: Icon(Icons.inventory_2_outlined),
-                      title: Text('在庫管理'),
+                      title: Text('シャトル在庫'),
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),
@@ -327,7 +335,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                     value: 'history',
                     child: ListTile(
                       leading: Icon(Icons.history),
-                      title: Text('履歴'),
+                      title: Text('シャトル消費履歴'),
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),
@@ -473,18 +481,17 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
         ? Wrap(
             spacing: AppSpacing.lg,
             children: [
-              amount('男子', '¥${settlement.maleCollection}', AppColors.male),
-              amount('女子', '¥${settlement.femaleCollection}', AppColors.female),
+              amount('男子', yen(settlement.maleCollection), AppColors.male),
+              amount('女子', yen(settlement.femaleCollection), AppColors.female),
             ],
           )
-        : amount('ひとり', '¥${settlement.maleCollection}', AppColors.text);
+        : amount('ひとり', yen(settlement.maleCollection), AppColors.text);
 
     final totalLine = Text.rich(
       TextSpan(children: [
         const TextSpan(text: '合計 '),
         TextSpan(
-            text: '¥${totalAmount.toStringAsFixed(0)}',
-            style: TextStyle(fontFamily: numberFont)),
+            text: yen(totalAmount), style: TextStyle(fontFamily: numberFont)),
         TextSpan(text: '（${activePlayers.length}人）'),
       ]),
       style: const TextStyle(
@@ -518,7 +525,25 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                       ],
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    totalLine,
+                    Row(
+                      children: [
+                        Expanded(child: totalLine),
+                        // 集める額と出費の差。精算を開かなくても分かるようにする。
+                        if (settlement.balance != 0)
+                          Text(
+                            settlement.balance > 0
+                                ? '余り ${yen(settlement.balance)}'
+                                : '不足 ${yen(-settlement.balance)}',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: settlement.balance > 0
+                                  ? AppColors.positive
+                                  : AppColors.danger,
+                            ),
+                          ),
+                      ],
+                    ),
                     if (settlement.unallocatedEntries.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: AppSpacing.xs),
@@ -574,7 +599,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    '¥${entry.total.toStringAsFixed(0)}',
+                    yen(entry.total),
                     style: TextStyle(
                       fontFamily: AppFonts.of(context).number,
                       fontSize: 22,
@@ -614,7 +639,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
         if (_entries.isNotEmpty)
           FilledButton(
             onPressed: () => _showSettlementSheet(totalAmount, activePlayers),
-            child: const Text('支払調整'),
+            child: const Text('精算'),
           ),
       ],
     );
@@ -662,11 +687,10 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
             _manualFemaleCollection = f;
           });
         },
-        onConfirm: () async {
-          final saved = await _saveRecord();
-          if (saved && context.mounted) {
-            Navigator.pop(context);
-          }
+        // 結果の知らせが下に隠れないよう、閉じてから記録する。
+        onConfirm: () {
+          Navigator.pop(context);
+          _saveRecord();
         },
       ),
     );
@@ -718,9 +742,25 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                     ),
                     if (index != null)
                       IconButton(
+                        tooltip: '削除',
                         onPressed: () {
+                          final removed = _entries[index];
                           setState(() => _entries.removeAt(index));
                           Navigator.pop(context);
+                          ScaffoldMessenger.of(this.context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(SnackBar(
+                              content: Text('「${removed.name}」を削除しました'),
+                              action: SnackBarAction(
+                                label: '元に戻す',
+                                onPressed: () {
+                                  if (!mounted) return;
+                                  setState(() => _entries.insert(
+                                      index.clamp(0, _entries.length),
+                                      removed));
+                                },
+                              ),
+                            ));
                         },
                         icon: const Icon(
                           Icons.delete_outline,
@@ -729,6 +769,84 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                       ),
                   ],
                 ),
+                const SizedBox(height: 16),
+                if (entry.type == ExpenseType.shuttle) ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: _modalTextField(
+                          key: ValueKey(('unitPrice', stockRevision)),
+                          // 新しく追加するときは、最初の数字の欄にすぐ入力できるようにする。
+                          autofocus: isAdding && entry.unitPrice <= 0,
+                          label: '単価',
+                          suffix: '円',
+                          initialValue: entry.unitPrice > 0
+                              ? entry.unitPrice.toStringAsFixed(0)
+                              : '',
+                          onChanged: (v) => update(
+                            () => entry.unitPrice = double.tryParse(v) ?? 0,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        flex: 2,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: SegmentedButton<bool>(
+                            segments: const [
+                              ButtonSegment(value: true, label: Text('ダース')),
+                              ButtonSegment(value: false, label: Text('個')),
+                            ],
+                            selected: {entry.isPerDozen},
+                            onSelectionChanged: (v) =>
+                                update(() => entry.isPerDozen = v.first),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _modalTextField(
+                    autofocus: isAdding && entry.unitPrice > 0,
+                    label: '使用数',
+                    suffix: '個',
+                    initialValue: entry.shuttleCount > 0
+                        ? entry.shuttleCount.toString()
+                        : '',
+                    onChanged: (v) =>
+                        update(() => entry.shuttleCount = int.tryParse(v) ?? 0),
+                  ),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: TextButton(
+                      child: const Text('在庫から単価を読み込む'),
+                      onPressed: () async {
+                        final s = await _pickStock();
+                        if (s == null || !context.mounted || !mounted) return;
+                        update(() {
+                          stockRevision++;
+                          entry.name = s.name;
+                          entry.unitPrice = s.unitPrice;
+                          entry.isPerDozen = s.isPerDozen;
+                          entry.payerId = s.payerId;
+                        });
+                      },
+                    ),
+                  ),
+                ] else ...[
+                  _modalTextField(
+                    autofocus: isAdding,
+                    label: '金額',
+                    suffix: '円',
+                    initialValue:
+                        entry.amount > 0 ? entry.amount.toStringAsFixed(0) : '',
+                    onChanged: (v) =>
+                        update(() => entry.amount = double.tryParse(v) ?? 0),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 TextFormField(
                   key: ValueKey(('name', stockRevision)),
@@ -785,79 +903,6 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                if (entry.type == ExpenseType.shuttle) ...[
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: _modalTextField(
-                          key: ValueKey(('unitPrice', stockRevision)),
-                          label: '単価',
-                          suffix: '円',
-                          initialValue: entry.unitPrice > 0
-                              ? entry.unitPrice.toStringAsFixed(0)
-                              : '',
-                          onChanged: (v) => update(
-                            () => entry.unitPrice = double.tryParse(v) ?? 0,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        flex: 2,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: SegmentedButton<bool>(
-                            segments: const [
-                              ButtonSegment(value: true, label: Text('ダース')),
-                              ButtonSegment(value: false, label: Text('個')),
-                            ],
-                            selected: {entry.isPerDozen},
-                            onSelectionChanged: (v) =>
-                                update(() => entry.isPerDozen = v.first),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  _modalTextField(
-                    label: '使用数',
-                    suffix: '個',
-                    initialValue: entry.shuttleCount > 0
-                        ? entry.shuttleCount.toString()
-                        : '',
-                    onChanged: (v) =>
-                        update(() => entry.shuttleCount = int.tryParse(v) ?? 0),
-                  ),
-                  const SizedBox(height: 8),
-                  Center(
-                    child: TextButton(
-                      child: const Text('在庫から単価を読み込む'),
-                      onPressed: () async {
-                        final s = await _pickStock();
-                        if (s == null || !context.mounted || !mounted) return;
-                        update(() {
-                          stockRevision++;
-                          entry.name = s.name;
-                          entry.unitPrice = s.unitPrice;
-                          entry.isPerDozen = s.isPerDozen;
-                          entry.payerId = s.payerId;
-                        });
-                      },
-                    ),
-                  ),
-                ] else ...[
-                  _modalTextField(
-                    label: '金額',
-                    suffix: '円',
-                    initialValue:
-                        entry.amount > 0 ? entry.amount.toStringAsFixed(0) : '',
-                    onChanged: (v) =>
-                        update(() => entry.amount = double.tryParse(v) ?? 0),
-                  ),
-                ],
                 if (_useGenderSplit) ...[
                   const SizedBox(height: 20),
                   const Text(
@@ -905,6 +950,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
 
   Widget _modalTextField({
     Key? key,
+    bool autofocus = false,
     required String label,
     required String suffix,
     required String initialValue,
@@ -912,6 +958,7 @@ class ShuttleCalculationPageState extends State<ShuttleCalculationScreen> {
   }) {
     return TextFormField(
       key: key,
+      autofocus: autofocus,
       initialValue: initialValue,
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -981,7 +1028,7 @@ class _SettlementSheetState extends State<_SettlementSheet> {
         children: [
           Row(
             children: [
-              Text('支払調整',
+              Text('精算',
                   style: theme.textTheme.headlineSmall
                       ?.copyWith(fontWeight: FontWeight.w900)),
               const Spacer(),
@@ -1007,14 +1054,13 @@ class _SettlementSheetState extends State<_SettlementSheet> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                     child: Text(
-                      '未配分の費用 ¥${settlement.unallocatedAmount.toStringAsFixed(0)}',
+                      '未配分の費用 ${yen(settlement.unallocatedAmount)}',
                       style: theme.textTheme.titleSmall,
                     ),
                   ),
                   for (final entry in settlement.unallocatedEntries)
                     ListTile(
-                      title: Text(
-                          '${entry.name} ¥${entry.total.toStringAsFixed(0)}'),
+                      title: Text('${entry.name} ${yen(entry.total)}'),
                       subtitle: Text(
                         !widget.useGenderSplit ||
                                 entry.target == SplitTarget.all
@@ -1058,29 +1104,45 @@ class _SettlementSheetState extends State<_SettlementSheet> {
           ],
           const SizedBox(height: 32),
           _buildPayerList(settlement.payerTotals),
-          const SizedBox(height: 40),
-          SizedBox(
-            width: double.infinity,
-            height: 54,
-            child: FilledButton(
-              onPressed: widget.onConfirm,
-              child: const Text('支払確定・記録を保存',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          // シャトルの使用数があるときだけ、消費の記録を残せる。
+          if (_shuttleCount > 0) ...[
+            const SizedBox(height: 40),
+            SizedBox(
+              width: double.infinity,
+              height: 54,
+              child: FilledButton(
+                onPressed: widget.onConfirm,
+                child: Text('シャトル$_shuttleCount個の使用を記録',
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
             ),
-          ),
+            const SizedBox(height: 4),
+            Center(
+              child: Text(
+                '「シャトル消費履歴」に残ります',
+                style:
+                    theme.textTheme.bodySmall?.copyWith(color: AppColors.muted),
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
+
+  int get _shuttleCount => widget.entries
+      .where((e) => e.type == ExpenseType.shuttle)
+      .fold(0, (sum, e) => sum + e.shuttleCount);
 
   Widget _buildSummaryCard(
       ThemeData theme, double total, int collection, double balance) {
     // 箱には入れず、行と線1本で見せる。
     return Column(
       children: [
-        _summaryRow('合計出費', '¥${total.toStringAsFixed(0)}', AppColors.text),
+        _summaryRow('出費の合計', yen(total), AppColors.text),
         const SizedBox(height: 8),
-        _summaryRow('徴収総額', '¥$collection', AppColors.text),
+        _summaryRow('集める額', yen(collection), AppColors.text),
         const Divider(height: 24),
         // 集めた額と出費の差を「余り」「不足」と言い切って出す。
         Row(
@@ -1095,9 +1157,9 @@ class _SettlementSheetState extends State<_SettlementSheet> {
                 style: const TextStyle(fontWeight: FontWeight.bold)),
             Text(
               balance > 0
-                  ? '+¥${balance.toStringAsFixed(0)}'
+                  ? '+${yen(balance)}'
                   : balance < 0
-                      ? '-¥${(-balance).toStringAsFixed(0)}'
+                      ? yen(balance)
                       : '¥0',
               style: TextStyle(
                   fontFamily: AppFonts.of(context).number,
@@ -1154,7 +1216,7 @@ class _SettlementSheetState extends State<_SettlementSheet> {
                         fontWeight: FontWeight.bold,
                         color: color)),
                 const SizedBox(height: 2),
-                Text('算定額 ¥$suggested',
+                Text('割り勘 ${yen(suggested)}',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: AppColors.text,
                         )),
@@ -1193,7 +1255,7 @@ class _SettlementSheetState extends State<_SettlementSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('支払人ごとの立替額',
+        const Text('立て替えた人に渡す額',
             style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
@@ -1204,9 +1266,11 @@ class _SettlementSheetState extends State<_SettlementSheet> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(e.key,
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
-                  Text('¥${e.value.toStringAsFixed(0)}',
+                  Text(e.key == '未設定' ? '支払った人が未設定' : e.key,
+                      style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: e.key == '未設定' ? AppColors.muted : null)),
+                  Text(yen(e.value),
                       style: TextStyle(
                           fontFamily: AppFonts.of(context).number,
                           fontSize: 16,
