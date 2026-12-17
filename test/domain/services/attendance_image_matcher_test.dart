@@ -17,9 +17,9 @@ Player member(String name,
     );
 
 /// 参加表のスクリーンショットを、アプリと同じ2通りの読み方で読んだ結果。
-List<List<List<OcrWord>>> fixture() {
-  final json = jsonDecode(
-      File('test/fixtures/attendance_ocr_passes.json').readAsStringSync());
+List<List<List<OcrWord>>> fixture(
+    [String file = 'test/fixtures/attendance_ocr_passes.json']) {
+  final json = jsonDecode(File(file).readAsStringSync());
   return [
     for (final pass in json as List)
       [
@@ -187,6 +187,108 @@ void main() {
       final result = matcher.match(passes, [member('とも')]);
       expect(found(result), ['とも']);
       expect(result.unmatchedNames, isEmpty);
+    });
+  });
+
+  group('背景の割合がわかるとき', () {
+    // 丸い写真の下に名前が並ぶ参加一覧（架空の11人）を、ブラウザで今の
+    // 読み方（日本語のデータだけ）で読んだ結果。写真の上の「GO!」「TEAM」も
+    // 読んでいる。
+    test('写真の上の文字を除いて、11人の名前だけを出す', () {
+      final result = matcher
+          .match(fixture('test/fixtures/attendance_ocr_photos.json'), []);
+      expect(result.unmatchedNames, [
+        'Haruto Kato', '山本健太', 'rei', 'みさき', 'Tomoya U', //
+        '西川和也', 'Ken', '大森さくら', 'ゆうと', 'Yuki S',
+        '高橋美咲',
+      ]);
+    });
+
+    test('漢字2文字や英字の名前でも見つける', () {
+      final players = [
+        member('健太'),
+        member('rei'),
+        member('みさき'),
+        member('Tomoya', aliases: ['Tomoya U']),
+        member('西川'),
+        member('大森', aliases: ['大森 さくら']),
+        member('美咲'),
+      ];
+      final result = matcher.match(
+          fixture('test/fixtures/attendance_ocr_photos.json'), players);
+      expect(result.matches.map((m) => m.player.name).toSet(),
+          players.map((p) => p.name).toSet());
+    });
+
+    OcrWord word(String text, double left, double top,
+            {double plain = 0.6, double confidence = 90}) =>
+        OcrWord(text,
+            confidence: confidence,
+            left: left,
+            top: top,
+            right: left + 30.0 * text.length,
+            bottom: top + 30,
+            plain: plain);
+
+    test('写真の上の文字は、名前として出さない', () {
+      final result = matcher.match([
+        [
+          [
+            word('WINNERS', 0, 0, plain: 0.1),
+            word('HEBER', 300, 0, plain: 0.2)
+          ],
+          [word('大森', 0, 100), word('西川', 200, 100)],
+        ]
+      ], [
+        member('晴直')
+      ]);
+      expect(result.unmatchedNames, ['大森', '西川']);
+    });
+
+    test('最後の行に1人だけの名前も出す', () {
+      final result = matcher.match([
+        [
+          [word('大森', 0, 0), word('西川', 200, 0)],
+          [word('東山', 0, 100)],
+        ]
+      ], [
+        member('晴直')
+      ]);
+      expect(result.unmatchedNames, ['大森', '西川', '東山']);
+    });
+
+    test('文字の高さほど空いていれば、長い名前どうしでも分ける', () {
+      // 「とも（相」と「もりたにこ」は、高さ30に対して34しか空いていない。
+      final result = matcher.match([
+        [
+          [
+            word('とも', 0, 0),
+            word('（', 64, 0),
+            word('相', 90, 0),
+            word('もりたにこ', 154, 0),
+          ],
+        ]
+      ], [
+        member('晴直')
+      ]);
+      expect(result.unmatchedNames, ['とも（相', 'もりたにこ']);
+    });
+
+    test('1人が名前の頭で2つの名前に当たるときは、決めずに選んでもらう', () {
+      final result = matcher.match([
+        [
+          [
+            word('篠田', 0, 0),
+            word('健太', 64, 0),
+            word('篠田', 300, 0),
+            word('菜南', 364, 0)
+          ],
+        ]
+      ], [
+        member('篠田')
+      ]);
+      expect(result.matches, isEmpty);
+      expect(result.unmatchedNames, ['篠田健太', '篠田菜南']);
     });
   });
 
