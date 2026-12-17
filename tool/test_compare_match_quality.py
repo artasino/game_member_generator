@@ -48,6 +48,8 @@ class QualityComparisonTest(unittest.TestCase):
     def test_opportunity_metrics_are_optional_for_old_logs(self):
         for row in self.after.values():
             row.update(consecutiveRestFloor=0,
+                       consecutiveWaitsIncludingChildcare=row["consecutiveRestEvents"],
+                       longestWaitIncludingChildcare=row["maxRestStreak"],
                        consecutiveRestAboveFloor=row["consecutiveRestEvents"],
                        sameGenderPersonalAucPlayers=8,
                        sameGenderPersonalAucBottomDecile=0.5)

@@ -31,6 +31,7 @@ REPEAT_LIMITS = {
     "consecutiveOpponentRepeats": (3, 6),
 }
 REPEAT_METRICS = set(REPEAT_LIMITS)
+WAIT_METRICS = ("consecutiveWaitsIncludingChildcare", "longestWaitIncludingChildcare")
 OPPORTUNITY_METRICS = (
     "consecutiveRestFloor", "consecutiveRestAboveFloor",
     "sameGenderPersonalAucPlayers", "sameGenderPersonalAucBottomDecile",
@@ -171,6 +172,8 @@ def matched_groups(before, after):
             extra.difference_update(OVERLAP_METRICS)
         if extra.issuperset(OPPORTUNITY_METRICS):
             extra.difference_update(OPPORTUNITY_METRICS)
+        if extra.issuperset(WAIT_METRICS):
+            extra.difference_update(WAIT_METRICS)
         accepted_extensions = (
             set(),
             SAME_COURT_METRICS,
