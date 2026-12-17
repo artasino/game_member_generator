@@ -111,9 +111,6 @@ class AppBadge extends StatelessWidget {
 class GenderTheme {
   static Color getColor(Gender gender) =>
       gender == Gender.male ? AppColors.male : AppColors.female;
-
-  static IconData getIcon(Gender gender) =>
-      gender == Gender.male ? Icons.male : Icons.female;
 }
 
 /// ダイアログなどで使用する統一されたアクションボタン

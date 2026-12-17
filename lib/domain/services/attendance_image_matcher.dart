@@ -42,13 +42,10 @@ class OcrWord {
 class AttendanceMatch {
   final Player player;
 
-  /// 画像から読んだ、そのメンバーに当たる文字。
-  final String readText;
-
   /// 登録名・よみがな・別名のうち、どれで見つかったか。
   final String matchedName;
 
-  const AttendanceMatch(this.player, this.readText, this.matchedName);
+  const AttendanceMatch(this.player, this.matchedName);
 }
 
 class AttendanceMatchResult {
@@ -120,8 +117,6 @@ class AttendanceImageMatcher {
       matchedIds.add(candidate.player.id);
       matches.add(AttendanceMatch(
         candidate.player,
-        candidate.source.text
-            .substring(candidate.window.start, candidate.window.end),
         candidate.name,
       ));
     }
