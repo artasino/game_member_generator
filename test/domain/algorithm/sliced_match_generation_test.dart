@@ -22,10 +22,15 @@ List<List<String>> _layout(List<Game> games) => [
         ],
     ];
 
-BalancedMatchAlgorithm _algorithm(int seed) => BalancedMatchAlgorithm(
+BalancedMatchAlgorithm _algorithm(
+  int seed, {
+  Duration sliceBudget = StochasticCourtAssignmentAlgorithm.defaultSliceBudget,
+}) =>
+    BalancedMatchAlgorithm(
       courtAssignmentAlgorithm: StochasticCourtAssignmentAlgorithm(
         gameEvaluator: GameEvaluator(),
         seed: seed,
+        sliceBudget: sliceBudget,
       ),
     );
 
@@ -64,19 +69,41 @@ void main() {
     for (final seed in [3, 17, 42]) {
       final sync =
           _algorithm(seed).generateMatches(matchTypes: types, playerPool: pool);
+      // 毎回区切っても、乱数の使い方が変わらず同じ結果になる。
       var pauses = 0;
-      final sliced = await _algorithm(seed).generateMatchesInSlices(
+      final sliced = await _algorithm(seed, sliceBudget: Duration.zero)
+          .generateMatchesInSlices(
         matchTypes: types,
         playerPool: pool,
         pause: () async => pauses++,
       );
 
       expect(_layout(sliced), _layout(sync), reason: 'seed $seed');
-      expect(
-        pauses,
-        AppConfig.loopCount ~/
-            StochasticCourtAssignmentAlgorithm.sliceIterations,
+      // 最後の1回のあとは区切らない。
+      expect(pauses, AppConfig.loopCount - 1);
+    }
+  });
+
+  test('sliced generation pauses only after the time budget runs out',
+      () async {
+    final originalBudget = AppConfig.loopCount;
+    AppConfig.loopCount = 1000;
+    addTearDown(() => AppConfig.loopCount = originalBudget);
+
+    // 区切るまでの時間を長くすると、一度も止まらずに同じ結果を出す。
+    for (final seed in [3, 17]) {
+      final sync =
+          _algorithm(seed).generateMatches(matchTypes: types, playerPool: pool);
+      var pauses = 0;
+      final sliced =
+          await _algorithm(seed, sliceBudget: const Duration(hours: 1))
+              .generateMatchesInSlices(
+        matchTypes: types,
+        playerPool: pool,
+        pause: () async => pauses++,
       );
+      expect(_layout(sliced), _layout(sync), reason: 'seed $seed');
+      expect(pauses, 0);
     }
   });
 }

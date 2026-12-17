@@ -16,14 +16,21 @@ class StochasticCourtAssignmentAlgorithm
     implements SlicedCourtAssignmentAlgorithm {
   static const _maxEqualPositionSwaps = 8;
 
-  /// [searchBestAssignmentInSlices] で [pause] を挟む間隔（探索の繰り返し回数）。
-  static const sliceIterations = 100;
+  /// [searchBestAssignmentInSlices] で [pause] を挟むまでに続けて計算する時間。
+  ///
+  /// 回数で区切ると、速い端末では計算よりも [pause] の待ち時間のほうが長くなる
+  /// （ブラウザでは1回の待ちが十数ミリ秒かかる）。時間で区切り、画面の更新は
+  /// 2フレームに1回程度にとどめる。
+  static const defaultSliceBudget = Duration(milliseconds: 30);
 
   final GameEvaluator gameEvaluator;
 
   final int? seed;
 
   final int? iterationBudget;
+
+  /// [defaultSliceBudget] を参照。
+  final Duration sliceBudget;
 
   /// Observes candidates when running the opt-in debug benchmark.
   final void Function(SessionScore, double, Map<String, double> Function())?
@@ -34,6 +41,7 @@ class StochasticCourtAssignmentAlgorithm
     this.seed,
     this.iterationBudget,
     this.onDebugScore,
+    this.sliceBudget = defaultSliceBudget,
   });
 
   @override
@@ -94,9 +102,13 @@ class StochasticCourtAssignmentAlgorithm
       previousFemaleSelections: previousFemaleSelections,
     );
     // 乱数の使い方は同期版と同じなので、同じ seed なら結果も同じになる。
+    final slice = Stopwatch()..start();
     for (var i = 0; i < search.loopCount; i++) {
       search.step(i);
-      if ((i + 1) % sliceIterations == 0) await pause();
+      if (slice.elapsed >= sliceBudget && i + 1 < search.loopCount) {
+        await pause();
+        slice.reset();
+      }
     }
     return _finish(search);
   }
