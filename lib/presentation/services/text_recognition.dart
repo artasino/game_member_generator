@@ -6,7 +6,7 @@ import 'text_recognition/stub.dart'
     if (dart.library.js_interop) 'text_recognition/web.dart' as platform;
 
 /// 画像の文字を端末の中で読む（Web 版のみ。Tesseract.js を使う）。
-/// 初めて使うときに、文字認識の部品と日本語・英語のデータ（約8MB）を
+/// 初めて使うときに、文字認識の部品と日本語のデータ（合わせて約6MB）を
 /// 読み込む。2回目からはブラウザに保存したものを使う。画像は外に送らない。
 class TextRecognition {
   const TextRecognition();
