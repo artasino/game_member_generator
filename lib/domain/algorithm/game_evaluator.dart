@@ -39,14 +39,15 @@ class GameEvaluator {
     List<Set<String>> previousFemaleSelections = const [],
   }) {
     final selected = [...selectedMales, ...selectedFemales];
+    final requiredMen = matchTypes.requiredPlayerCount(isMale: true);
+    final requiredWomen = matchTypes.requiredPlayerCount(isMale: false);
     if (AutomaticMatchConstraints.rosterError(
               selected.map((p) => p.player),
               matchTypes.length,
             ) !=
             null ||
-        selectedMales.length < matchTypes.requiredPlayerCount(isMale: true) ||
-        selectedFemales.length <
-            matchTypes.requiredPlayerCount(isMale: false)) {
+        selectedMales.length < requiredMen ||
+        selectedFemales.length < requiredWomen) {
       return SessionScore(double.infinity, const []);
     }
 
@@ -77,44 +78,17 @@ class GameEvaluator {
       benchFemales,
       strongRestThreshold: restThreshold,
     );
-    score += calculateSessionsFromLastRestPenalty(
-        [...selectedMales, ...selectedFemales]);
+    score += calculateSessionsFromLastRestPenalty(selected);
 
-    // 3. 試合構成の最適化とペナルティ
     final bestGames = <Game>[];
-    int maleOffset = 0;
-    int femaleOffset = 0;
-
-    // FD枠のプレイヤーをまとめて取得し、固定シードでシャッフルして男女をランダムに混ぜる
-    final flexPlayers = [
-      ...selectedMales.skip(matchTypes
-          .where((t) => t != MatchType.fixedDoubles)
-          .fold(0, (sum, t) => sum + t.requiredMaleCount)),
-      ...selectedFemales.skip(matchTypes
-          .where((t) => t != MatchType.fixedDoubles)
-          .fold(0, (sum, t) => sum + t.requiredFemaleCount)),
-    ];
-    flexPlayers.shuffle(Random(42));
-    int flexOffset = 0;
-
-    final courtsByType = <MatchType, List<List<PlayerWithStats>>>{};
-    for (final type in matchTypes) {
-      final List<PlayerWithStats> roster;
-      if (type == MatchType.fixedDoubles) {
-        roster = flexPlayers.skip(flexOffset).take(4).toList();
-        flexOffset += 4;
-      } else {
-        roster = [
-          ...selectedMales.skip(maleOffset).take(type.requiredMaleCount),
-          ...selectedFemales.skip(femaleOffset).take(type.requiredFemaleCount),
-        ];
-        maleOffset += type.requiredMaleCount;
-        femaleOffset += type.requiredFemaleCount;
-      }
-      (courtsByType[type] ??= []).add(roster);
-    }
-    _bringSelectedPartnersIntoMixed(courtsByType);
-    for (final gameScore in _assignTeams(matchTypes, courtsByType)) {
+    final rosters = _courtRosters(
+        matchTypes, selectedMales, selectedFemales, requiredMen, requiredWomen);
+    final hasPartners = selected.any((p) =>
+        p.player.sameGenderPartnerId != null ||
+        p.player.mixedPartnerId != null);
+    if (hasPartners) _arrangeFixedPairs(matchTypes, rosters);
+    for (var i = 0; i < matchTypes.length; i++) {
+      final gameScore = _cachedCourtScore(matchTypes[i], rosters[i]);
       if (gameScore.game.type == MatchType.fixedDoubles) {
         score += PenaltyWeights.typeImbalance * 2;
       }
@@ -123,6 +97,57 @@ class GameEvaluator {
     }
 
     return SessionScore(score, bestGames);
+  }
+
+  // FDだけが種目別の必要人数に含まれない残りの選手を使う。
+  List<List<PlayerWithStats>> _courtRosters(
+      List<MatchType> types,
+      List<PlayerWithStats> men,
+      List<PlayerWithStats> women,
+      int requiredMen,
+      int requiredWomen) {
+    var maleOffset = 0;
+    var femaleOffset = 0;
+    var flexOffset = 0;
+    late final flex = [...men.skip(requiredMen), ...women.skip(requiredWomen)]
+      ..shuffle(Random(42));
+    final rosters = <List<PlayerWithStats>>[];
+    for (final type in types) {
+      if (type == MatchType.fixedDoubles) {
+        rosters.add(flex.sublist(flexOffset, flexOffset + 4));
+        flexOffset += 4;
+      } else {
+        rosters.add([
+          for (var i = 0; i < type.requiredMaleCount; i++) men[maleOffset + i],
+          for (var i = 0; i < type.requiredFemaleCount; i++)
+            women[femaleOffset + i],
+        ]);
+        maleOffset += type.requiredMaleCount;
+        femaleOffset += type.requiredFemaleCount;
+      }
+    }
+    return rosters;
+  }
+
+  // 種目ごとに固定ペアを調整し、元のコート順に戻す。
+  void _arrangeFixedPairs(
+    List<MatchType> types,
+    List<List<PlayerWithStats>> rosters, [
+    Set<String> preferredMixedIds = const {},
+  ]) {
+    final byType = <MatchType, List<List<PlayerWithStats>>>{};
+    for (var i = 0; i < types.length; i++) {
+      (byType[types[i]] ??= []).add(rosters[i]);
+    }
+    _bringSelectedPartnersIntoMixed(byType, preferredMixedIds);
+    final arranged = {
+      for (final entry in byType.entries)
+        entry.key: _keepFixedPairsOnSameCourt(entry.key, entry.value).iterator,
+    };
+    for (var i = 0; i < types.length; i++) {
+      final courts = arranged[types[i]]!..moveNext();
+      rosters[i] = courts.current;
+    }
   }
 
   /// Assigns selected fixed pairs to mixed doubles after a roster change.
@@ -147,7 +172,8 @@ class GameEvaluator {
     }
     if (pairedIds.containsAll(preferredMixedIds)) return games;
 
-    final courtsByType = <MatchType, List<List<PlayerWithStats>>>{};
+    final types = games.map((game) => game.type).toList();
+    final rosters = <List<PlayerWithStats>>[];
     for (final game in games) {
       final roster = [
         stats[game.teamA.player1.id]!,
@@ -159,44 +185,24 @@ class GameEvaluator {
         roster.sort(
             (a, b) => a.player.gender.index.compareTo(b.player.gender.index));
       }
-      (courtsByType[game.type] ??= []).add(roster);
+      rosters.add(roster);
     }
-    _bringSelectedPartnersIntoMixed(courtsByType, preferredMixedIds);
+    _arrangeFixedPairs(types, rosters, preferredMixedIds);
     return [
-      for (final score in _assignTeams(
-        games.map((game) => game.type),
-        courtsByType,
-      ))
-        preferRecentPartnerVariety(score.game, stats),
+      for (var i = 0; i < types.length; i++)
+        preferRecentPartnerVariety(
+            _cachedCourtScore(types[i], rosters[i]).game, stats),
     ];
   }
 
-  Iterable<GameScore> _assignTeams(
-    Iterable<MatchType> matchTypes,
-    Map<MatchType, List<List<PlayerWithStats>>> courtsByType,
-  ) sync* {
-    final rosters = {
-      for (final entry in courtsByType.entries)
-        entry.key: _keepFixedPairsOnSameCourt(entry.key, entry.value).iterator,
-    };
-    for (final type in matchTypes) {
-      final courts = rosters[type]!..moveNext();
-      final roster = courts.current;
-      final cache = _courts;
-      if (cache == null) {
-        yield _scoreCourt(type, roster);
-        continue;
-      }
-      final key =
-          (type, roster[0].id, roster[1].id, roster[2].id, roster[3].id);
-      final previous = cache[key];
-      if (previous != null) {
-        yield previous;
-        continue;
-      }
-      if (cache.length >= 512) cache.clear();
-      yield cache[key] = _scoreCourt(type, roster);
-    }
+  GameScore _cachedCourtScore(MatchType type, List<PlayerWithStats> roster) {
+    final cache = _courts;
+    if (cache == null) return _scoreCourt(type, roster);
+    final key = (type, roster[0].id, roster[1].id, roster[2].id, roster[3].id);
+    final previous = cache[key];
+    if (previous != null) return previous;
+    if (cache.length >= 512) cache.clear();
+    return cache[key] = _scoreCourt(type, roster);
   }
 
   GameScore _scoreCourt(MatchType type, List<PlayerWithStats> roster) => type ==
@@ -366,10 +372,10 @@ class GameEvaluator {
     List<PlayerWithStats> selected,
     List<Set<String>> previousSelections,
   ) {
-    if (previousSelections.isEmpty) return 0;
-    final currentIds = selected.map((p) => p.player.id).toSet();
+    // rosterError で重複がないことを確認済み。
     for (final prev in previousSelections) {
-      if (prev.length == currentIds.length && prev.every(currentIds.contains)) {
+      if (prev.length == selected.length &&
+          selected.every((p) => prev.contains(p.id))) {
         return PenaltyWeights.identicalSelectionPenalty;
       }
     }

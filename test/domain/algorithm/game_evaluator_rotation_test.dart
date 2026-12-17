@@ -10,6 +10,46 @@ import 'package:game_member_generator/domain/entities/session.dart';
 import 'package:game_member_generator/domain/services/player_stats_calculator.dart';
 
 void main() {
+  test('固定相手が欠席していてもFDと混合のコート順・ペア・得点は変わらない', () {
+    const types = [
+      MatchType.fixedDoubles,
+      MatchType.mixedDoubles,
+      MatchType.fixedDoubles
+    ];
+    final players = [
+      ..._createMalePlayers(6),
+      for (var i = 0; i < 6; i++)
+        Player(id: 'f$i', name: 'F$i', yomigana: '', gender: Gender.female),
+    ];
+    evaluate(List<Player> roster) {
+      final pool =
+          PlayerStatsCalculator().buildPool(allPlayers: roster, sessions: []);
+      return GameEvaluator().evaluateSession(
+          matchTypes: types,
+          selectedMales: pool.males.all,
+          selectedFemales: pool.females.all,
+          benchMales: const [],
+          benchFemales: const []);
+    }
+
+    final plain = evaluate(players);
+    final absent = evaluate([
+      players.first.copyWith(mixedPartnerId: 'absent'),
+      ...players.skip(1),
+    ]);
+    expect(plain.games.map((game) => game.type), types);
+    expect(_selectedIds(plain.games), players.map((p) => p.id).toSet());
+    expect(absent.score, plain.score);
+    Object lineup(Game game) => (
+          game.type,
+          game.teamA.player1.id,
+          game.teamA.player2.id,
+          game.teamB.player1.id,
+          game.teamB.player2.id
+        );
+    expect(absent.games.map(lineup), plain.games.map(lineup));
+  });
+
   group('GameEvaluator rotation regression', () {
     test('12人男子で2コート/1コート交互: 同一8人固定と偶数巡固定メンバーを避ける', () {
       final players = _createMalePlayers(12);
