@@ -1,14 +1,9 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_member_generator/domain/entities/gender.dart';
 import 'package:game_member_generator/domain/entities/player.dart';
 import 'package:game_member_generator/domain/repository/player_repository/player_repository.dart';
 import 'package:game_member_generator/infrastructure/shared_preferences/shared_preferences_player_repository.dart';
-import 'package:game_member_generator/infrastructure/sqlite/database_helper.dart';
-import 'package:game_member_generator/infrastructure/sqlite/sqlite_player_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 Player player(String id, [String? partnerId]) => Player(
       id: id,
@@ -82,16 +77,5 @@ void main() {
       'b': null,
       'd': null
     });
-  });
-
-  test('SQLite player deletion clears incoming restrictions', () async {
-    final directory = await Directory.systemTemp.createTemp('gmg-players-');
-    addTearDown(() => directory.delete(recursive: true));
-    DatabaseHelper.initFfi();
-    await databaseFactory.setDatabasesPath(directory.path);
-    final db = await DatabaseHelper().database;
-    addTearDown(db.close);
-
-    await verifyDeletion(SqlitePlayerRepository());
   });
 }

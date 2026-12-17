@@ -5,7 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:game_member_generator/config/app_config.dart';
 import 'package:game_member_generator/infrastructure/persistence/app_repositories.dart';
-import 'infrastructure/persistence/repository_provider.dart';
+import 'infrastructure/persistence/repository_provider_web.dart';
 import 'presentation/di/app_scope.dart';
 import 'presentation/screens/main_navigation_screen.dart';
 import 'presentation/services/browser_theme_color.dart';

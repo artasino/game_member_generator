@@ -37,11 +37,7 @@ abstract final class AppColors {
   static Color get mixedDoubles => appSettings.value.genderColor.mixedDoubles;
   static const fixedDoubles = Color(0xFF00796B);
 
-  /// 1回目の組み合わせの回数の印。
-  static const firstTime = Color(0xFF9E9E9E);
-
   /// 2回目以上の組み合わせの回数の印。
-  static const repeat = Color(0xFFF57C00);
   static const repeatStrong = Color(0xFFE65100);
 
   /// 1回休みの印と、育児担当の印。
