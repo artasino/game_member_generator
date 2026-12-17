@@ -13,6 +13,10 @@ class OcrWord {
   final double right;
   final double bottom;
 
+  /// 枠のうち、画像の背景と同じ明るさのところの割合（0〜1）。名前は無地の
+  /// 背景の上にあるので高く、写真の上の文字は低い。わからなければ null。
+  final double? plain;
+
   const OcrWord(
     this.text, {
     required this.confidence,
@@ -20,11 +24,13 @@ class OcrWord {
     required this.top,
     required this.right,
     required this.bottom,
+    this.plain,
   });
 
   double get height => bottom - top;
 
-  /// `{"t": 文字, "c": 確からしさ, "b": [左, 上, 右, 下]}` の形から読む。
+  /// `{"t": 文字, "c": 確からしさ, "b": [左, 上, 右, 下], "p": 背景の割合}` の
+  /// 形から読む。
   factory OcrWord.fromJson(Map<String, dynamic> json) {
     final box = (json['b'] as List).map((v) => (v as num).toDouble()).toList();
     return OcrWord(
@@ -34,6 +40,7 @@ class OcrWord {
       top: box[1],
       right: box[2],
       bottom: box[3],
+      plain: (json['p'] as num?)?.toDouble(),
     );
   }
 }
@@ -73,6 +80,9 @@ class AttendanceImageMatcher {
   /// 3文字以上の名前は、この割合以上の文字が同じ順に並んでいれば一致とする。
   static const minimumSimilarity = 0.75;
 
+  /// 語の枠のうち背景と同じところがこの割合より少なければ、写真の上の文字とする。
+  static const minimumPlain = 0.35;
+
   /// [passes] は同じ画像を読み方を変えて読んだ結果。読み違いは読み方ごとに
   /// 違うので、どれかで見つかれば見つかったとする。当たらなかった名前は、
   /// 最初の読み方の結果から出す。[ignoredNames] は、名前ではないと前に
@@ -102,14 +112,17 @@ class AttendanceImageMatcher {
       }
     }
     // 名前の頭か終わりだけで見つけた人が、同じ名前に2人以上いれば
-    // （「篠原 健太」に「篠原」と「健太」）、どちらか決められないので見つけない。
+    // （「篠原 健太」に「篠原」と「健太」）、また1人が2つの名前に当たれば
+    // （「篠原」が「篠原 健太」と「篠原 菜南」に）、決められないので見つけない。
     final partial = candidates.where((c) => c.window.isPartial).toList();
-    candidates.removeWhere((candidate) =>
-        candidate.window.isPartial &&
-        partial.any((other) =>
-            other.player.id != candidate.player.id &&
-            other.source.boxes
-                .any((box) => candidate.source.boxes.any(box.overlaps))));
+    candidates.removeWhere((candidate) {
+      if (!candidate.window.isPartial) return false;
+      bool sameName(_Candidate other) => other.source.boxes
+          .any((box) => candidate.source.boxes.any(box.overlaps));
+      return partial.any((other) => other.player.id != candidate.player.id
+          ? sameName(other)
+          : !sameName(other));
+    });
     // よく一致するもの、長い名前のものから決める。読んだ文字は1人にしか
     // 使わないので、「たなかゆな」の中の「ゆな」で別人を見つけることはない。
     candidates.sort((a, b) {
@@ -176,12 +189,15 @@ class AttendanceImageMatcher {
   static List<_Cell> _cells(List<List<OcrWord>> lines) {
     final cells = <_Cell>[];
     for (final line in lines) {
-      // 名前の間は文字の高さの1.3倍より空いている。高さは行の中央値を使う
-      // （読み違えた字は枠が大きくなることがあるため）。
+      // 名前の間は文字の高さより空いている。高さは行の中央値を使う
+      // （読み違えた字は枠が大きくなることがあるため）。長い名前どうしは
+      // 文字の高さほどしか空かないことがある。
       final heights = [for (final w in line) w.height]..sort();
-      final spacing = heights.isEmpty ? 0 : heights[heights.length ~/ 2] * 1.3;
+      final spacing = heights.isEmpty ? 0 : heights[heights.length ~/ 2];
       _Cell? current;
       for (final word in line) {
+        // 写真の上の文字は名前ではない。
+        if ((word.plain ?? 1) < minimumPlain) continue;
         final text = normalize(word.text);
         final gap =
             current == null ? double.infinity : word.left - current.right;
@@ -189,7 +205,7 @@ class AttendanceImageMatcher {
           // 「とも（相原）」のかっこは、名前の一部として間を詰める。
           if (current != null &&
               RegExp(r'^[()（）]+$').hasMatch(word.text.trim()) &&
-              gap < spacing) {
+              gap < spacing * 1.3) {
             current.add(word, '');
           }
           continue;
@@ -203,7 +219,7 @@ class AttendanceImageMatcher {
         final initial = text.length == 1 && _isLatin(text);
         if (current != null &&
             sameScript &&
-            gap < (initial ? spacing * 1.5 : spacing)) {
+            gap < (initial ? spacing * 2 : spacing)) {
           current.add(word, text);
         } else {
           current = _Cell(cells.length, word, text);
@@ -349,6 +365,8 @@ class AttendanceImageMatcher {
         rows.add([cell]);
       }
     }
+    // 背景がわかるときは写真の上の文字をもう除いてあるので、1人だけの行
+    // （最後の行など）でも、確からしさが高ければ名前とする。
     final onNameRow = <int>{
       for (final row in rows)
         if (row.any((c) => matchedCells.contains(c.id)) ||
@@ -357,6 +375,8 @@ class AttendanceImageMatcher {
                         row.length >=
                     60)
           for (final cell in row) cell.id,
+      for (final cell in cells)
+        if (cell.hasPlain && cell.confidence >= 60) cell.id,
     };
 
     final names = <(String, List<_Box>, double)>[];
@@ -462,6 +482,7 @@ class _Cell {
     top = min(top, word.top);
     right = max(right, word.right);
     bottom = max(bottom, word.bottom);
+    if (word.plain != null) hasPlain = true;
     _confidenceSum += word.confidence;
     _count++;
   }
@@ -471,6 +492,9 @@ class _Cell {
   double get height => bottom - top;
   double get center => (top + bottom) / 2;
   double get confidence => _confidenceSum / _count;
+
+  /// 背景の割合がわかる語でできているか。
+  bool hasPlain = false;
 }
 
 class _Source {
