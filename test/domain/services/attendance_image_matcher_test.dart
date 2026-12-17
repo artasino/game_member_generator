@@ -109,6 +109,87 @@ void main() {
     expect(result.unmatchedNames, isNot(contains('花北沢')));
   });
 
+  group('短い名前', () {
+    // 1行に並んだ語。字の高さは30、名前の中の語の間は4、名前の間は100空ける。
+    // 当たらなかった名前は2つ以上並んだ行からしか出さないので、出すことを
+    // 確かめるときは名前を2つ以上並べる。
+    List<List<List<OcrWord>>> read(List<List<String>> names, {double top = 0}) {
+      final words = <OcrWord>[];
+      var left = 0.0;
+      for (final name in names) {
+        for (final text in name) {
+          final width = 30.0 * text.length;
+          words.add(OcrWord(text,
+              confidence: 90,
+              left: left,
+              top: top,
+              right: left + width,
+              bottom: top + 30));
+          left += width + 4;
+        }
+        left += 100;
+      }
+      return [
+        [words]
+      ];
+    }
+
+    List<String> found(AttendanceMatchResult result) =>
+        result.matches.map((m) => m.player.name).toList();
+
+    test('漢字2文字の名前は、名前の頭か終わりにあれば見つける', () {
+      final result = matcher.match(
+        read([
+          ['山本', '健太'],
+          ['上', '上', '山'],
+          ['西川', '和'],
+        ]),
+        [member('健太'), member('上山'), member('西川')],
+      );
+      expect(found(result).toSet(), {'健太', '上山', '西川'});
+      expect(result.unmatchedNames, isEmpty);
+    });
+
+    test('ひらがな2文字の名前は、ほかの名前の中にあっても見つけない', () {
+      final result = matcher.match(
+        read([
+          ['み', 'ゆき'],
+          ['大森'],
+        ]),
+        [member('ゆき')],
+      );
+      expect(result.matches, isEmpty);
+      expect(result.unmatchedNames, ['みゆき', '大森']);
+    });
+
+    test('頭と終わりで別の人に当たるときは、どちらとも決めずに選んでもらう', () {
+      final result = matcher.match(
+        read([
+          ['山本', '健太'],
+          ['大森'],
+        ]),
+        [member('山本'), member('健太')],
+      );
+      expect(result.matches, isEmpty);
+      expect(result.unmatchedNames, ['山本健太', '大森']);
+    });
+
+    test('かっこの前だけが名前なら、折り返した続きも含めてその人とする', () {
+      final passes = read([
+        ['と', 'も', '（', '相'],
+      ]);
+      passes.first.add([
+        const OcrWord('原',
+            confidence: 90, left: 30, top: 36, right: 60, bottom: 66),
+        const OcrWord('）',
+            confidence: 90, left: 64, top: 36, right: 94, bottom: 66),
+      ]);
+      final result = matcher.match(passes, [member('とも')]);
+      expect(found(result), ['とも']);
+      expect(result.unmatchedNames, isEmpty);
+    });
+  });
+
   test('比べるときは、空白・かっこ・全角半角・カタカナとひらがなの違いを無視する', () {
     expect(AttendanceImageMatcher.normalize('とも（相原）'), 'とも相原');
     expect(AttendanceImageMatcher.normalize('Ｔｏｍｏｙａ U'), 'tomoyau');
