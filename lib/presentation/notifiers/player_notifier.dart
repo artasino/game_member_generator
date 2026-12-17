@@ -173,10 +173,6 @@ class PlayerNotifier extends ChangeNotifier {
     }
   }
 
-  Future<void> toggleActive(Player player) async {
-    await updatePlayer(player.copyWith(isActive: !player.isActive));
-  }
-
   Future<int> setActiveBulk(List<String> ids, bool isActive) =>
       _writeNames(() async {
         final uniqueIds = ids.toSet();

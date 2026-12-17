@@ -133,64 +133,6 @@ class MatchRequirementService {
     return RequiredPlayerCounts(male: m, female: f, flexible: flex);
   }
 
-  /// 同時出場制限を考慮した「実質的な」有効人数を計算する
-  EffectivePlayerCounts calculateEffectiveCounts(PlayerStatsPool pool) {
-    final available = pool.all
-        .where((p) =>
-            p.player.isActive &&
-            !p.stats.awaitingArrival &&
-            !p.player.isMustRest &&
-            !p.player.isEarlyDeparture)
-        .toList();
-
-    final idMap = {for (final p in available) p.player.id: p};
-    final Set<String> processedIds = {};
-    final List<String> restrictedNames = [];
-
-    int m = 0;
-    int f = 0;
-
-    for (final p in available) {
-      if (processedIds.contains(p.player.id)) continue;
-
-      final partnerId = p.player.excludedPartnerId;
-      if (partnerId != null) {
-        final partner = idMap[partnerId];
-        if (partner != null &&
-            partner.player.excludedPartnerId == p.player.id &&
-            !processedIds.contains(partnerId)) {
-          // 制限ペア：どちらか一方が休む
-          final restPlayer = p.shouldRestOver(partner) ? p : partner;
-          final stayPlayer = restPlayer == p ? partner : p;
-
-          restrictedNames.add(restPlayer.name);
-
-          if (stayPlayer.player.gender == Gender.male) {
-            m++;
-          } else {
-            f++;
-          }
-          processedIds.add(p.player.id);
-          processedIds.add(partner.player.id);
-          continue;
-        }
-      }
-      // 制限なし、または相手がいない/処理済み
-      if (p.player.gender == Gender.male) {
-        m++;
-      } else {
-        f++;
-      }
-      processedIds.add(p.player.id);
-    }
-
-    return EffectivePlayerCounts(
-      male: m.toDouble(),
-      female: f.toDouble(),
-      restrictedPlayerNames: restrictedNames,
-    );
-  }
-
   /// 制限解消のシミュレーション
   (List<String> names, MatchSessionSelection finalSel)
       _simulateConflictResolution(int reqM, int reqF, PlayerStatsPool pool) {
@@ -263,16 +205,4 @@ class RequiredPlayerCounts {
   });
 
   int get total => male + female + flexible;
-}
-
-class EffectivePlayerCounts {
-  final double male;
-  final double female;
-  final List<String> restrictedPlayerNames;
-
-  const EffectivePlayerCounts({
-    required this.male,
-    required this.female,
-    this.restrictedPlayerNames = const [],
-  });
 }
