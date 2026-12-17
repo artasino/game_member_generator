@@ -381,4 +381,33 @@ void main() {
     expect(players['b']!.sameGenderPartnerId, isNull);
     expect(players['a']!.excludedPartnerId, 'x');
   });
+
+  testWidgets('メンバー画面のメニューは、メンバー一覧の読み込み・書き出しと分かる名前にする', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final repositories = await createRepositories();
+    await repositories.playerRepository.add(const Player(
+      id: 'p1',
+      name: '佐藤',
+      yomigana: 'さとう',
+      gender: Gender.male,
+      isActive: true,
+    ));
+    await tester.pumpWidget(AppScope(
+      repositories: repositories,
+      child: const MaterialApp(home: PlayerListScreen()),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+
+    // 「その他」のバックアップ（全データ）と取り違えないよう、メンバー一覧だけだと書く。
+    expect(find.text('メンバー一覧を読み込む'), findsOneWidget);
+    expect(find.text('メンバー一覧を書き出す'), findsOneWidget);
+    expect(find.text('データをインポート'), findsNothing);
+    expect(find.text('データをエクスポート'), findsNothing);
+
+    await tester.tap(find.text('メンバー一覧を読み込む'));
+    await tester.pumpAndSettle();
+    expect(find.text('ファイルから読み込む'), findsOneWidget);
+  });
 }

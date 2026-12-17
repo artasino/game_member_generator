@@ -106,7 +106,7 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.file_open),
-              title: const Text('ファイルからインポート'),
+              title: const Text('ファイルから読み込む'),
               onTap: () {
                 Navigator.pop(context);
                 _handleImportFile();
@@ -207,13 +207,13 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
                   value: 'import',
                   child: ListTile(
                       leading: Icon(Icons.file_upload_outlined),
-                      title: Text('データをインポート'),
+                      title: Text('メンバー一覧を読み込む'),
                       contentPadding: EdgeInsets.zero)),
               const PopupMenuItem(
                   value: 'export',
                   child: ListTile(
                       leading: Icon(Icons.file_download_outlined),
-                      title: Text('データをエクスポート'),
+                      title: Text('メンバー一覧を書き出す'),
                       contentPadding: EdgeInsets.zero)),
             ],
           ),

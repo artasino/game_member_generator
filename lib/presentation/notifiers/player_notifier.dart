@@ -288,7 +288,7 @@ class PlayerNotifier extends ChangeNotifier {
 
   Future<String> importPlayersFromClipboard() async {
     final imported = await _exchangeService.importFromClipboard();
-    if (imported == null) return 'インポートに失敗しました';
+    if (imported == null) return '読み込めませんでした';
     return _applyImportedList(imported);
   }
 
@@ -299,7 +299,7 @@ class PlayerNotifier extends ChangeNotifier {
 
   Future<String> importPlayersFromFile() async {
     final imported = await _exchangeService.importFromFile();
-    if (imported == null) return 'ファイルが選択されなかったか、インポートに失敗しました';
+    if (imported == null) return 'ファイルが選択されなかったか、読み込めませんでした';
     return _applyImportedList(imported);
   }
 
@@ -344,7 +344,7 @@ class PlayerNotifier extends ChangeNotifier {
         ];
         await _publishPlayers(nextPlayers);
 
-        String msg = '$count名のメンバーをインポートしました';
+        String msg = '$count名のメンバーを読み込みました';
         if (skipCount > 0) msg += ' ($skipCount名は重複のためスキップ)';
         return msg;
       });
