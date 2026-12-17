@@ -43,6 +43,9 @@ class RoundQuality {
   int _rounds = 0;
   int _consecutiveRestEvents = 0;
   int _restFloor = 0;
+  final _waitsIncludingChildcare = <String, int>{};
+  int _consecutiveWaitsIncludingChildcare = 0;
+  int _longestWaitIncludingChildcare = 0;
   final _coverageHistory = <String, ({double total, int rounds})>{};
   int _maxRestStreak = 0;
   int _repeatedQuartets = 0;
@@ -217,6 +220,19 @@ class RoundQuality {
     }
     _addConstrainedAppearances(
         available, session.childcarePlayerIds, playingTypes.keys.toSet());
+
+    // Participants also experience time off court during childcare.
+    if (!followsPreviousRound) _waitsIncludingChildcare.clear();
+    _waitsIncludingChildcare.removeWhere(
+        (id, _) => !available.containsKey(id) || playingTypes.containsKey(id));
+    for (final id in available.keys) {
+      if (playingTypes.containsKey(id)) continue;
+      final streak =
+          _waitsIncludingChildcare.update(id, (n) => n + 1, ifAbsent: () => 1);
+      if (streak >= 2) _consecutiveWaitsIncludingChildcare++;
+      _longestWaitIncludingChildcare =
+          max(_longestWaitIncludingChildcare, streak);
+    }
 
     // Each eligible person accrues the same fraction of that round's slots.
     final share =
@@ -402,6 +418,8 @@ class RoundQuality {
       'rounds': _rounds,
       ..._checkpoints,
       'consecutiveRestEvents': _consecutiveRestEvents,
+      'consecutiveWaitsIncludingChildcare': _consecutiveWaitsIncludingChildcare,
+      'longestWaitIncludingChildcare': _longestWaitIncludingChildcare,
       'consecutiveRestFloor': _restFloor,
       'consecutiveRestAboveFloor': _consecutiveRestEvents - _restFloor,
       'sameGenderPersonalAucPlayers': personal.length,

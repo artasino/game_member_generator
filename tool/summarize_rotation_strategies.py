@@ -5,14 +5,18 @@ from collections import Counter, defaultdict
 import json
 import math
 from pathlib import Path
+from statistics import mean
 import re
 
 from compare_match_quality import (
-    OPPORTUNITY_METRICS, OVERLAP_METRICS, TEST_FAILURE, format_mean, metric_mean,
+    OPPORTUNITY_METRICS, OVERLAP_METRICS, WAIT_METRICS, TEST_FAILURE, format_mean, metric_mean,
 )
 
 
-OPTIONAL_METRICS = (*OVERLAP_METRICS, *OPPORTUNITY_METRICS)
+OPTIONAL_METRICS = (
+    *OVERLAP_METRICS, *OPPORTUNITY_METRICS, *WAIT_METRICS,
+    "teammateSlotCoverageBottomDecile", "opponentSlotCoverageBottomDecile",
+)
 LEGACY_STRATEGIES = ("normal", "always", "everyThird")
 STRATEGIES = (*LEGACY_STRATEGIES, "decline")
 # Allow variation of two out of 66 female pairs globally and one of a
@@ -137,6 +141,11 @@ def matched_groups(after, before=None):
     return groups
 
 
+def repeated_additional_rests(row):
+    # Count second and later requests within one session, never across seeds.
+    return sum(count - 1 for count in row["additionalRestsByPlayer"].values() if count)
+
+
 def summarize(after, before=None):
     groups = matched_groups(after, before)
     reference_label = "before mean" if before is not None else "normal mean"
@@ -167,6 +176,10 @@ def summarize(after, before=None):
             delta = "n/a" if original is None or current is None else f"{current - original:+d}"
             print(scenario, strategy, len(pairs), f"{metric} (sum)",
                   format_mean(original), format_mean(current), delta, sep="\t")
+        original = mean(repeated_additional_rests(a) for a, _ in pairs)
+        current = mean(repeated_additional_rests(b) for _, b in pairs)
+        print(scenario, strategy, len(pairs), "repeatedAdditionalRestEvents",
+              format_mean(original), format_mean(current), f"{current - original:+.6g}", sep="\t")
         rests = Counter()
         for _, row in pairs:
             rests.update(row["additionalRestsByPlayer"])

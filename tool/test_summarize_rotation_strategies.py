@@ -52,6 +52,8 @@ class StrategySummaryTest(unittest.TestCase):
         with contextlib.redirect_stdout(output):
             summarize(runs)
         self.assertIn("odd\talways\t2\tacceptedOffers\t0\t3\t+3", output.getvalue())
+        self.assertIn("odd\talways\t2\trepeatedAdditionalRestEvents\t0\t2\t+2", output.getvalue())
+        self.assertIn("odd\teveryThird\t2\trepeatedAdditionalRestEvents\t0\t0\t+0", output.getvalue())
         self.assertIn('odd\teveryThird\t2\tadditional rests by player (sum)\t\t{"m0": 2}',
                       output.getvalue())
 

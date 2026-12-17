@@ -217,6 +217,12 @@ void main() {
     expect(q.report()['consecutiveRestEvents'], 2);
     expect(q.report()['consecutiveRestFloor'], 2);
     expect(q.report()['maxRestStreak'], 2);
+    expect(q.report()['consecutiveWaitsIncludingChildcare'], 3);
+    q.add(Session(3, [md]), roster);
+    expect(q.report()['consecutiveWaitsIncludingChildcare'], 6);
+    expect(q.report()['longestWaitIncludingChildcare'], 3);
+    q.add(Session(5, [md]), roster);
+    expect(q.report()['consecutiveWaitsIncludingChildcare'], 6);
   });
 
   test('相互除外のペアと他の参加者の出場機会を分けて測る', () {
