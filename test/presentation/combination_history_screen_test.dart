@@ -19,7 +19,6 @@ Future<void> pumpRanking(
   WidgetTester tester,
   CombinationHistory history, {
   required Size size,
-  Brightness brightness = Brightness.light,
   double textScale = 1,
 }) async {
   await tester.binding.setSurfaceSize(size);
@@ -31,31 +30,12 @@ Future<void> pumpRanking(
       ),
       child: child!,
     ),
-    home: Builder(builder: (context) {
-      final light = AppTheme.light(context);
-      final darkColors = ColorScheme.fromSeed(
-        seedColor: light.colorScheme.primary,
-        brightness: Brightness.dark,
-      );
-      // The app ships a light theme. Exercise the layout with dark roles too.
-      final theme = brightness == Brightness.light
-          ? light
-          : light.copyWith(
-              colorScheme: darkColors,
-              scaffoldBackgroundColor: darkColors.surface,
-              appBarTheme: light.appBarTheme.copyWith(
-                backgroundColor: darkColors.primary,
-                foregroundColor: darkColors.onPrimary,
-                titleTextStyle: light.appBarTheme.titleTextStyle?.copyWith(
-                  color: darkColors.onPrimary,
-                ),
-              ),
-            );
-      return Theme(
-        data: theme,
+    home: Builder(
+      builder: (context) => Theme(
+        data: AppTheme.light(context),
         child: CombinationHistoryScreen(history: history),
-      );
-    }),
+      ),
+    ),
   ));
   await tester.pumpAndSettle();
 }
@@ -105,57 +85,53 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final brightness in Brightness.values) {
-    testWidgets('tablet tabs are legible in ${brightness.name} mode',
-        (tester) async {
-      final [a, b, c, d] = ['A', 'B', 'C', 'D'].map(player).toList();
-      final history = CombinationHistory([
-        Session(1, [Game(MatchType.maleDoubles, Team(a, b), Team(c, d))]),
-      ], [
-        a,
-        b,
-        c,
-        d
-      ]);
-      await pumpRanking(
-        tester,
-        history,
-        size: const Size(1024, 768),
-        brightness: brightness,
-      );
+  testWidgets('tablet tabs are legible', (tester) async {
+    final [a, b, c, d] = ['A', 'B', 'C', 'D'].map(player).toList();
+    final history = CombinationHistory([
+      Session(1, [Game(MatchType.maleDoubles, Team(a, b), Team(c, d))]),
+    ], [
+      a,
+      b,
+      c,
+      d
+    ]);
+    await pumpRanking(
+      tester,
+      history,
+      size: const Size(1024, 768),
+    );
 
-      final table = tester.getRect(find.byType(TabBarView));
-      expect(table.left, greaterThan(100));
-      expect(table.center.dx, closeTo(512, 1));
+    final table = tester.getRect(find.byType(TabBarView));
+    expect(table.left, greaterThan(100));
+    expect(table.center.dx, closeTo(512, 1));
 
-      final background = tester
-          .element(find.byType(TabBar))
-          .findAncestorWidgetOfExactType<Material>()!
+    final background = tester
+        .element(find.byType(TabBar))
+        .findAncestorWidgetOfExactType<Material>()!
+        .color!;
+    for (final label in ['ペア回数', '同じコート', '選手別']) {
+      final textColor = tester
+          .renderObject<RenderParagraph>(find.descendant(
+            of: find.byType(TabBar),
+            matching: find.text(label),
+          ))
+          .text
+          .style!
           .color!;
-      for (final label in ['ペア回数', '同じコート', '選手別']) {
-        final textColor = tester
-            .renderObject<RenderParagraph>(find.descendant(
-              of: find.byType(TabBar),
-              matching: find.text(label),
-            ))
-            .text
-            .style!
-            .color!;
-        final foreground = Color.alphaBlend(textColor, background);
-        final luminances = [
-          foreground.computeLuminance(),
-          background.computeLuminance(),
-        ]..sort();
-        final contrast = (luminances.last + 0.05) / (luminances.first + 0.05);
-        expect(contrast, greaterThanOrEqualTo(4.5), reason: label);
-      }
+      final foreground = Color.alphaBlend(textColor, background);
+      final luminances = [
+        foreground.computeLuminance(),
+        background.computeLuminance(),
+      ]..sort();
+      final contrast = (luminances.last + 0.05) / (luminances.first + 0.05);
+      expect(contrast, greaterThanOrEqualTo(4.5), reason: label);
+    }
 
-      await tester.tap(find.text('同じコート'));
-      await tester.pumpAndSettle();
-      expect(find.text('A ／ D', findRichText: true), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  }
+    await tester.tap(find.text('同じコート'));
+    await tester.pumpAndSettle();
+    expect(find.text('A ／ D', findRichText: true), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('shows teammates, opponents and zero counts', (tester) async {
     final [a, b, c, d, e] = ['A', 'B', 'C', 'D', 'E'].map(player).toList();

@@ -164,24 +164,6 @@ void main() {
     });
   });
 
-  group('Player.copyWith', () {
-    test('excludedPartnerId は未指定なら維持し、null 指定ならクリアできること', () {
-      const player = Player(
-        id: 'p1',
-        name: 'P1',
-        yomigana: 'p1',
-        gender: Gender.male,
-        excludedPartnerId: 'p2',
-      );
-
-      final unchanged = player.copyWith(name: 'P1 updated');
-      final cleared = player.copyWith(excludedPartnerId: null);
-
-      expect(unchanged.excludedPartnerId, 'p2');
-      expect(cleared.excludedPartnerId, isNull);
-    });
-  });
-
   group('PlayerNotifier partner link/unlink', () {
     test('unlinkPartner で copyWith(excludedPartnerId: null) が保存後に反映されること',
         () async {

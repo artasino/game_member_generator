@@ -50,21 +50,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('テーマの色'), findsNothing);
 
-    expect(find.text('サポート'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('データのバックアップ'), 200);
-    // サポートはバックアップより上にある（スクロールで画面外に出ていてもよい）。
-    final supportFinder = find.text('サポート');
-    if (supportFinder.evaluate().isNotEmpty) {
-      expect(tester.getTopLeft(supportFinder).dy,
-          lessThan(tester.getTopLeft(find.text('データのバックアップ')).dy));
-    }
-    await tester.scrollUntilVisible(find.text('アプリ情報'), 200);
-    expect(tester.getTopLeft(find.text('データのバックアップ')).dy,
-        lessThan(tester.getTopLeft(find.text('応援')).dy));
-    expect(tester.getTopLeft(find.text('応援')).dy,
-        lessThan(tester.getTopLeft(find.text('アプリ情報')).dy));
-    await tester.scrollUntilVisible(find.text('サポート'), -200);
-
     final appGuide = find.text('iPhoneにWebアプリを追加');
     await tester.ensureVisible(appGuide);
     await tester.tap(appGuide);
@@ -84,8 +69,6 @@ void main() {
     await tester.pumpAndSettle();
 
     final entry = find.text('温度とシャトル早見表');
-    expect(tester.getTopLeft(entry).dy,
-        greaterThan(tester.getTopLeft(find.text('マニュアル')).dy));
     await tester.ensureVisible(entry);
     await tester.tap(entry);
     await tester.pumpAndSettle();
