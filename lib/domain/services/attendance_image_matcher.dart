@@ -99,6 +99,15 @@ class AttendanceImageMatcher {
         }
       }
     }
+    // 名前の頭か終わりだけで見つけた人が、同じ名前に2人以上いれば
+    // （「篠原 健太」に「篠原」と「健太」）、どちらか決められないので見つけない。
+    final partial = candidates.where((c) => c.window.isPartial).toList();
+    candidates.removeWhere((candidate) =>
+        candidate.window.isPartial &&
+        partial.any((other) =>
+            other.player.id != candidate.player.id &&
+            other.source.boxes
+                .any((box) => candidate.source.boxes.any(box.overlaps))));
     // よく一致するもの、長い名前のものから決める。読んだ文字は1人にしか
     // 使わないので、「たなかゆな」の中の「ゆな」で別人を見つけることはない。
     candidates.sort((a, b) {
@@ -113,7 +122,8 @@ class AttendanceImageMatcher {
       final boxes = candidate.source.boxes
           .sublist(candidate.window.start, candidate.window.end);
       if (boxes.any((box) => used.any(box.overlaps))) continue;
-      used.addAll(boxes);
+      // 名前の頭か終わりだけで見つけたときは、名前1つ分をまるごとその人に使う。
+      used.addAll(candidate.window.isPartial ? candidate.source.boxes : boxes);
       matchedIds.add(candidate.player.id);
       matches.add(AttendanceMatch(
         candidate.player,
@@ -209,14 +219,7 @@ class AttendanceImageMatcher {
     ];
     for (final upper in cells) {
       for (final lower in cells) {
-        if (lower.top <= upper.top ||
-            lower.top - upper.bottom > upper.height * 0.8 ||
-            lower.top < upper.bottom - upper.height * 0.5) {
-          continue;
-        }
-        final center = (lower.left + lower.right) / 2;
-        if (center < upper.left || center > upper.right) continue;
-        sources.add(_Source.of([upper, lower]));
+        if (_isWrapped(upper, lower)) sources.add(_Source.of([upper, lower]));
       }
     }
     return sources;
@@ -226,7 +229,23 @@ class AttendanceImageMatcher {
     final text = source.text;
     if (key.length <= 2) {
       // 1〜2文字の名前は、名前1つ分がその名前だけのときに限る。
-      return text == key ? _Window(0, text.length, 1) : null;
+      if (text == key) return _Window(0, text.length, 1);
+      // 「とも（相原）」の「とも」のように、かっこの前だけがその名前のとき。
+      if (text.startsWith(key) && source.brackets.contains(key.length)) {
+        return _Window(0, key.length, 1);
+      }
+      // ただし漢字2文字の名前は、名前1つ分の頭か終わりにあれば見つける
+      // （「健太」「上山」を「篠原 健太」「上上山」から）。ひらがなの名前は
+      // 「ゆき」と「みゆき」のように別の人の名前に入っていることが多いので除く。
+      if (key.length == 2 &&
+          _kanji.hasMatch(key) &&
+          text.length <= key.length + 4) {
+        if (text.startsWith(key)) return _Window(0, 2, 0.9, isPartial: true);
+        if (text.endsWith(key)) {
+          return _Window(text.length - 2, text.length, 0.9, isPartial: true);
+        }
+      }
+      return null;
     }
     _Window? best;
     for (var length = key.length - 1; length <= key.length + 1; length++) {
@@ -242,6 +261,8 @@ class AttendanceImageMatcher {
     }
     return best;
   }
+
+  static final _kanji = RegExp(r'^[\u4E00-\u9FFF々]+$');
 
   static int _lcs(String a, String b) {
     final row = List.filled(b.length + 1, 0);
@@ -297,6 +318,14 @@ class AttendanceImageMatcher {
       for (final cell in cells)
         if (cell.boxes.any((box) => used.any(box.overlaps))) cell.id,
     };
+    // 見つかった名前のすぐ下に折り返した続き（「とも（相」の下の「原）」）も、
+    // その人の名前の一部として出さない。
+    matchedCells.addAll([
+      for (final lower in cells)
+        if (cells.any((upper) =>
+            matchedCells.contains(upper.id) && _isWrapped(upper, lower)))
+          lower.id,
+    ]);
     bool nameLike(_Cell cell) =>
         !_listedPattern.hasMatch(cell.text) &&
         RegExp(r'[^\dー]').hasMatch(cell.text);
@@ -353,6 +382,17 @@ class AttendanceImageMatcher {
     return names;
   }
 
+  /// [lower] が [upper] の名前の続きとして、すぐ下に折り返したものか。
+  static bool _isWrapped(_Cell upper, _Cell lower) {
+    if (lower.top <= upper.top ||
+        lower.top - upper.bottom > upper.height * 0.8 ||
+        lower.top < upper.bottom - upper.height * 0.5) {
+      return false;
+    }
+    final center = (lower.left + lower.right) / 2;
+    return center >= upper.left && center <= upper.right;
+  }
+
   static final _listedPattern = RegExp(r'^参加\d*$');
 
   static int? _listedCount(List<List<OcrWord>> lines) {
@@ -379,6 +419,9 @@ class _Cell {
   /// text の各文字の、画像の中の枠（語の枠を文字数で等分したもの）。
   final List<_Box> boxes = [];
 
+  /// text の中で、かっこが始まる位置。
+  final Set<int> brackets = {};
+
   _Cell(this.id, OcrWord word, String text)
       : left = word.left,
         top = word.top,
@@ -394,6 +437,14 @@ class _Cell {
       if (ascii.hasMatch(word.text) && ascii.hasMatch(raw[raw.length - 1])) {
         _raw.write(' ');
       }
+    }
+    // 「とも（相原）」のかっこの位置を、text の中の位置で覚えておく。
+    if (RegExp(r'^[(（]').hasMatch(word.text.trim())) {
+      brackets.add(_text.length);
+    } else if (RegExp(r'[(（]').hasMatch(word.text)) {
+      final before = word.text.split(RegExp(r'[(（]')).first;
+      brackets
+          .add(_text.length + AttendanceImageMatcher.normalize(before).length);
     }
     _text.write(text);
     _raw.write(word.text);
@@ -421,11 +472,15 @@ class _Source {
   final String text;
   final List<_Box> boxes;
 
-  const _Source(this.text, this.boxes);
+  /// かっこが始まる位置（最初の名前1つ分の中のもの）。
+  final Set<int> brackets;
+
+  const _Source(this.text, this.boxes, this.brackets);
 
   factory _Source.of(List<_Cell> cells) => _Source(
         cells.map((cell) => cell.text).join(),
         [for (final cell in cells) ...cell.boxes],
+        cells.first.brackets,
       );
 }
 
@@ -454,7 +509,10 @@ class _Window {
   final int end;
   final double score;
 
-  const _Window(this.start, this.end, this.score);
+  /// 名前1つ分の頭か終わりだけで見つけたか。
+  final bool isPartial;
+
+  const _Window(this.start, this.end, this.score, {this.isPartial = false});
 }
 
 class _Candidate {
