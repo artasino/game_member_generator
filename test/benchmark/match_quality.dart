@@ -266,6 +266,7 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
                       })),
         _Roster(roster));
     final planner = MatchGenerationPlanner(service.generateMatchSession);
+    final started = watch.elapsedMicroseconds;
     watch.start();
     final standardPool = PlayerStatsCalculator()
         .buildPool(allPlayers: roster, sessions: history);
@@ -335,6 +336,9 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
       }
     }
     watch.stop();
+    if (const bool.fromEnvironment('SEARCH_PROFILE')) {
+      print('ROUND_US ${watch.elapsedMicroseconds - started}');
+    }
     if (alternative != null) {
       alternativeQuality.offer(
         normal: options.normal.result.games,

@@ -160,6 +160,12 @@ void main() {
         );
     final a = player('a', Gender.female, 0.2);
     final b = player('b', Gender.female, 0.1);
+    final m = player('m', Gender.male, 0.3);
+    final p = player('p', Gender.female, 0.2);
+    final costs = RosterPairCosts([a, b, m, p]);
+    expect(costs.cost([a, m, b]), closeTo(-1.2, 1e-9));
+    expect(costs.cost([a, p]), 0.75);
+    expect(costs.cost([a, b]), closeTo(-1.2, 1e-9));
     expect(CourtBalance.value(a, b), closeTo(2.2, 1e-9));
     expect(CourtBalance.value(b, a), CourtBalance.value(a, b));
     expect(CourtBalance.costOfPair(a, b), closeTo(-4.8, 1e-9));
