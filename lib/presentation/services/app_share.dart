@@ -32,14 +32,4 @@ Future<AppShareOutcome> shareApp() async {
   return AppShareOutcome.copied;
 }
 
-bool _canUseSystemShare() {
-  if (kIsWeb) return platform.browserCanShare();
-  return switch (defaultTargetPlatform) {
-    TargetPlatform.android ||
-    TargetPlatform.iOS ||
-    TargetPlatform.macOS ||
-    TargetPlatform.windows =>
-      true,
-    _ => false,
-  };
-}
+bool _canUseSystemShare() => kIsWeb && platform.browserCanShare();

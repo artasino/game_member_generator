@@ -96,7 +96,6 @@ class PlayerExchangeService {
       final saved = await _files.save(
         content: content,
         fileName: fileName,
-        extension: extension,
         mimeType: format == 'json' ? 'application/json' : 'text/csv',
       );
       if (!saved) {

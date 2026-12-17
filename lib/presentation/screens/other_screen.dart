@@ -1,7 +1,5 @@
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -233,16 +231,7 @@ class _OtherScreenState extends State<OtherScreen> {
   Future<void> _launchInquiry(InquiryCategory category) async {
     Navigator.pop(context);
     final packageInfo = await PackageInfo.fromPlatform();
-    String osVersion = 'Unknown';
-    if (kIsWeb) {
-      osVersion = 'Web';
-    } else if (Platform.isAndroid) {
-      final androidInfo = await DeviceInfoPlugin().androidInfo;
-      osVersion = 'Android ${androidInfo.version.release}';
-    } else if (Platform.isIOS) {
-      final iosInfo = await DeviceInfoPlugin().iosInfo;
-      osVersion = 'iOS ${iosInfo.systemVersion}';
-    }
+    const osVersion = 'Web';
 
     const String formBaseUrl =
         'https://docs.google.com/forms/d/e/1FAIpQLScSUXfMzuuritwD9rcNPlak6ELnwiVTFPnn2RaRBkNzkP02vQ/viewform';

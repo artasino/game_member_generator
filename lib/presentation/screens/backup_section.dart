@@ -31,7 +31,6 @@ class _BackupTilesState extends State<BackupTiles> {
       final saved = await widget.files.save(
         content: backup.encode(),
         fileName: backupFileName(backup.createdAt),
-        extension: 'json',
         mimeType: 'application/json',
       );
       if (saved) {
