@@ -45,6 +45,18 @@ class QualityComparisonTest(unittest.TestCase):
                                      [empty, self.after["odd", 11]]), 9)
         self.assertIsNone(metric_mean("previousCourtOverlapMeanSquare", [empty]))
 
+    def test_opportunity_metrics_are_optional_for_old_logs(self):
+        for row in self.after.values():
+            row.update(consecutiveRestFloor=0,
+                       consecutiveRestAboveFloor=row["consecutiveRestEvents"],
+                       sameGenderPersonalAucPlayers=8,
+                       sameGenderPersonalAucBottomDecile=0.5)
+        self.assertEqual(quality_regressions(self.before, self.after, combined=True), [])
+        metric = "sameGenderPersonalAucBottomDecile"
+        empty = {"sameGenderPersonalAucPlayers": 0, metric: 0}
+        self.assertEqual(metric_mean(metric, [empty, self.after["odd", 11]]), 0.5)
+        self.assertIsNone(metric_mean(metric, [empty]))
+
     def remove_same_court_metrics(self):
         for runs in (self.before, self.after):
             for row in runs.values():
