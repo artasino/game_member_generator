@@ -7,9 +7,12 @@ import math
 from pathlib import Path
 import re
 
-from compare_match_quality import OVERLAP_METRICS, TEST_FAILURE, format_mean, metric_mean
+from compare_match_quality import (
+    OPPORTUNITY_METRICS, OVERLAP_METRICS, TEST_FAILURE, format_mean, metric_mean,
+)
 
 
+OPTIONAL_METRICS = (*OVERLAP_METRICS, *OPPORTUNITY_METRICS)
 LEGACY_STRATEGIES = ("normal", "always", "everyThird")
 STRATEGIES = (*LEGACY_STRATEGIES, "decline")
 # Allow variation of two out of 66 female pairs globally and one of a
@@ -139,11 +142,11 @@ def summarize(after, before=None):
     reference_label = "before mean" if before is not None else "normal mean"
     print("scenario", "strategy", "seeds", "metric", reference_label, "mean", "delta", sep="\t")
     for (scenario, strategy), pairs in groups.items():
-        for metric in (*METRICS, *OVERLAP_METRICS):
+        for metric in (*METRICS, *OPTIONAL_METRICS):
             present = [metric in row for pair in pairs for row in pair]
             if not any(present):
                 continue
-            if not all(present) and metric not in OVERLAP_METRICS:
+            if not all(present) and metric not in OPTIONAL_METRICS:
                 raise ValueError(f"{scenario} {strategy}: missing {metric} in matched runs")
             original = metric_mean(metric, (reference for reference, _ in pairs))
             current = metric_mean(metric, (row for _, row in pairs))

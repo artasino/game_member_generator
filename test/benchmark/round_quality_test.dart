@@ -183,12 +183,39 @@ void main() {
         q.report()['sessionMixedMeanAbsoluteDeviation'], closeTo(1 / 3, 1e-10));
   });
 
+  test('前回の休みと今回の男女別出場枠から連続休みの下限を測る', () {
+    final q = RoundQuality()..add(Session(1, [md]), roster);
+    expect(q.report()['consecutiveRestFloor'], 0);
+    q.add(Session(2, [xd]), roster);
+    expect(q.report()['consecutiveRestFloor'], 2);
+    expect(q.report()['consecutiveRestAboveFloor'], 0);
+    q.add(Session(3, [xd]), roster);
+    expect(q.report()['consecutiveRestFloor'], 2);
+    expect(q.report()['consecutiveRestAboveFloor'], 4);
+    q.add(Session(5, [xd]), roster);
+    expect(q.report()['consecutiveRestEvents'], 6);
+  });
+
+  test('個人ごとに参加中の到達率を平均してから下位層を選ぶ', () {
+    final q = RoundQuality()
+      ..add(Session(1, [md]), roster)
+      ..add(Session(2, [wd]), roster);
+    expect(q.report()['sameGenderPersonalAucPlayers'], 8);
+    expect(q.report()['sameGenderPersonalAucBottomDecile'], 0.5);
+
+    final late = RoundQuality()
+      ..add(Session(1, [md]), roster.take(4).toList())
+      ..add(Session(2, [wd]), roster);
+    expect(late.report()['sameGenderPersonalAucBottomDecile'], 1);
+  });
+
   test('育児担当と一時休みを連続休みから除く', () {
     final q = RoundQuality()
       ..add(Session(1, [md]), roster)
       ..add(Session(2, [md], childcarePlayerIds: {'p4'}),
           [...roster.take(7), roster.last.copyWith(isMustRest: true)]);
     expect(q.report()['consecutiveRestEvents'], 2);
+    expect(q.report()['consecutiveRestFloor'], 2);
     expect(q.report()['maxRestStreak'], 2);
   });
 

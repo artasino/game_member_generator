@@ -31,6 +31,10 @@ REPEAT_LIMITS = {
     "consecutiveOpponentRepeats": (3, 6),
 }
 REPEAT_METRICS = set(REPEAT_LIMITS)
+OPPORTUNITY_METRICS = (
+    "consecutiveRestFloor", "consecutiveRestAboveFloor",
+    "sameGenderPersonalAucPlayers", "sameGenderPersonalAucBottomDecile",
+)
 OVERLAP_METRICS = (
     "previousCourtComparisons", "previousCourtOverlapMeanSquare",
     *(f"previousCourtOverlapShare{i}" for i in range(4)),
@@ -165,6 +169,8 @@ def matched_groups(before, after):
             extra -= PERSONAL_COVERAGE
         if extra.issuperset(OVERLAP_METRICS):
             extra.difference_update(OVERLAP_METRICS)
+        if extra.issuperset(OPPORTUNITY_METRICS):
+            extra.difference_update(OPPORTUNITY_METRICS)
         accepted_extensions = (
             set(),
             SAME_COURT_METRICS,
@@ -190,6 +196,8 @@ def matched_groups(before, after):
 
 
 def metric_mean(metric, rows):
+    if metric == "sameGenderPersonalAucBottomDecile":
+        rows = (row for row in rows if row.get("sameGenderPersonalAucPlayers", 0) > 0)
     if metric.startswith("previousCourtOverlap"):
         rows = (row for row in rows if row.get("previousCourtComparisons", 0) > 0)
     group, separator, suffix = metric.partition("SameCourt")

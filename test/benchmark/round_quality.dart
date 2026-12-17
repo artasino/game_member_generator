@@ -42,6 +42,8 @@ class RoundQuality {
 
   int _rounds = 0;
   int _consecutiveRestEvents = 0;
+  int _restFloor = 0;
+  final _coverageHistory = <String, ({double total, int rounds})>{};
   int _maxRestStreak = 0;
   int _repeatedQuartets = 0;
   int _mixedFixedPairSuccesses = 0;
@@ -178,9 +180,24 @@ class RoundQuality {
     _lastNonfixedTeammates = roundNonfixedTeammates;
     _lastOpponents = roundOpponents;
 
+    final peers = _sameGenderPeers();
+    for (final id in available.keys) {
+      final peer = peers[id];
+      if (peer == null) continue;
+      final prior = _coverageHistory[id] ?? (total: 0.0, rounds: 0);
+      _coverageHistory[id] = (
+        total: prior.total + peer.met / peer.possible,
+        rounds: prior.rounds + 1,
+      );
+    }
+
     // Snapshot the denominator before later arrivals can change it.
     if (const {5, 10, 15}.contains(_rounds)) {
-      final slotCoverage = _sameGenderSlotCoverage();
+      final slotCoverage = <double>[
+        for (final MapEntry(key: id, value: peer) in peers.entries)
+          if ((_sameGenderSlots[id] ?? 0) > 0)
+            peer.met / min(peer.possible, _sameGenderSlots[id]!),
+      ]..sort();
       _checkpoints['sameGenderSlotCoverageMeanAt$_rounds'] =
           _mean(slotCoverage);
       _checkpoints['sameGenderSlotCoverageBottomDecileAt$_rounds'] =
@@ -204,7 +221,16 @@ class RoundQuality {
     // Each eligible person accrues the same fraction of that round's slots.
     final share =
         eligible.isEmpty ? 0.0 : playingTypes.length / eligible.length;
+    // Hold the previous round and current gender allocation fixed.
+    if (!followsPreviousRound) _restStreaks.clear();
     _restStreaks.removeWhere((id, _) => !eligible.containsKey(id));
+    for (final gender in Gender.values) {
+      final ids =
+          eligible.values.where((p) => p.gender == gender).map((p) => p.id);
+      final waiting = ids.where(_restStreaks.containsKey).length;
+      final slots = ids.where(playingTypes.containsKey).length;
+      _restFloor += max(0, waiting - slots);
+    }
     for (final player in eligible.values) {
       final id = player.id;
       _genders[id] = player.gender;
@@ -353,6 +379,10 @@ class RoundQuality {
     final comparisons = _overlapCounts.reduce((a, b) => a + b);
     final squaredSum = _overlapCounts.indexed
         .fold<int>(0, (sum, entry) => sum + entry.$1 * entry.$1 * entry.$2);
+    final personal = _coverageHistory.values
+        .map((history) => history.total / history.rounds)
+        .toList()
+      ..sort();
     final teammateCoverage = _teammateCoverage.ratios();
     final opponentCoverage = _opponentCoverage.ratios();
     return {
@@ -372,6 +402,11 @@ class RoundQuality {
       'rounds': _rounds,
       ..._checkpoints,
       'consecutiveRestEvents': _consecutiveRestEvents,
+      'consecutiveRestFloor': _restFloor,
+      'consecutiveRestAboveFloor': _consecutiveRestEvents - _restFloor,
+      'sameGenderPersonalAucPlayers': personal.length,
+      'sameGenderPersonalAucBottomDecile':
+          _mean(personal.take((personal.length / 10).ceil())),
       'maxRestStreak': _maxRestStreak,
       'constrainedAppearanceDeviation': _mean(_constrainedExpected.entries
           .map((e) => ((_constrainedAppearances[e.key] ?? 0) - e.value).abs())),
@@ -403,25 +438,20 @@ class RoundQuality {
     };
   }
 
-  List<double> _sameGenderSlotCoverage() {
-    final eligible = <String, int>{};
-    final covered = <String, int>{};
+  Map<String, ({int possible, int met})> _sameGenderPeers() {
+    final peers = <String, ({int possible, int met})>{};
     for (final gender in Gender.values) {
       for (final entry in _sameCourtPairs[gender.name]!.entries) {
         for (final id in [entry.key.$1, entry.key.$2]) {
-          eligible.update(id, (n) => n + 1, ifAbsent: () => 1);
-          if (entry.value > 0) {
-            covered.update(id, (n) => n + 1, ifAbsent: () => 1);
-          }
+          final old = peers[id] ?? (possible: 0, met: 0);
+          peers[id] = (
+            possible: old.possible + 1,
+            met: old.met + (entry.value > 0 ? 1 : 0),
+          );
         }
       }
     }
-    return [
-      for (final entry in eligible.entries)
-        if ((_sameGenderSlots[entry.key] ?? 0) > 0)
-          (covered[entry.key] ?? 0) /
-              min(entry.value, _sameGenderSlots[entry.key]!),
-    ]..sort();
+    return peers;
   }
 
   Map<String, Object> _sameCourtReport(
