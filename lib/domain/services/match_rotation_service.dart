@@ -37,6 +37,7 @@ class MatchRotationService {
     Set<String>? preferredPlayerIds,
     Set<String> forcedRestIds = const {},
     bool compareGendersSeparately = false,
+    Map<String, int> previousExtraRests = const {},
   }) async {
     final baseline = await _generateMatchSession(
       matchTypes: matchTypes,
@@ -56,6 +57,7 @@ class MatchRotationService {
       fixedMaleCount,
       forcedRestIds,
       compareGendersSeparately,
+      previousExtraRests,
     );
 
     Future<MatchGenerationResult> arrange(Set<String> playerIds) async {
@@ -197,6 +199,7 @@ class MatchRotationService {
     int? fixedMaleCount,
     Set<String> forcedRestIds,
     bool compareGendersSeparately,
+    Map<String, int> previousExtraRests,
   ) async {
     ({RotationSelection? normal, RotationSelection? exception}) run() {
       return RestRotationPlanner().plan(
@@ -206,6 +209,7 @@ class MatchRotationService {
         fixedMaleCount: fixedMaleCount,
         forcedRestIds: forcedRestIds,
         compareGendersSeparately: compareGendersSeparately,
+        previousExtraRests: previousExtraRests,
       );
     }
 

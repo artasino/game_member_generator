@@ -320,8 +320,11 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
       }
     }
     var plan = options.normal;
+    var approvedRestIds = const <String>{};
     if (alternative != null && strategy.accepts(++offers)) {
       plan = alternative.option;
+      approvedRestIds =
+          alternative.additionalRests.map((rest) => rest.playerId).toSet();
       acceptedOffers++;
       for (final rest in alternative.additionalRests) {
         additionalRestsByPlayer.update(rest.playerId, (n) => n + 1,
@@ -340,6 +343,7 @@ Future<void> _simulate(_Scenario scenario, int seed, _Strategy strategy) async {
       );
     }
     final session = Session(round, plan.result.games,
+        approvedRestIds: approvedRestIds,
         restingPlayers: plan.result.restingPlayers,
         childcarePlayerIds: plan.childcareIds);
     expect(session.games, hasLength(courtCount), reason: 'round $round');

@@ -247,6 +247,7 @@ class RestRotationPlanner {
     int? fixedMaleCount,
     Set<String> forcedRestIds = const {},
     bool compareGendersSeparately = false,
+    Map<String, int> previousExtraRests = const {},
   }) {
     final available = pool.filterAvailable().all;
     final players = available
@@ -317,10 +318,21 @@ class RestRotationPlanner {
         cache[candidate] ??= CourtBalance.rosterCost(
             players.where((p) => candidate.ids.contains(p.id)).toList());
 
-    // 同じ休み負担で完全一致を崩せる別案は、普段別々に出る人を優先する。
+    // 今回も連続休みになる人だけを比較。通常案の順位は変えない。
+    final priorBurden = {
+      for (final p in players)
+        if (p.stats.consecutiveRests > 0 &&
+            previousExtraRests.containsKey(p.id))
+          p.id: previousExtraRests[p.id]!,
+    };
+    int burden(_Candidate candidate) => priorBurden.entries.fold<int>(
+        0, (sum, e) => candidate.ids.contains(e.key) ? sum : sum + e.value);
+
     int compareAlternative(_Candidate a, _Candidate b) {
       final order = a.compareTo(b, repetition, compareRest);
       if (order != 0) return order;
+      final load = burden(a).compareTo(burden(b));
+      if (load != 0) return load;
       final difference = cost(a) - cost(b);
       if (difference.abs() > 1e-9) return difference.sign.toInt();
       return history.overlap(a.ids).compareTo(history.overlap(b.ids));

@@ -182,7 +182,19 @@ class MatchGenerationPlanner {
         _rotationConfiguration(pool, normalSettings, forcedRestIds);
     final declined = declinedRotationConfiguration == configuration;
 
+    final previousExtraRests = <String, int>{};
+    if (!declined && offerRotationAlternative) {
+      for (final session in history) {
+        for (final id in session.approvedRestIds) {
+          if (session.restingPlayers.any((player) => player.id == id)) {
+            previousExtraRests.update(id, (count) => count + 1,
+                ifAbsent: () => 1);
+          }
+        }
+      }
+    }
     final rotation = await _rotation.plan(
+      previousExtraRests: previousExtraRests,
       preferredPlayerIds: _selectedPlayers(
         normalSettings,
         pool,
