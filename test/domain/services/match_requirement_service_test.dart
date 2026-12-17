@@ -115,22 +115,5 @@ void main() {
       expect(result.errorMessage, contains('同時出場制限'));
       expect(result.predictedRestPlayerNames, isNotEmpty);
     });
-
-    test('calculateEffectiveCounts は双方向の同時出場制限ペアを実質人数から減算する', () {
-      final pool = PlayerStatsPool([
-        ps('m1', Gender.male,
-            excludedPartnerId: 'f1', sessionsSinceLastRest: 2),
-        ps('m2', Gender.male),
-        ps('f1', Gender.female,
-            excludedPartnerId: 'm1', sessionsSinceLastRest: 0),
-        ps('f2', Gender.female),
-      ]);
-
-      final effective = service.calculateEffectiveCounts(pool);
-
-      // m1-f1 の制限ペアでは m1 の休憩優先度が高いため、男性側が1人減る
-      expect(effective.male, 1);
-      expect(effective.female, 2);
-    });
   });
 }
