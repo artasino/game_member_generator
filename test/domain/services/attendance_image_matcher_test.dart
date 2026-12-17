@@ -292,7 +292,7 @@ void main() {
     });
   });
 
-  test('名前ではないと前に選んだ文字は、当たらなかった名前に出さない', () {
+  test('「登録しない」を前に選んだ文字は、当たらなかった名前に出さない', () {
     final result = matcher.match(fixture(), [member('晴直')],
         ignoredNames: ['bhre', AttendanceImageMatcher.normalize('SHARE')]);
     expect(result.unmatchedNames, hasLength(16));
