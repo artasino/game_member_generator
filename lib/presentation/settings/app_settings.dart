@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -74,6 +75,10 @@ class AppSettings {
   /// 編集画面に「参加表での名前」が出る。
   final bool imageAttendance;
 
+  /// 参加表の画像で、名前ではないと選んだ文字（比べやすくそろえたもの）。
+  /// 次からは「誰か選んでください」に出さない。
+  final List<String> ignoredAttendanceNames;
+
   const AppSettings({
     this.themeColor = ThemeColorOption.slate,
     this.nameFont = NameFontOption.udGothic,
@@ -83,6 +88,7 @@ class AppSettings {
     this.showPairCount = true,
     this.roundingUnit = 100,
     this.imageAttendance = false,
+    this.ignoredAttendanceNames = const [],
   });
 
   AppSettings copyWith({
@@ -94,6 +100,7 @@ class AppSettings {
     bool? showPairCount,
     int? roundingUnit,
     bool? imageAttendance,
+    List<String>? ignoredAttendanceNames,
   }) =>
       AppSettings(
         themeColor: themeColor ?? this.themeColor,
@@ -104,6 +111,8 @@ class AppSettings {
         showPairCount: showPairCount ?? this.showPairCount,
         roundingUnit: roundingUnit ?? this.roundingUnit,
         imageAttendance: imageAttendance ?? this.imageAttendance,
+        ignoredAttendanceNames:
+            ignoredAttendanceNames ?? this.ignoredAttendanceNames,
       );
 
   Map<String, Object> toJson() => {
@@ -115,6 +124,7 @@ class AppSettings {
         'showPairCount': showPairCount,
         'roundingUnit': roundingUnit,
         'imageAttendance': imageAttendance,
+        'ignoredAttendanceNames': ignoredAttendanceNames,
       };
 
   /// 保存された値を読む。知らない値や壊れた値は既定値にする。
@@ -141,6 +151,11 @@ class AppSettings {
       roundingUnit:
           roundingUnits.contains(unit) ? unit as int : defaults.roundingUnit,
       imageAttendance: json['imageAttendance'] == true,
+      ignoredAttendanceNames: [
+        if (json['ignoredAttendanceNames'] case final List names)
+          for (final name in names)
+            if (name is String) name,
+      ],
     );
   }
 
@@ -154,11 +169,20 @@ class AppSettings {
       other.keepScreenOn == keepScreenOn &&
       other.showPairCount == showPairCount &&
       other.roundingUnit == roundingUnit &&
-      other.imageAttendance == imageAttendance;
+      other.imageAttendance == imageAttendance &&
+      listEquals(other.ignoredAttendanceNames, ignoredAttendanceNames);
 
   @override
-  int get hashCode => Object.hash(themeColor, nameFont, genderColor, textSize,
-      keepScreenOn, showPairCount, roundingUnit, imageAttendance);
+  int get hashCode => Object.hash(
+      themeColor,
+      nameFont,
+      genderColor,
+      textSize,
+      keepScreenOn,
+      showPairCount,
+      roundingUnit,
+      imageAttendance,
+      Object.hashAll(ignoredAttendanceNames));
 }
 
 /// アプリの設定を持ち、変わったら知らせる。

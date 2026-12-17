@@ -89,6 +89,20 @@ class DisplaySettingsTiles extends StatelessWidget {
               value: settings.imageAttendance,
               onChanged: (v) => save(settings.copyWith(imageAttendance: v)),
             ),
+            if (settings.imageAttendance &&
+                settings.ignoredAttendanceNames.isNotEmpty)
+              ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                title: const Text('「名前ではない」を元に戻す'),
+                subtitle: Text('読み間違いとして出さないことにした文字'
+                    '（${settings.ignoredAttendanceNames.length}件）を、また出すようにします'),
+                trailing: TextButton(
+                  onPressed: () =>
+                      save(settings.copyWith(ignoredAttendanceNames: const [])),
+                  child: const Text('元に戻す'),
+                ),
+              ),
           ],
         );
       },
