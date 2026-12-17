@@ -22,6 +22,7 @@ void main() {
       showPairCount: false,
       roundingUnit: 50,
       imageAttendance: true,
+      ignoredAttendanceNames: ['ゐ゙ar', '党'],
     );
     await appSettings.update(changed);
 

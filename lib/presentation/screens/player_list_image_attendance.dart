@@ -33,8 +33,11 @@ extension _PlayerImageAttendance on _PlayerListScreenState {
     AttendanceMatchResult? result;
     try {
       final passes = await const TextRecognition().recognize(bytes);
-      result =
-          const AttendanceImageMatcher().match(passes, _playerNotifier.players);
+      result = const AttendanceImageMatcher().match(
+        passes,
+        _playerNotifier.players,
+        ignoredNames: appSettings.value.ignoredAttendanceNames,
+      );
     } catch (error) {
       debugPrint('Failed to read attendance image: $error');
     } finally {
@@ -55,6 +58,15 @@ extension _PlayerImageAttendance on _PlayerListScreenState {
     final decision = await showImageAttendanceDialog(
         context, result, _playerNotifier.players);
     if (decision == null) return;
+    if (decision.notNames.isNotEmpty) {
+      final settings = appSettings.value;
+      await appSettings.update(settings.copyWith(
+          ignoredAttendanceNames: {
+        ...settings.ignoredAttendanceNames,
+        for (final name in decision.notNames)
+          AttendanceImageMatcher.normalize(name),
+      }.toList()));
+    }
     final count = await _playerNotifier.applyImageAttendance(
       attendingIds: decision.attendingIds,
       deactivateOthers: decision.deactivateOthers,
