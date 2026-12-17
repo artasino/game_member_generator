@@ -20,22 +20,6 @@ const double _kMinTextSize = 12;
 /// 回数を出すメンバーの札の最小の幅。名前の長さで札の幅がばらつかないようにする。
 const double _kStatsChipMinWidth = PlayerChip.statsMinWidth;
 
-class SectionHeader extends StatelessWidget {
-  final String title;
-  final String subtitle;
-
-  const SectionHeader({
-    super.key,
-    required this.title,
-    required this.subtitle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return AppSectionHeader(title: title, subtitle: subtitle);
-  }
-}
-
 class GenderLabel extends StatelessWidget {
   final String label;
   final Color color;

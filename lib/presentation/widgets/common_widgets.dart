@@ -53,7 +53,6 @@ class AppSectionHeader extends StatelessWidget {
   }
 }
 
-/// アプリ全体で統一されたバッジ（ラベル）
 class AppBadge extends StatelessWidget {
   final String label;
   final Color color;

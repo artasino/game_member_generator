@@ -341,14 +341,10 @@ class _CombinationHistoryScreenState extends State<CombinationHistoryScreen> {
   }
 
   TextStyle _nameStyle(BuildContext context, Player player) {
-    final theme = Theme.of(context);
-    final genderColor = GenderTheme.getColor(player.gender);
     return TextStyle(
       fontFamily: AppFonts.of(context).name,
       fontWeight: FontWeight.w400,
-      color: theme.brightness == Brightness.dark
-          ? Color.lerp(genderColor, theme.colorScheme.onSurface, 0.45)
-          : genderColor,
+      color: GenderTheme.getColor(player.gender),
     );
   }
 
