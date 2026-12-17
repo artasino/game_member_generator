@@ -85,7 +85,7 @@ class AttendanceImageMatcher {
 
   /// [passes] は同じ画像を読み方を変えて読んだ結果。読み違いは読み方ごとに
   /// 違うので、どれかで見つかれば見つかったとする。当たらなかった名前は、
-  /// 最初の読み方の結果から出す。[ignoredNames] は、名前ではないと前に
+  /// 最初の読み方の結果から出す。[ignoredNames] は、「登録しない」を前に
   /// 選んだ文字（[normalize] したもの）で、当たらなかった名前に出さない。
   AttendanceMatchResult match(
       List<List<List<OcrWord>>> passes, List<Player> players,

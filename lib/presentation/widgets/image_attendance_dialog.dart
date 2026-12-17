@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/entities/gender.dart';
 import '../../domain/entities/player.dart';
 import '../../domain/services/attendance_image_matcher.dart';
 import '../theme/app_theme.dart';
@@ -13,16 +14,22 @@ class ImageAttendanceDecision {
   /// メンバーID → そのメンバーに結びつけた参加表の名前。
   final Map<String, String> newAliases;
 
-  /// 名前ではないと選んだ文字。次からは出さない。
+  /// 「登録しない」を選んだ文字（読み間違いも含む）。次からは出さない。
   final Set<String> notNames;
+
+  /// 新しく登録するメンバー。attendingIds と newAliases にも入っている。
+  final List<Player> newPlayers;
 
   const ImageAttendanceDecision(
       this.attendingIds, this.deactivateOthers, this.newAliases,
-      [this.notNames = const {}]);
+      {this.notNames = const {}, this.newPlayers = const []});
 }
 
-/// 「名前ではない」を選んだことを表す。
-const _notName = #notName;
+/// 「登録しない」を選んだことを表す。
+const _notRegister = #notRegister;
+
+/// 「メンバーにいないので登録」を選んだことを表す。
+const _register = #register;
 
 /// 見つかった人と、見つからなかった名前を確かめて、参加を決める。
 Future<ImageAttendanceDecision?> showImageAttendanceDialog(
@@ -56,11 +63,15 @@ class _ImageAttendanceDialogState extends State<_ImageAttendanceDialog> {
   /// 見つからなかった名前 → 結びつけたメンバー。
   final Map<String, Player> _assigned = {};
 
-  /// 名前ではないと選んだ文字。
+  /// 「登録しない」を選んだ文字。
   final Set<String> _notNames = {};
+
+  /// 見つからなかった名前 → 新しく登録するメンバー。
+  final Map<String, Player> _newPlayers = {};
   bool _deactivateOthers = true;
 
-  int get _attendingCount => _checked.length + _assigned.length;
+  int get _attendingCount =>
+      _checked.length + _assigned.length + _newPlayers.length;
 
   @override
   Widget build(BuildContext context) {
@@ -112,7 +123,7 @@ class _ImageAttendanceDialogState extends State<_ImageAttendanceDialog> {
                 Text('誰か選んでください', style: heading),
                 Text(
                   '選んだ人は、次からこの名前で自動で見つかります。'
-                  '読み間違いの文字は「名前ではない」を選ぶと、次から出ません',
+                  '「登録しない」を選んだ文字は、次から出ません',
                   style: theme.textTheme.bodySmall,
                 ),
                 for (final name in result.unmatchedNames)
@@ -128,10 +139,16 @@ class _ImageAttendanceDialogState extends State<_ImageAttendanceDialog> {
                           : const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     trailing: _notNames.contains(name)
-                        ? const Text('名前ではない')
-                        : _assigned[name] == null
-                            ? const Text('選ぶ')
-                            : _PlayerName(_assigned[name]!),
+                        ? const Text('登録しない')
+                        : _newPlayers[name] != null
+                            ? Row(mainAxisSize: MainAxisSize.min, children: [
+                                const Text('新しく登録'),
+                                const SizedBox(width: AppSpacing.sm),
+                                _PlayerName(_newPlayers[name]!),
+                              ])
+                            : _assigned[name] == null
+                                ? const Text('選ぶ')
+                                : _PlayerName(_assigned[name]!),
                     onTap: () => _choose(name),
                   ),
               ],
@@ -157,10 +174,18 @@ class _ImageAttendanceDialogState extends State<_ImageAttendanceDialog> {
           onPressed: () => Navigator.pop(
             context,
             ImageAttendanceDecision(
-              {..._checked, for (final p in _assigned.values) p.id},
+              {
+                ..._checked,
+                for (final p in _assigned.values) p.id,
+                for (final p in _newPlayers.values) p.id,
+              },
               _deactivateOthers,
-              {for (final e in _assigned.entries) e.value.id: e.key},
-              _notNames,
+              {
+                for (final e in _assigned.entries) e.value.id: e.key,
+                for (final e in _newPlayers.entries) e.value.id: e.key,
+              },
+              notNames: _notNames,
+              newPlayers: _newPlayers.values.toList(),
             ),
           ),
         ),
@@ -182,17 +207,37 @@ class _ImageAttendanceDialogState extends State<_ImageAttendanceDialog> {
         name: name,
         players: candidates.toList()
           ..sort((a, b) => a.yomigana.compareTo(b.yomigana)),
-        canClear: _assigned.containsKey(name) || _notNames.contains(name),
+        canClear: _assigned.containsKey(name) ||
+            _notNames.contains(name) ||
+            _newPlayers.containsKey(name),
       ),
     );
-    if (chosen == null) return;
+    if (chosen == null || !mounted) return;
+    Player? newPlayer;
+    if (chosen == _register) {
+      newPlayer = await showDialog<Player>(
+        context: context,
+        builder: (context) => _NewMemberDialog(
+          name: name,
+          existing: [
+            ...widget.players,
+            for (final e in _newPlayers.entries)
+              if (e.key != name) e.value,
+          ],
+        ),
+      );
+      if (newPlayer == null) return;
+    }
     setState(() {
       _assigned.remove(name);
       _notNames.remove(name);
+      _newPlayers.remove(name);
       if (chosen is Player) {
         _assigned[name] = chosen;
-      } else if (chosen == _notName) {
+      } else if (chosen == _notRegister) {
         _notNames.add(name);
+      } else if (newPlayer != null) {
+        _newPlayers[name] = newPlayer;
       }
     });
   }
@@ -213,7 +258,8 @@ class _PlayerName extends StatelessWidget {
       );
 }
 
-/// 参加表の名前に当たるメンバーを選ぶ。選ばないときは「メンバーにいない」。
+/// 参加表の名前に当たるメンバーを選ぶ。メンバーにいなければ、新しく登録するか、
+/// 登録しない（読み間違いの文字も）かを選ぶ。
 class _MemberPicker extends StatefulWidget {
   final String name;
   final List<Player> players;
@@ -267,14 +313,20 @@ class _MemberPickerState extends State<_MemberPicker> {
           ),
           const Divider(height: 1),
           ListTile(
-            title: Text(widget.canClear ? '選ぶのをやめる' : 'メンバーにいない'),
-            onTap: () => Navigator.pop(context, false),
+            title: const Text('メンバーにいないので登録'),
+            subtitle: const Text('新しいメンバーとして登録して、参加にします'),
+            onTap: () => Navigator.pop(context, _register),
           ),
           ListTile(
-            title: const Text('名前ではない（読み間違い）'),
-            subtitle: const Text('次からこの文字は出しません'),
-            onTap: () => Navigator.pop(context, _notName),
+            title: const Text('登録しない'),
+            subtitle: const Text('読み間違いの文字もこちら。次からこの文字は出しません'),
+            onTap: () => Navigator.pop(context, _notRegister),
           ),
+          if (widget.canClear)
+            ListTile(
+              title: const Text('選ぶのをやめる'),
+              onTap: () => Navigator.pop(context, false),
+            ),
           const Divider(height: 1),
           Expanded(
             child: ListView.builder(
@@ -295,6 +347,121 @@ class _MemberPickerState extends State<_MemberPicker> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 参加表の名前から、新しいメンバーを登録する。
+class _NewMemberDialog extends StatefulWidget {
+  final String name;
+  final List<Player> existing;
+
+  const _NewMemberDialog({required this.name, required this.existing});
+
+  @override
+  State<_NewMemberDialog> createState() => _NewMemberDialogState();
+}
+
+class _NewMemberDialogState extends State<_NewMemberDialog> {
+  late final _name = TextEditingController(text: widget.name);
+
+  /// ひらがな・カタカナだけの名前なら、よみがなも入れておく。
+  late final _yomigana = TextEditingController(
+      text: RegExp(r'^[ぁ-ゖァ-ヺー\s]+$').hasMatch(widget.name)
+          ? AttendanceImageMatcher.normalize(widget.name)
+          : '');
+  Gender? _gender;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _yomigana.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final name = _name.text.trim();
+    final yomigana = _yomigana.text.trim();
+    final gender = _gender;
+    if (name.isEmpty || yomigana.isEmpty || gender == null) {
+      setState(() => _error = '名前・よみがな・性別を入れてください');
+      return;
+    }
+    if (widget.existing
+        .any((p) => p.name.trim() == name && p.gender == gender)) {
+      setState(() => _error = '同じ名前のメンバーがもういます');
+      return;
+    }
+    Navigator.pop(
+      context,
+      Player(
+        id: '${DateTime.now().microsecondsSinceEpoch}',
+        name: name,
+        yomigana: yomigana,
+        gender: gender,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title:
+          const Text('メンバーを登録', style: TextStyle(fontWeight: FontWeight.w900)),
+      content: SizedBox(
+        width: 400,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: _name,
+                decoration: const InputDecoration(labelText: '名前'),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              TextField(
+                controller: _yomigana,
+                autofocus: _yomigana.text.isEmpty,
+                decoration: const InputDecoration(labelText: 'よみがな'),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<Gender>(
+                  emptySelectionAllowed: true,
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: Gender.male, label: Text('男性')),
+                    ButtonSegment(value: Gender.female, label: Text('女性')),
+                  ],
+                  selected: {if (_gender != null) _gender!},
+                  onSelectionChanged: (selection) => setState(() {
+                    _gender = selection.firstOrNull;
+                    _error = null;
+                  }),
+                ),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(_error!,
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(color: theme.colorScheme.error)),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        AppActionButton(
+          label: 'キャンセル',
+          isPrimary: false,
+          onPressed: () => Navigator.pop(context),
+        ),
+        AppActionButton(label: '登録', onPressed: _save),
+      ],
     );
   }
 }

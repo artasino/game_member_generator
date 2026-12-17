@@ -75,7 +75,7 @@ class AppSettings {
   /// 編集画面に「参加表での名前」が出る。
   final bool imageAttendance;
 
-  /// 参加表の画像で、名前ではないと選んだ文字（比べやすくそろえたもの）。
+  /// 参加表の画像で「登録しない」を選んだ文字（比べやすくそろえたもの）。
   /// 次からは「誰か選んでください」に出さない。
   final List<String> ignoredAttendanceNames;
 

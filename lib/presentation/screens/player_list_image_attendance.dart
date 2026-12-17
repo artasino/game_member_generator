@@ -67,6 +67,15 @@ extension _PlayerImageAttendance on _PlayerListScreenState {
           AttendanceImageMatcher.normalize(name),
       }.toList()));
     }
+    if (decision.newPlayers.isNotEmpty) {
+      try {
+        await _playerNotifier.addPlayersBulk(decision.newPlayers);
+      } on DuplicatePlayerNameException {
+        messenger.showSnackBar(const SnackBar(
+            content: Text(DuplicatePlayerNameException.message)));
+        return;
+      }
+    }
     final count = await _playerNotifier.applyImageAttendance(
       attendingIds: decision.attendingIds,
       deactivateOthers: decision.deactivateOthers,
