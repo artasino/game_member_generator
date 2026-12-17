@@ -18,7 +18,6 @@ class _FakeFiles implements TextFileExchange {
   Future<bool> save({
     required String content,
     required String fileName,
-    required String extension,
     required String mimeType,
   }) async {
     saved = content;

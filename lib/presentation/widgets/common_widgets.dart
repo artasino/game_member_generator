@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/entities/gender.dart';
-import '../theme/app_theme.dart';
 import '../theme/app_colors.dart';
 
 /// アプリ全体で統一されたセクションヘッダー
@@ -49,60 +48,6 @@ class AppSectionHeader extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-class AppBadge extends StatelessWidget {
-  final String label;
-  final Color color;
-  final IconData? icon;
-  final bool isFilled;
-  final double scale;
-
-  const AppBadge({
-    super.key,
-    required this.label,
-    required this.color,
-    this.icon,
-    this.isFilled = false,
-    this.scale = 1.0,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final textScaler = MediaQuery.textScalerOf(context);
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 8 * scale, vertical: 2 * scale),
-      decoration: BoxDecoration(
-        color: isFilled ? color : color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(AppRadius.sm * scale),
-        border: isFilled
-            ? null
-            : Border.all(color: color.withValues(alpha: 0.4), width: 1.5),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon,
-                size: 12 * scale,
-                color:
-                    isFilled ? Theme.of(context).colorScheme.onPrimary : color),
-            SizedBox(width: 4 * scale),
-          ],
-          Text(
-            label,
-            textScaler: textScaler,
-            style: theme.textTheme.labelSmall?.copyWith(
-              fontSize: (theme.textTheme.labelSmall?.fontSize ?? 11) * scale,
-              fontWeight: FontWeight.w900,
-              color: isFilled ? theme.colorScheme.onPrimary : color,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
