@@ -57,10 +57,13 @@ class RotationHistory {
   int repetitions(Set<String> ids) {
     var count = 0;
     for (final group in _groups) {
-      final current = ids.intersection(group.members);
-      if (current.isNotEmpty &&
-          group.recent.any(
-              (p) => p.length == current.length && current.containsAll(p))) {
+      // recent の各集合は members の部分集合。比較用の集合を作らず人数を照合する。
+      var size = 0;
+      for (final id in ids) {
+        if (group.members.contains(id)) size++;
+      }
+      if (size > 0 &&
+          group.recent.any((p) => p.length == size && ids.containsAll(p))) {
         count++;
       }
     }
