@@ -94,8 +94,8 @@ class DisplaySettingsTiles extends StatelessWidget {
               ListTile(
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                title: const Text('「名前ではない」を元に戻す'),
-                subtitle: Text('読み間違いとして出さないことにした文字'
+                title: const Text('「登録しない」を元に戻す'),
+                subtitle: Text('「登録しない」を選んで出さないことにした文字'
                     '（${settings.ignoredAttendanceNames.length}件）を、また出すようにします'),
                 trailing: TextButton(
                   onPressed: () =>
