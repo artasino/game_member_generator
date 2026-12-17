@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:game_member_generator/config/app_config.dart';
 import 'package:game_member_generator/domain/algorithm/court_assignment/stochastic_court_assignment_algorithm.dart';
 import 'package:game_member_generator/domain/algorithm/game_evaluator.dart';
+import 'package:game_member_generator/domain/algorithm/search_evaluation_cache.dart';
 import 'package:game_member_generator/domain/algorithm/session_score.dart';
 import 'package:game_member_generator/domain/entities/gender.dart';
 import 'package:game_member_generator/domain/entities/match_type.dart';
@@ -91,6 +92,22 @@ List<PlayerWithStats> _players() => [
     ];
 
 void main() {
+  test('出場者内の位置交換で出場評価を再利用し、休憩者の交代時に破棄する', () {
+    final players = _players();
+    final cache = SearchEvaluationCache.forFixedPool();
+    var calls = 0;
+    AttendanceScore evaluate() =>
+        (score: (++calls).toDouble(), hasPartners: false);
+    final men = players.take(2).toList();
+    final women = <PlayerWithStats>[];
+    expect(cache.attendance(men, women, evaluate).score, 1);
+    expect(cache.attendance(men, women, evaluate).score, 1);
+    expect(
+        cache.attendance(players.skip(2).toList(), women, evaluate).score, 2);
+    expect(cache.attendance(men, women, evaluate).score, 3);
+    expect(cache.attendance(men, [...women], evaluate).score, 4);
+  });
+
   test('同じ探索内で同じ順の4人だけを再利用し、次の探索には持ち越さない', () {
     final evaluator = GameEvaluator();
     final roster = _players().take(4).toList();

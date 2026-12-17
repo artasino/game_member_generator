@@ -184,7 +184,8 @@ class RestRotationPlanner {
           females++;
         }
       }
-      return forcedRests..sort((a, b) => b.compareTo(a));
+      // nextRound は連続休みの降順。取り出した休みも同じ順序になる。
+      return forcedRests;
     }
 
     // ペアが多いときは、優先度の低い側を外す1通りだけにする。
@@ -208,6 +209,8 @@ class RestRotationPlanner {
       // 男女枠がなければ、各組の連続休みが長い側を残す初期案が最適。
       // 入れ替えても出場枠は増えず、より長い休みを解消できない。
       anyTypes ??= fill(excluded, anyMatchTypes: true);
+      // 枠の制約を外した下限に達したら、残りの組み合わせでは改善できない。
+      if (const ListEquality<int>().equals(sameTypes, anyTypes)) break;
     }
     return _Candidate(selected, bench, sameTypes!, anyTypes!);
   }
@@ -270,13 +273,14 @@ class RestRotationPlanner {
       window: (players.length / slots).ceil() + 1,
       byGender: compareGendersSeparately,
     );
-    final repetition = history.repetitions;
+    // 各候補のIDは確定後に変化しない。比較相手が変わっても履歴は同じ。
+    int repetition(_Candidate c) =>
+        c.repetitions ??= history.repetitions(c.ids);
+    int overlap(_Candidate c) => c.overlap ??= history.overlap(c.ids);
 
     int compare(_Candidate a, _Candidate b) {
       final order = a.compareTo(b, repetition, compareRest);
-      return order != 0
-          ? order
-          : history.overlap(a.ids).compareTo(history.overlap(b.ids));
+      return order != 0 ? order : overlap(a).compareTo(overlap(b));
     }
 
     final arrivalIds = {
@@ -284,11 +288,10 @@ class RestRotationPlanner {
         if (p.stats.firstArrivalRound) p.id,
     };
     final arrivalCount = baselineIds.intersection(arrivalIds).length;
-    final baselineRepetition = repetition(baselineIds);
-    final cache = Expando<double>();
-    double cost(_Candidate candidate) =>
-        cache[candidate] ??= CourtBalance.rosterCost(
-            players.where((p) => candidate.ids.contains(p.id)).toList());
+    final baselineRepetition = repetition(baseline);
+    late final pairCosts = RosterPairCosts(players);
+    double cost(_Candidate candidate) => candidate.rosterCost ??= pairCosts
+        .cost(players.where((p) => candidate.ids.contains(p.id)).toList());
 
     // 今回も連続休みになる人だけを比較。通常案の順位は変えない。
     final priorBurden = {
@@ -307,7 +310,7 @@ class RestRotationPlanner {
       if (load != 0) return load;
       final difference = cost(a) - cost(b);
       if (difference.abs() > 1e-9) return difference.sign.toInt();
-      return history.overlap(a.ids).compareTo(history.overlap(b.ids));
+      return overlap(a).compareTo(overlap(b));
     }
 
     // 今のラウンドの休みに問題がなくても、次のラウンドで誰か（同時出場制限の
@@ -332,7 +335,7 @@ class RestRotationPlanner {
           result.ids.intersection(arrivalIds).length < arrivalCount) {
         return;
       }
-      final score = repetition(result.ids);
+      final score = repetition(result);
       final previous = bestByRepetition[score];
       if (previous == null ||
           (score < baselineRepetition
@@ -416,10 +419,10 @@ class RestRotationPlanner {
     }
 
     search(0, 0, 0);
-    if (compareGendersSeparately && budget <= 0 && repetition(best.ids) > 0) {
+    if (compareGendersSeparately && budget <= 0 && repetition(best) > 0) {
       trySingleSwaps(best.ids);
     }
-    final bestRepetition = repetition(best.ids);
+    final bestRepetition = repetition(best);
     _Candidate? alternative;
     for (final entry in bestByRepetition.entries) {
       if (entry.key < bestRepetition &&
@@ -456,6 +459,9 @@ class _Candidate {
   final List<int> projectedRests;
   final List<int> projectedRestsAnyTypes;
   final int appearanceBalance;
+  int? repetitions;
+  int? overlap;
+  double? rosterCost;
 
   _Candidate(
     Iterable<PlayerWithStats> selected,
@@ -487,7 +493,7 @@ class _Candidate {
 
   int compareTo(
     _Candidate other,
-    int Function(Set<String>) repetition,
+    int Function(_Candidate) repetition,
     int Function(List<int>, List<int>) compareRest,
   ) {
     final rest = compareRest(restStreaks, other.restStreaks);
@@ -495,7 +501,7 @@ class _Candidate {
     // 次のラウンドの連続休みは、直近と同じ顔ぶれになることより重く見る。
     final nextRound = compareNextRound(other);
     if (nextRound != 0) return nextRound;
-    final rotation = repetition(ids).compareTo(repetition(other.ids));
+    final rotation = repetition(this).compareTo(repetition(other));
     if (rotation != 0) return rotation;
     return appearanceBalance.compareTo(other.appearanceBalance);
   }

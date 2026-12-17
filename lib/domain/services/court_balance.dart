@@ -23,18 +23,6 @@ abstract final class CourtBalance {
   static double costOfPair(PlayerWithStats a, PlayerWithStats b) =>
       weight(a, b) * (1 - value(a, b));
 
-  static double rosterCost(List<PlayerWithStats> players) {
-    var total = 0.0;
-    for (var i = 0; i < players.length; i++) {
-      final a = players[i];
-      for (var j = i + 1; j < players.length; j++) {
-        final b = players[j];
-        if (a.player.gender == b.player.gender) total += 1 - value(a, b);
-      }
-    }
-    return total;
-  }
-
   static double cost(Iterable<Game> games, Map<String, PlayerWithStats> byId) {
     var total = 0.0;
     for (final game in games) {
@@ -49,6 +37,31 @@ abstract final class CourtBalance {
         for (final b in players.skip(i + 1)) {
           total += costOfPair(a, b);
         }
+      }
+    }
+    return total;
+  }
+}
+
+/// 同じ休憩候補の探索で繰り返し比較する同性の同席コスト。
+class RosterPairCosts {
+  final List<PlayerWithStats> _players;
+  RosterPairCosts(this._players);
+
+  // 比較に使う選手の行だけ用意し、履歴の参照を各組につき一度にする。
+  final _rows = <String, Map<String, double>>{};
+
+  double cost(List<PlayerWithStats> selected) {
+    var total = 0.0;
+    for (var i = 0; i + 1 < selected.length; i++) {
+      final a = selected[i];
+      final row = _rows[a.id] ??= {
+        for (final b in _players)
+          if (a.player.gender == b.player.gender && a.id != b.id)
+            b.id: 1 - CourtBalance.value(a, b),
+      };
+      for (var j = i + 1; j < selected.length; j++) {
+        total += row[selected[j].id] ?? 0;
       }
     }
     return total;

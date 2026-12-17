@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:developer' as dev;
 import 'dart:math';
 
@@ -7,6 +8,7 @@ import 'package:game_member_generator/config/app_config.dart';
 import 'package:game_member_generator/domain/algorithm/court_assignment/court_assignment_algorithm.dart';
 import 'package:game_member_generator/domain/algorithm/game_evaluator.dart';
 import 'package:game_member_generator/domain/algorithm/session_score.dart';
+import 'package:game_member_generator/domain/algorithm/search_evaluation_cache.dart';
 import 'package:game_member_generator/domain/entities/match_type.dart';
 import 'package:game_member_generator/domain/entities/player_with_stats.dart';
 
@@ -131,9 +133,11 @@ class StochasticCourtAssignmentAlgorithm
           requiredFemale: requiredFemale,
         );
 
-    final evaluator = gameEvaluator.forSearch();
+    final cache = SearchEvaluationCache.forFixedPool();
+    final evaluator = gameEvaluator.forSearch(cache);
     return _StochasticSearch(
       loopCount: iterationBudget ?? AppConfig.loopCount,
+      cache: cache,
       evaluate: (state) => _evaluate(
           evaluator,
           state,
@@ -147,6 +151,18 @@ class StochasticCourtAssignmentAlgorithm
   }
 
   SessionScore _finish(_StochasticSearch search) {
+    if (kDebugMode && SearchEvaluationCache.profile) {
+      final cache = search.cache;
+      debugPrintSynchronously('SEARCH_PROFILE ${jsonEncode({
+            'iterations': search.loopCount,
+            'bestIteration': search.bestIteration,
+            'improvements': search.improvements,
+            'unchangedCourts': cache.unchanged,
+            'cachedCourts': cache.hits,
+            'evaluatedCourts': cache.evaluated,
+            'reusedAttendance': cache.reusedAttendance,
+          })}');
+    }
     final bestState = search.bestState;
     final selected = {
       for (final player in [
@@ -213,6 +229,7 @@ class _StochasticSearch {
 
   _StochasticSearch({
     required this.loopCount,
+    required this.cache,
     required SessionScore Function(AlgorithmsState) evaluate,
     required AlgorithmsState initial,
     required this.restart,
@@ -228,6 +245,9 @@ class _StochasticSearch {
   late SessionScore _localBest;
   AlgorithmsState _localState;
 
+  final SearchEvaluationCache cache;
+  int bestIteration = 0;
+  int improvements = 0;
   final int loopCount;
   final SessionScore Function(AlgorithmsState) _evaluate;
   AlgorithmsState _state;
@@ -253,6 +273,10 @@ class _StochasticSearch {
       _localState = _state = newState;
       _equalPositionSwaps = 0;
       if (nextScore.score >= bestSession.score) return;
+      if (SearchEvaluationCache.profile) {
+        bestIteration = i + 1;
+        improvements++;
+      }
       bestSession = nextScore;
       bestState = newState;
       dev.log('Best score: ${bestSession.score.toStringAsFixed(2)} at $i',

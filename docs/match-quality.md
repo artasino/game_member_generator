@@ -28,6 +28,9 @@
 | 種目方針・出場優先度 | [CourtSettings](../lib/domain/entities/court_settings.dart)、[AttendanceQuality](../lib/domain/services/attendance_quality.dart) | 方針に沿う種目か、初回参加者と連続休みをどう比較するか |
 | 出場と種目の期待値 | [ParticipationTargets](../lib/domain/services/participation_targets.dart) | 履歴の各回で、相互制限と混合枠を考慮した配分を加算。出場の期待値は回ごとに千分の一に丸める |
 | 顔ぶれ | [RotationHistory](../lib/domain/services/rotation_history.dart)、[GroupHistory](../lib/domain/algorithm/group_history.dart) | 比較する履歴の範囲と、集合同士の重なり・経過回数の評価を分離 |
+| 出場・休憩の採点 | [AttendanceScoring](../lib/domain/algorithm/attendance_scoring.dart) | 出場条件、連続休み、同時に休んだ回数を確認 |
+| 配置と固定ペア | [CourtArrangement](../lib/domain/algorithm/court_arrangement.dart) | コート順に選手を振り分け、必要なペアを同じ面に調整 |
+| 探索中の再利用 | [SearchEvaluationCache](../lib/domain/algorithm/search_evaluation_cache.dart) | 休憩者が同一の出場評価と、調整後の4人が同じ順のコート評価を保存 |
 | コート割 | [GameEvaluator](../lib/domain/algorithm/game_evaluator.dart)、[PenaltyWeights](../lib/domain/algorithm/penalty_weights.dart) | 種目・味方・対戦・4人組の評価と重み |
 | 別案 | [MatchAlternative](../lib/domain/services/match_alternative.dart) | 育児と通常の別案で、最終コートから新たに連続休みとなる選手を同じ方法で抽出 |
 
@@ -194,6 +197,20 @@ CIの総合判定で、男女の平均出場差、単純な出場偏差、同席
 基準をv3.33.0に進めたのは、v3.28.0以後に導入した同席回数の改善を保護するため。タグの実装で通常案の8条件を各30回、シード11・23・37、探索10,000回で再計測した。
 
 出場差と混合の偏りは、比較のためv3.28.0時点の指標を維持する。種目の必須枠と混合固定ペアを反映する生成側の期待値は[境界値テスト](../test/domain/services/participation_targets_test.dart)で確認する。基準を更新するときは同じ条件の全試行を再実行し、旧基準との差と採用理由を記録する。
+
+## 探索効率の診断
+
+通常の品質判定とは別に、次の手順で時間と計算の内訳を確認できる。
+
+```sh
+flutter test --reporter expanded --dart-define=SEARCH_PROFILE=true --dart-define=ITERATION_BUDGET=2000 --dart-define=SCENARIO=odd --dart-define=SAMPLE_COUNT=1 test/benchmark/match_quality.dart > profile.log
+python3 tool/summarize_search_profile.py profile.log
+```
+
+- `median_ms` と `p95_ms` は全コートを生成する1回単位の中央値と95パーセンタイル。候補を複数作る場合は探索回数が生成回数を上回る。ログ出力の時間を含むため、変更前後の速度比較には計測フラグを外す。
+- `median_best_iteration` は各探索で最良のスコアに初めて到達した反復番号の中央値。初期配置が最良なら0。`improvements_per_iteration` は全反復のうち探索全体の最良値を更新した割合。終盤の改善がまれでも、反復を打ち切ってよいとは限らない。
+- `court_reuse_rate` は、直前の候補から変わらなかった面と、それ以前の採点を再利用した面の合計を、全採点対象の面数で割った値。固定ペア調整後の種目と4人の順序で判定する。合計点は毎回コート順に加算し、浮動小数点の丸め順を維持する。
+- `reusedAttendance` は探索ごとの出場評価の再利用回数。休憩者のリストは入れ替え時に作り直し、位置交換だけなら共有する。探索中に同じリストを直接書き換えるとこの前提が崩れる。探索終了時にキャッシュは破棄する。
 
 ## 再現手順
 
