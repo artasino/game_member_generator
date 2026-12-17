@@ -45,6 +45,22 @@ PlayerStatsPool pool(
 void main() {
   final planner = RestRotationPlanner();
 
+  test('同じ条件の別案なら、過去の追加休みが少ない人に分散する', () {
+    final first = ids(0, 4);
+    final second = ids(4, 4);
+    final players = pool(8, [first, second], {for (final id in first) id: 1});
+    for (final target in first) {
+      final result = planner.plan(
+        matchTypes: [MatchType.maleDoubles],
+        pool: players,
+        baselineIds: first,
+        previousExtraRests: {for (final id in first) id: id == target ? 1 : 2},
+      );
+      expect(result.normal, isNull);
+      expect(first.difference(result.exception!.playerIds), {target});
+    }
+  });
+
   for (final courts in [1, 3]) {
     test('${courts * 8} players mix the rotation with one second rest', () {
       final slots = courts * 4;
