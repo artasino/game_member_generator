@@ -13,9 +13,16 @@ class ImageAttendanceDecision {
   /// メンバーID → そのメンバーに結びつけた参加表の名前。
   final Map<String, String> newAliases;
 
+  /// 名前ではないと選んだ文字。次からは出さない。
+  final Set<String> notNames;
+
   const ImageAttendanceDecision(
-      this.attendingIds, this.deactivateOthers, this.newAliases);
+      this.attendingIds, this.deactivateOthers, this.newAliases,
+      [this.notNames = const {}]);
 }
+
+/// 「名前ではない」を選んだことを表す。
+const _notName = #notName;
 
 /// 見つかった人と、見つからなかった名前を確かめて、参加を決める。
 Future<ImageAttendanceDecision?> showImageAttendanceDialog(
@@ -48,6 +55,9 @@ class _ImageAttendanceDialogState extends State<_ImageAttendanceDialog> {
 
   /// 見つからなかった名前 → 結びつけたメンバー。
   final Map<String, Player> _assigned = {};
+
+  /// 名前ではないと選んだ文字。
+  final Set<String> _notNames = {};
   bool _deactivateOthers = true;
 
   int get _attendingCount => _checked.length + _assigned.length;
@@ -101,18 +111,27 @@ class _ImageAttendanceDialogState extends State<_ImageAttendanceDialog> {
                 const SizedBox(height: AppSpacing.lg),
                 Text('誰か選んでください', style: heading),
                 Text(
-                  '選んだ人は、次からこの名前で自動で見つかります',
+                  '選んだ人は、次からこの名前で自動で見つかります。'
+                  '読み間違いの文字は「名前ではない」を選ぶと、次から出ません',
                   style: theme.textTheme.bodySmall,
                 ),
                 for (final name in result.unmatchedNames)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
-                    title: Text(name,
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
-                    trailing: _assigned[name] == null
-                        ? const Text('選ぶ')
-                        : _PlayerName(_assigned[name]!),
+                    title: Text(
+                      name,
+                      style: _notNames.contains(name)
+                          ? TextStyle(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              decoration: TextDecoration.lineThrough)
+                          : const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    trailing: _notNames.contains(name)
+                        ? const Text('名前ではない')
+                        : _assigned[name] == null
+                            ? const Text('選ぶ')
+                            : _PlayerName(_assigned[name]!),
                     onTap: () => _choose(name),
                   ),
               ],
@@ -141,6 +160,7 @@ class _ImageAttendanceDialogState extends State<_ImageAttendanceDialog> {
               {..._checked, for (final p in _assigned.values) p.id},
               _deactivateOthers,
               {for (final e in _assigned.entries) e.value.id: e.key},
+              _notNames,
             ),
           ),
         ),
@@ -162,15 +182,17 @@ class _ImageAttendanceDialogState extends State<_ImageAttendanceDialog> {
         name: name,
         players: candidates.toList()
           ..sort((a, b) => a.yomigana.compareTo(b.yomigana)),
-        canClear: _assigned.containsKey(name),
+        canClear: _assigned.containsKey(name) || _notNames.contains(name),
       ),
     );
     if (chosen == null) return;
     setState(() {
+      _assigned.remove(name);
+      _notNames.remove(name);
       if (chosen is Player) {
         _assigned[name] = chosen;
-      } else {
-        _assigned.remove(name);
+      } else if (chosen == _notName) {
+        _notNames.add(name);
       }
     });
   }
@@ -247,6 +269,11 @@ class _MemberPickerState extends State<_MemberPicker> {
           ListTile(
             title: Text(widget.canClear ? '選ぶのをやめる' : 'メンバーにいない'),
             onTap: () => Navigator.pop(context, false),
+          ),
+          ListTile(
+            title: const Text('名前ではない（読み間違い）'),
+            subtitle: const Text('次からこの文字は出しません'),
+            onTap: () => Navigator.pop(context, _notName),
           ),
           const Divider(height: 1),
           Expanded(

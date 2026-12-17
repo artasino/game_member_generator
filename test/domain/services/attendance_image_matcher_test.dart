@@ -190,6 +190,14 @@ void main() {
     });
   });
 
+  test('名前ではないと前に選んだ文字は、当たらなかった名前に出さない', () {
+    final result = matcher.match(fixture(), [member('晴直')],
+        ignoredNames: ['bhre', AttendanceImageMatcher.normalize('SHARE')]);
+    expect(result.unmatchedNames, hasLength(16));
+    expect(result.unmatchedNames, isNot(contains('BHRE')));
+    expect(result.unmatchedNames, isNot(contains('SHARE')));
+  });
+
   test('比べるときは、空白・かっこ・全角半角・カタカナとひらがなの違いを無視する', () {
     expect(AttendanceImageMatcher.normalize('とも（相原）'), 'とも相原');
     expect(AttendanceImageMatcher.normalize('Ｔｏｍｏｙａ U'), 'tomoyau');
