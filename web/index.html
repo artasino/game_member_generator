@@ -17,6 +17,22 @@
   <link rel="icon" type="image/png" href="icons/favicon.png">
 
   <title>Game Member Generator</title>
+  <script>
+    // 練習準備のリンク（#prep=...）を受け取り、アプリが読むまで取っておく。
+    // # より後ろはサーバーに送られないので、名前が外に出ない。
+    (function () {
+      var hash = location.hash;
+      if (hash.indexOf('#prep=') !== 0) return;
+      var text = hash.slice(6);
+      try {
+        text = decodeURIComponent(text);
+      } catch (e) {}
+      try {
+        sessionStorage.setItem('gmgPracticePrep', text);
+      } catch (e) {}
+      history.replaceState(null, '', location.pathname + location.search);
+    })();
+  </script>
   <style>
     /* Let WebKit sample a fixed top edge without painting over the toolbar. */
     #ios-pwa-top-edge {

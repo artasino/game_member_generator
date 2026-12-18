@@ -141,12 +141,12 @@ void main() {
       final result = matcher.match(
         read([
           ['山本', '健太'],
-          ['上', '上', '山'],
+          ['中', '中', '山'],
           ['西川', '和'],
         ]),
-        [member('健太'), member('上山'), member('西川')],
+        [member('健太'), member('中山'), member('西川')],
       );
-      expect(found(result).toSet(), {'健太', '上山', '西川'});
+      expect(found(result).toSet(), {'健太', '中山', '西川'});
       expect(result.unmatchedNames, isEmpty);
     });
 
@@ -258,20 +258,20 @@ void main() {
     });
 
     test('文字の高さほど空いていれば、長い名前どうしでも分ける', () {
-      // 「とも（相」と「もりたにこ」は、高さ30に対して34しか空いていない。
+      // 「とも（相」と「やまぐちた」は、高さ30に対して34しか空いていない。
       final result = matcher.match([
         [
           [
             word('とも', 0, 0),
             word('（', 64, 0),
             word('相', 90, 0),
-            word('もりたにこ', 154, 0),
+            word('やまぐちた', 154, 0),
           ],
         ]
       ], [
         member('晴直')
       ]);
-      expect(result.unmatchedNames, ['とも（相', 'もりたにこ']);
+      expect(result.unmatchedNames, ['とも（相', 'やまぐちた']);
     });
 
     test('1人が名前の頭で2つの名前に当たるときは、決めずに選んでもらう', () {
@@ -281,14 +281,14 @@ void main() {
             word('篠田', 0, 0),
             word('健太', 64, 0),
             word('篠田', 300, 0),
-            word('菜南', 364, 0)
+            word('美咲', 364, 0)
           ],
         ]
       ], [
         member('篠田')
       ]);
       expect(result.matches, isEmpty);
-      expect(result.unmatchedNames, ['篠田健太', '篠田菜南']);
+      expect(result.unmatchedNames, ['篠田健太', '篠田美咲']);
     });
   });
 
@@ -301,7 +301,7 @@ void main() {
   });
 
   test('比べるときは、空白・かっこ・全角半角・カタカナとひらがなの違いを無視する', () {
-    expect(AttendanceImageMatcher.normalize('とも（相原）'), 'とも相原');
+    expect(AttendanceImageMatcher.normalize('とも（相田）'), 'とも相田');
     expect(AttendanceImageMatcher.normalize('Ｔｏｍｏｙａ U'), 'tomoyau');
     expect(AttendanceImageMatcher.normalize('ヒロキチ'), 'ひろきち');
   });
