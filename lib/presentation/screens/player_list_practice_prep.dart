@@ -2,6 +2,10 @@ part of 'player_list_screen.dart';
 
 /// 練習の準備（参加・固定ペア・夫婦・新しく来る人）を、AI などが書いた文から
 /// まとめて入れる。
+/// AI に頼む文の最初の行。頼む文には書き方の例があり、準備の文としても
+/// 読めてしまうので、これで見分ける。
+const _practicePrepPromptHead = 'バドミントンの練習の準備を、次の書き方で書いてください。';
+
 extension _PlayerPracticePrep on _PlayerListScreenState {
   /// 練習準備のリンクから開いたときに、準備の確認を出す。
   Future<void> _openPendingPracticePrep() async {
@@ -24,7 +28,8 @@ extension _PlayerPracticePrep on _PlayerListScreenState {
       final clipboard = await Clipboard.getData(Clipboard.kTextPlain)
           .catchError((Object _) => null);
       if (clipboard?.text case final pasted?
-          when PracticePrep.parse(pasted) != null) {
+          when PracticePrep.parse(pasted) != null &&
+              !pasted.contains(_practicePrepPromptHead)) {
         text = pasted;
       }
     }
@@ -77,7 +82,7 @@ extension _PlayerPracticePrep on _PlayerListScreenState {
     final members = [..._playerNotifier.players]
       ..sort((a, b) => a.yomigana.compareTo(b.yomigana));
     final buffer = StringBuffer()
-      ..writeln('バドミントンの練習の準備を、次の書き方で書いてください。')
+      ..writeln(_practicePrepPromptHead)
       ..writeln('名前は、下の「メンバー一覧」の名前をそのまま使ってください。')
       ..writeln('メンバー一覧にいない人は「新しく登録」に書いてください。')
       ..writeln('書かない項目は、行ごと省いてください。')
@@ -91,12 +96,17 @@ extension _PlayerPracticePrep on _PlayerListScreenState {
       ..writeln('・固定ペアと夫婦は、1組ごとに1行にしてください。')
       ..writeln('・夫婦は、子どもを見るなどで同じ試合に出られない2人です。')
       ..writeln('・新しく登録した人は、自動で参加になります。')
-      ..writeln()
-      ..writeln('書いた文とは別に、スマホで開くと準備を取り込めるリンクも作ってください。')
-      ..writeln('リンクは、次の URL の後ろに、書いた文を URL エンコードしたものを付けます。')
-      ..writeln('${PracticePrepLink.appUrl}#prep=')
-      ..writeln()
-      ..writeln('メンバー一覧（名前・よみがな・性別）:');
+      ..writeln();
+    // iPhone のホーム画面のアプリでは、リンクはブラウザで開いてしまい取り込めない
+    // ので、リンクは頼まない。
+    if (PracticePrepLink.canOpen) {
+      buffer
+        ..writeln('書いた文とは別に、スマホで開くと準備を取り込めるリンクも作ってください。')
+        ..writeln('リンクは、次の URL の後ろに、書いた文を URL エンコードしたものを付けます。')
+        ..writeln('${PracticePrepLink.appUrl}#prep=')
+        ..writeln();
+    }
+    buffer.writeln('メンバー一覧（名前・よみがな・性別）:');
     for (final player in members) {
       final gender = player.gender == Gender.female ? '女性' : '男性';
       final aliases =
@@ -136,6 +146,10 @@ class _PracticePrepInputDialogState extends State<_PracticePrepInputDialog> {
   }
 
   void _next() {
+    if (_controller.text.contains(_practicePrepPromptHead)) {
+      setState(() => _error = 'AIに頼む文がそのまま入っています。AIが書いた準備の文を貼り付けてください');
+      return;
+    }
     final prep = PracticePrep.parse(_controller.text);
     if (prep == null || prep.isEmpty) {
       setState(() => _error = '「参加:」「固定ペア:」などの項目が見つかりません');
@@ -180,7 +194,8 @@ class _PracticePrepInputDialogState extends State<_PracticePrepInputDialog> {
               ),
               Text(
                   'メンバーの名前と書き方が入った文です。AIに貼り付けて、'
-                  '今日の出欠などを伝えると、準備の文とリンクを作ってくれます',
+                  '今日の出欠などを伝えると、準備の文を作ってくれます'
+                  '${PracticePrepLink.canOpen ? '（開くと取り込めるリンクも）' : ''}',
                   style: theme.textTheme.bodySmall),
             ],
           ),
