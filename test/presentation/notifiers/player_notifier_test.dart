@@ -259,7 +259,7 @@ void main() {
 
   test('画像から読んだ参加表のとおりに参加を設定し、結びつけた名前を覚える', () async {
     final repo = MockPlayerRepository([
-      const Player(id: 'a', name: '鈴木よな', yomigana: '', gender: Gender.male),
+      const Player(id: 'a', name: '小野ひろ', yomigana: '', gender: Gender.male),
       const Player(
           id: 'b',
           name: '太郎',
@@ -274,11 +274,11 @@ void main() {
     final count = await notifier.applyImageAttendance(
       attendingIds: {'a', 'b'},
       deactivateOthers: true,
-      newAliases: {'a': '鈴木誉和'},
+      newAliases: {'a': '佐藤一郎'},
     );
     final players = {for (final p in await repo.getAll()) p.id: p};
     expect(count, 2);
-    expect(players['a']!.aliases, ['鈴木誉和']);
+    expect(players['a']!.aliases, ['佐藤一郎']);
     expect(players['b']!.isActive, isTrue);
     expect(players['c']!.isActive, isFalse);
 
@@ -286,10 +286,10 @@ void main() {
     await notifier.applyImageAttendance(
       attendingIds: {'a'},
       deactivateOthers: false,
-      newAliases: {'a': '鈴木誉和'},
+      newAliases: {'a': '佐藤一郎'},
     );
     final again = {for (final p in await repo.getAll()) p.id: p};
-    expect(again['a']!.aliases, ['鈴木誉和']);
+    expect(again['a']!.aliases, ['佐藤一郎']);
     expect(again['b']!.isActive, isTrue);
   });
 }

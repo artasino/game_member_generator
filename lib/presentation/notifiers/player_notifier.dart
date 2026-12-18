@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../../domain/entities/gender.dart';
 import '../../domain/entities/player.dart';
 import '../../domain/repository/player_repository/player_repository.dart';
+import '../../domain/services/practice_prep.dart';
 import '../services/player_exchange_service.dart';
 import 'session_notifier.dart';
 
@@ -28,8 +29,11 @@ class PlayerNotifier extends ChangeNotifier {
   Future<void> _pendingNameWrite = Future.value();
 
   PlayerNotifier(this.repository) {
-    _refresh();
+    ready = _refresh();
   }
+
+  /// 保存しているメンバーを最初に読み終えたら終わる。
+  late final Future<void> ready;
 
   void setSessionNotifier(SessionNotifier notifier) {
     _sessionNotifier = notifier;
@@ -218,6 +222,22 @@ class PlayerNotifier extends ChangeNotifier {
         await repository.updateAll(updates);
         await _refresh();
         return attendingIds.length;
+      });
+
+  /// 練習の準備（参加・固定ペア・夫婦・新しく来る人）をまとめて当てはめる。
+  /// 当てはめた結果を返す。
+  Future<PracticePrepPlan> applyPracticePrep(
+    PracticePrep prep, {
+    required bool deactivateOthers,
+  }) =>
+      _writeNames(() async {
+        final snapshot = await repository.getAll();
+        final plan = prep.plan(snapshot);
+        final next = plan.finalRoster(deactivateOthers: deactivateOthers);
+        _validateNames(snapshot, plan.added);
+        await repository.addAll(next);
+        await _refresh();
+        return plan;
       });
 
   Future<void> removePlayer(String id) => _writeNames(() async {

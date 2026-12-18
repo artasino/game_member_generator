@@ -112,8 +112,8 @@ class AttendanceImageMatcher {
       }
     }
     // 名前の頭か終わりだけで見つけた人が、同じ名前に2人以上いれば
-    // （「篠原 健太」に「篠原」と「健太」）、また1人が2つの名前に当たれば
-    // （「篠原」が「篠原 健太」と「篠原 菜南」に）、決められないので見つけない。
+    // （「篠田 健太」に「篠田」と「健太」）、また1人が2つの名前に当たれば
+    // （「篠田」が「篠田 健太」と「篠田 美咲」に）、決められないので見つけない。
     final partial = candidates.where((c) => c.window.isPartial).toList();
     candidates.removeWhere((candidate) {
       if (!candidate.window.isPartial) return false;
@@ -176,7 +176,7 @@ class AttendanceImageMatcher {
   static Iterable<String> _namesOf(Player player) sync* {
     for (final name in {player.name, player.yomigana, ...player.aliases}) {
       yield name;
-      // 「とも（相原）」は「とも」「相原」でも探す。
+      // 「とも（相田）」は「とも」「相田」でも探す。
       final bracket = RegExp(r'^(.+?)[（(](.+?)[）)]?$').firstMatch(name.trim());
       if (bracket != null) {
         yield bracket.group(1)!;
@@ -202,7 +202,7 @@ class AttendanceImageMatcher {
         final gap =
             current == null ? double.infinity : word.left - current.right;
         if (text.isEmpty) {
-          // 「とも（相原）」のかっこは、名前の一部として間を詰める。
+          // 「とも（相田）」のかっこは、名前の一部として間を詰める。
           if (current != null &&
               RegExp(r'^[()（）]+$').hasMatch(word.text.trim()) &&
               gap < spacing * 1.3) {
@@ -251,12 +251,12 @@ class AttendanceImageMatcher {
     if (key.length <= 2) {
       // 1〜2文字の名前は、名前1つ分がその名前だけのときに限る。
       if (text == key) return _Window(0, text.length, 1);
-      // 「とも（相原）」の「とも」のように、かっこの前だけがその名前のとき。
+      // 「とも（相田）」の「とも」のように、かっこの前だけがその名前のとき。
       if (text.startsWith(key) && source.brackets.contains(key.length)) {
         return _Window(0, key.length, 1);
       }
       // ただし漢字2文字の名前は、名前1つ分の頭か終わりにあれば見つける
-      // （「健太」「上山」を「篠原 健太」「上上山」から）。ひらがなの名前は
+      // （「健太」「中山」を「篠田 健太」「中中山」から）。ひらがなの名前は
       // 「ゆき」と「みゆき」のように別の人の名前に入っていることが多いので除く。
       if (key.length == 2 &&
           _kanji.hasMatch(key) &&
@@ -463,7 +463,7 @@ class _Cell {
         _raw.write(' ');
       }
     }
-    // 「とも（相原）」のかっこの位置を、text の中の位置で覚えておく。
+    // 「とも（相田）」のかっこの位置を、text の中の位置で覚えておく。
     if (RegExp(r'^[(（]').hasMatch(word.text.trim())) {
       brackets.add(_text.length);
     } else if (RegExp(r'[(（]').hasMatch(word.text)) {

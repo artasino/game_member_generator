@@ -32,15 +32,15 @@ void main() {
     test('Player: 参加表での名前を保存して読み戻せる', () {
       const player = Player(
         id: 'p1',
-        name: '鈴木よな',
-        yomigana: 'すずきよな',
+        name: '小野ひろ',
+        yomigana: 'おのひろ',
         gender: Gender.male,
-        aliases: ['鈴木誉和', 'Yona'],
+        aliases: ['佐藤一郎', 'Hiro'],
       );
       final json = player.toJson();
       // SQLite の列にもそのまま入る文字列で保存する。
-      expect(json['aliases'], '鈴木誉和\nYona');
-      expect(Player.fromJson(json).aliases, ['鈴木誉和', 'Yona']);
+      expect(json['aliases'], '佐藤一郎\nHiro');
+      expect(Player.fromJson(json).aliases, ['佐藤一郎', 'Hiro']);
       expect(Player.fromJson({...json, 'aliases': null}).aliases, isEmpty);
       expect(
           Player.fromJson({

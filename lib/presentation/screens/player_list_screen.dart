@@ -1,14 +1,17 @@
 import 'package:collection/collection.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/entities/gender.dart';
 import '../../domain/entities/player.dart';
 import '../../domain/entities/player_with_stats.dart';
 import '../../domain/services/attendance_image_matcher.dart';
+import '../../domain/services/practice_prep.dart';
 import '../di/app_scope.dart';
 import '../notifiers/player_notifier.dart';
 import '../notifiers/session_notifier.dart';
+import '../services/practice_prep_link.dart';
 import '../services/text_recognition.dart';
 import '../settings/app_settings.dart';
 import '../theme/app_theme.dart';
@@ -20,6 +23,7 @@ part 'player_list_bulk_dialogs.dart';
 part 'player_list_edit_dialog.dart';
 part 'player_list_image_attendance.dart';
 part 'player_list_member_menu.dart';
+part 'player_list_practice_prep.dart';
 part 'player_list_status_sheet.dart';
 
 const _kUiAnimationDuration = Duration(milliseconds: 180);
@@ -43,6 +47,13 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
   String? _cachedQuery;
   _MemoizedPlayerListData? _cachedPlayerListData;
   List<_PlayerSearchIndexEntry>? _cachedSearchIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _openPendingPracticePrep());
+  }
 
   @override
   void didChangeDependencies() {
@@ -184,6 +195,9 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
           ),
           PopupMenuButton<String>(
             onSelected: (value) {
+              if (value == 'prep') {
+                _showPracticePrepInput(context);
+              }
               if (value == 'delete') {
                 _showBulkDeleteDialog(context);
               }
@@ -195,6 +209,14 @@ class _PlayerListScreenState extends State<PlayerListScreen> {
               }
             },
             itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: 'prep',
+                child: ListTile(
+                  leading: Icon(Icons.checklist),
+                  title: Text('練習準備を入れる'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
               const PopupMenuItem(
                 value: 'delete',
                 child: ListTile(
