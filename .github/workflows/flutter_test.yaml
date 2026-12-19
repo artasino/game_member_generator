@@ -1,6 +1,10 @@
 name: Flutter Test
 
+# 書式・静的解析・テストのあと、公開するときと同じ手順でオフライン用の
+# Web 版を組み立てられるかも確かめる。Flutter の準備を1回で済ませるため、
+# 1つの仕事にまとめている。
 on:
+  workflow_dispatch:
   pull_request:
     branches: [ master ]
 
@@ -43,3 +47,9 @@ jobs:
       - name: Run tests
         if: steps.changes.outputs.run_flutter == 'true'
         run: flutter test
+
+      - name: Build Web
+        if: steps.changes.outputs.run_flutter == 'true'
+        run: |
+          flutter build web --release --dart-define=OFFLINE_WEB_FONT=true
+          python3 .github/scripts/prepare_web_offline.py
